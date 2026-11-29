@@ -29,14 +29,14 @@ const (
 
 // CreateInput describes a charge.
 type CreateInput struct {
-	PaymentID      string // pay_… (also the provider idempotency key)
-	Amount         int64  // minor units
-	Currency       string // ISO 4217
-	Description    string
-	BuyerID        string
-	ReturnURL      string
-	Metadata       map[string]string
-	PaymentMethod  string // opaque client token from the provider's widget ("" = provider default)
+	PaymentID     string // pay_… (also the provider idempotency key)
+	Amount        int64  // minor units
+	Currency      string // ISO 4217
+	Description   string
+	BuyerID       string
+	ReturnURL     string
+	Metadata      map[string]string
+	PaymentMethod string // opaque client token from the provider's widget ("" = provider default)
 }
 
 // NextAction is the client step after CreatePayment (payments.next_action).

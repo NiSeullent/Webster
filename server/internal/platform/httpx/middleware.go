@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +19,10 @@ import (
 )
 
 var requestIDShape = regexp.MustCompile(`^[A-Za-z0-9_.:-]{8,64}$`)
+
+// opHolderKey carries a *string that the router fills with the matched operationId (for the access log, which
+// wraps the router).
+type opHolderKey struct{}
 
 // ClientIP resolves the client address. X-Forwarded-For is honoured only when the direct peer is a trusted proxy;
 // the right-most untrusted address in the chain is used.
@@ -131,20 +136,21 @@ func AccessLog(log *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			rec := &StatusRecorder{ResponseWriter: w}
-			next.ServeHTTP(rec, r)
+			op := new(string)
+			next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), opHolderKey{}, op)))
 			if rec.Status == 0 {
 				rec.Status = http.StatusOK
 			}
 			m := reqctx.MetaFrom(r.Context())
 			level := slog.LevelInfo
-			if rec.Status >= 500 {
+			if rec.Status >= 500 && rec.Status != http.StatusNotImplemented {
 				level = slog.LevelError
 			} else if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 				level = slog.LevelDebug
 			}
 			log.LogAttrs(r.Context(), level, "http",
 				slog.String("method", r.Method), slog.String("path", r.URL.Path),
-				slog.String("op", OperationID(r.Context())), slog.Int("status", rec.Status),
+				slog.String("op", *op), slog.Int("status", rec.Status),
 				slog.Int64("bytes", rec.Bytes), slog.Duration("dur", time.Since(start)), slog.String("ip", m.IP))
 		})
 	}

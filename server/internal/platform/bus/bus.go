@@ -42,9 +42,9 @@ type Bus struct {
 	db  *db.DB
 	log *slog.Logger
 
-	mu       sync.Mutex
-	streams  map[string]jetstream.Stream
-	advSubs  []*nats.Subscription
+	mu      sync.Mutex
+	streams map[string]jetstream.Stream
+	advSubs []*nats.Subscription
 }
 
 // Connect dials NATS and prepares JetStream. Streams are created by EnsureStreams.
@@ -230,8 +230,8 @@ func (b *Bus) RelayOnce(ctx context.Context) (int, error) {
 			return err
 		}
 		type row struct {
-			seq             int64
-			id, subj, body  string
+			seq            int64
+			id, subj, body string
 		}
 		var batch []row
 		for rows.Next() {

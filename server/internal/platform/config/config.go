@@ -30,40 +30,40 @@ type Config struct {
 	SecretKey       []byte // HMAC key for cursors and anonymous ids
 	ShutdownTimeout time.Duration
 
-	DatabaseURL   string
-	DBMaxConns    int32
-	AutoMigrate   bool
-	ValkeyURL     string
-	NATSURL       string
-	MeiliURL      string
-	MeiliKey      string
-	S3Endpoint    string
-	S3PublicURL   string // endpoint used for signed URLs handed to clients (defaults to S3Endpoint)
-	S3AccessKey   string
-	S3SecretKey   string
-	S3Region      string
-	S3UseSSL      bool
-	S3Bucket      string
-	MediaCDNURL   string // optional public CDN base for public-scope assets (<cdn>/<storage_key>)
-	LogLevel      string
-	LogFormat     string // json | text
-	RunWorkers    bool   // serve also runs the outbox relay and consumers
-	RunScheduler  bool   // serve also runs the leader-elected scheduler
-	PushProvider  string // noop | log
-	PaymentProvider string // noop | log | fake
+	DatabaseURL          string
+	DBMaxConns           int32
+	AutoMigrate          bool
+	ValkeyURL            string
+	NATSURL              string
+	MeiliURL             string
+	MeiliKey             string
+	S3Endpoint           string
+	S3PublicURL          string // endpoint used for signed URLs handed to clients (defaults to S3Endpoint)
+	S3AccessKey          string
+	S3SecretKey          string
+	S3Region             string
+	S3UseSSL             bool
+	S3Bucket             string
+	MediaCDNURL          string // optional public CDN base for public-scope assets (<cdn>/<storage_key>)
+	LogLevel             string
+	LogFormat            string // json | text
+	RunWorkers           bool   // serve also runs the outbox relay and consumers
+	RunScheduler         bool   // serve also runs the leader-elected scheduler
+	PushProvider         string // noop | log
+	PaymentProvider      string // noop | log | fake
 	PaymentWebhookSecret string
 
 	Argon2MemoryKiB uint32
 	Argon2Time      uint32
 	Argon2Threads   uint8
 
-	RateLimitScale    float64 // multiplies every limit (tests use large values); 0 disables limiting
-	UserQuotaBytes    int64
-	CompileWorkers    int
-	WVBinary          string // path of the `wv` CLI used by the compile sandbox (A07)
-	ExportTTL         time.Duration
-	DeletionGrace     time.Duration
-	SeedPassword      string
+	RateLimitScale float64 // multiplies every limit (tests use large values); 0 disables limiting
+	UserQuotaBytes int64
+	CompileWorkers int
+	WVBinary       string // path of the `wv` CLI used by the compile sandbox (A07)
+	ExportTTL      time.Duration
+	DeletionGrace  time.Duration
+	SeedPassword   string
 }
 
 // Load reads the configuration from the environment.

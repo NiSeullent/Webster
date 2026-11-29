@@ -51,8 +51,8 @@ func New(name string, log *slog.Logger) (Sender, error) {
 // Noop drops every notification.
 type Noop struct{}
 
-func (Noop) Name() string                                    { return "noop" }
-func (Noop) Send(context.Context, Device, Payload) error     { return nil }
+func (Noop) Name() string                                { return "noop" }
+func (Noop) Send(context.Context, Device, Payload) error { return nil }
 
 // Log writes notifications to the structured log (development) and keeps the last ones for tests.
 type Log struct {

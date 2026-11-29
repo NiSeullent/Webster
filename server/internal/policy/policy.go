@@ -80,7 +80,11 @@ func (e *Engine) SetPrivacySource(s PrivacySource) { e.mu.Lock(); e.privacy = s;
 func (e *Engine) SetFlagSource(s FlagSource) { e.mu.Lock(); e.flags = s; e.mu.Unlock() }
 
 // SetMessageAssetSource installs the dm module's asset visibility check.
-func (e *Engine) SetMessageAssetSource(s MessageAssetSource) { e.mu.Lock(); e.messageAssets = s; e.mu.Unlock() }
+func (e *Engine) SetMessageAssetSource(s MessageAssetSource) {
+	e.mu.Lock()
+	e.messageAssets = s
+	e.mu.Unlock()
+}
 
 func (e *Engine) src() (RelationSource, UserStateSource, PrivacySource, FlagSource, MessageAssetSource) {
 	e.mu.RLock()
@@ -95,11 +99,11 @@ func (e *Engine) src() (RelationSource, UserStateSource, PrivacySource, FlagSour
 type cacheKey struct{}
 
 type reqCache struct {
-	mu       sync.Mutex
-	rel      map[[2]string]Relation
-	status   map[string]string
-	privacy  map[string]PrivacySettings
-	flags    map[[2]string]FlagSet
+	mu      sync.Mutex
+	rel     map[[2]string]Relation
+	status  map[string]string
+	privacy map[string]PrivacySettings
+	flags   map[[2]string]FlagSet
 }
 
 // WithRequestCache enables memoisation of relation/status/privacy/flag lookups for the lifetime of ctx.

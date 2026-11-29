@@ -39,12 +39,12 @@ type OpOptions struct {
 // OpOption mutates OpOptions.
 type OpOption func(*OpOptions)
 
-func WithBodyLimit(n int64) OpOption     { return func(o *OpOptions) { o.BodyLimit = n } }
-func SkipBodyValidation() OpOption       { return func(o *OpOptions) { o.SkipBodyValidation = true } }
-func RequireIdempotencyKey() OpOption    { return func(o *OpOptions) { o.IdempotencyRequired = true } }
-func WithoutIdempotency() OpOption       { return func(o *OpOptions) { o.NoIdempotency = true } }
-func AllowSuspended() OpOption           { return func(o *OpOptions) { o.AllowSuspended = true } }
-func WithoutRateLimit() OpOption         { return func(o *OpOptions) { o.NoRateLimit = true } }
+func WithBodyLimit(n int64) OpOption  { return func(o *OpOptions) { o.BodyLimit = n } }
+func SkipBodyValidation() OpOption    { return func(o *OpOptions) { o.SkipBodyValidation = true } }
+func RequireIdempotencyKey() OpOption { return func(o *OpOptions) { o.IdempotencyRequired = true } }
+func WithoutIdempotency() OpOption    { return func(o *OpOptions) { o.NoIdempotency = true } }
+func AllowSuspended() OpOption        { return func(o *OpOptions) { o.AllowSuspended = true } }
+func WithoutRateLimit() OpOption      { return func(o *OpOptions) { o.NoRateLimit = true } }
 
 // OpMiddleware wraps an operation handler; it sees the operation and its options (rate limiting, idempotency).
 type OpMiddleware func(op *Operation, opts OpOptions, next http.Handler) http.Handler
@@ -147,6 +147,9 @@ func (r *Router) Mount(mux chi.Router) {
 
 func withOp(op *Operation, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if hold, ok := req.Context().Value(opHolderKey{}).(*string); ok {
+			*hold = op.ID
+		}
 		ctx := WithOperation(req.Context(), op)
 		m := reqctx.MetaFrom(ctx)
 		m.OperationID = op.ID
@@ -308,7 +311,8 @@ func mapValidation(err error) error {
 			if p == "" {
 				p = "/"
 			}
-			if se.SchemaField == "additionalProperties" {
+			if se.SchemaField == "additionalProperties" ||
+				(se.SchemaField == "properties" && strings.HasSuffix(se.Reason, "is unsupported")) {
 				unknown = se.Reason
 				return
 			}

@@ -51,7 +51,9 @@ func (w *fakeWorld) Get(_ context.Context, id string) (PrivacySettings, error) {
 	}
 	return DefaultPrivacy(), nil
 }
-func (w *fakeWorld) FlagsFor(_ context.Context, t, id string) (FlagSet, error) { return w.flags[[2]string{t, id}], nil }
+func (w *fakeWorld) FlagsFor(_ context.Context, t, id string) (FlagSet, error) {
+	return w.flags[[2]string{t, id}], nil
+}
 func (w *fakeWorld) AssetVisibleTo(_ context.Context, a, v string) (bool, error) {
 	return w.msgVis[[2]string{a, v}], nil
 }

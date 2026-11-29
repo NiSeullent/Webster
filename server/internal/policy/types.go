@@ -81,8 +81,8 @@ type Decision struct {
 }
 
 // Allow and Deny build decisions.
-func Allow() Decision             { return Decision{Allowed: true} }
-func Deny(r Reason) Decision      { return Decision{Reason: r} }
+func Allow() Decision        { return Decision{Allowed: true} }
+func Deny(r Reason) Decision { return Decision{Reason: r} }
 
 // Err returns nil when allowed; otherwise the *httpx.Error with the canonical code.
 func (d Decision) Err() error {
