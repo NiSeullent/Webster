@@ -21,7 +21,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "vitest run",
+    "test": "node scripts/build.mjs test",
     "typecheck": "node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
