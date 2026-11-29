@@ -242,6 +242,7 @@ test('seller lists a template; buyer acquires, installs it into a new project, p
   await buyer.getByRole('button', { name: 'Post review' }).click();
   await expect(buyer.getByText('Thanks for the review')).toBeVisible();
   await expect(buyer.getByText('Simple and it compiled on the first try.')).toBeVisible();
+  await expect(buyer.getByRole('button', { name: 'Post review' })).toHaveCount(0);
   await shot(buyer, '11-buyer-listing-reviewed');
 });
 

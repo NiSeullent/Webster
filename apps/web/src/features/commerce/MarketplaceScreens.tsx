@@ -99,6 +99,7 @@ export function ListingScreen({ listingId }: { listingId: string }) {
   const router = useRouter();
   const toast = useToast();
   const [installOpen, setInstallOpen] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
   const acquire = useMutation(() => browserApi().call('acquireListing', { path: { listingId }, body: {} }));
   const createSite = useMutation((acqId: string, title: string) =>
     browserApi().call('createSite', { body: { kind: 'page', title, from_acquisition_id: acqId } }),
@@ -173,7 +174,7 @@ export function ListingScreen({ listingId }: { listingId: string }) {
             </Card>
             <section aria-label="Reviews" className={s.stack}>
               <h2 className={s.h2}>Reviews</h2>
-              {acqId && !l.viewer?.is_seller ? <ReviewForm listingId={listingId} onDone={() => { reviews.reload(); listing.reload(); }} /> : null}
+              {acqId && !l.viewer?.is_seller && !reviewed ? <ReviewForm listingId={listingId} onDone={() => { setReviewed(true); reviews.reload(); listing.reload(); }} /> : null}
               <QueryState loading={reviews.loading} error={reviews.error} empty={reviews.items.length === 0} emptyState={{ icon: 'comment', title: 'No reviews yet' }}>
                 <List label="Reviews">
                   {reviews.items.map((r) => (
