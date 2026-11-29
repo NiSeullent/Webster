@@ -37,6 +37,7 @@ export const OPERATIONS = {
   changePassword: {"operationId":"changePassword","method":"post","path":"/v1/auth/password","tag":"auth","auth":"required","idempotency":"none","body":"json","platformAction":null},
   checkout: {"operationId":"checkout","method":"post","path":"/v1/checkout","tag":"business","auth":"required","idempotency":"optional","body":"json","platformAction":"webster.checkout"},
   compileSite: {"operationId":"compileSite","method":"post","path":"/v1/studio/sites/{siteId}/builds","tag":"studio","auth":"required","idempotency":"optional","body":"json","platformAction":null},
+  createAiSuggestion: {"operationId":"createAiSuggestion","method":"post","path":"/v1/studio/sites/{siteId}/ai/suggestions","tag":"studio","auth":"required","idempotency":"optional","body":"json","platformAction":null},
   createCollection: {"operationId":"createCollection","method":"post","path":"/v1/collections","tag":"engage","auth":"required","idempotency":"optional","body":"json","platformAction":null},
   createComment: {"operationId":"createComment","method":"post","path":"/v1/comments","tag":"engage","auth":"required","idempotency":"optional","body":"json","platformAction":"webster.comment.open"},
   createConversation: {"operationId":"createConversation","method":"post","path":"/v1/conversations","tag":"dm","auth":"required","idempotency":"optional","body":"json","platformAction":"webster.dm.open"},
@@ -51,6 +52,7 @@ export const OPERATIONS = {
   createShareLink: {"operationId":"createShareLink","method":"post","path":"/v1/share/links","tag":"share","auth":"optional","idempotency":"none","body":"json","platformAction":null},
   createSite: {"operationId":"createSite","method":"post","path":"/v1/studio/sites","tag":"studio","auth":"required","idempotency":"optional","body":"json","platformAction":null},
   createStory: {"operationId":"createStory","method":"post","path":"/v1/stories","tag":"stories","auth":"required","idempotency":"optional","body":"json","platformAction":null},
+  decideAiSuggestion: {"operationId":"decideAiSuggestion","method":"post","path":"/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/decision","tag":"studio","auth":"required","idempotency":"none","body":"json","platformAction":null},
   declineFriendRequest: {"operationId":"declineFriendRequest","method":"post","path":"/v1/friend-requests/{friendRequestId}/decline","tag":"social","auth":"required","idempotency":"none","body":"none","platformAction":null},
   declineMessageRequest: {"operationId":"declineMessageRequest","method":"post","path":"/v1/message-requests/{messageRequestId}/decline","tag":"dm","auth":"required","idempotency":"none","body":"none","platformAction":null},
   deleteAsset: {"operationId":"deleteAsset","method":"delete","path":"/v1/media/{assetId}","tag":"media","auth":"required","idempotency":"none","body":"none","platformAction":null},
@@ -70,6 +72,8 @@ export const OPERATIONS = {
   editComment: {"operationId":"editComment","method":"patch","path":"/v1/comments/{commentId}","tag":"engage","auth":"required","idempotency":"none","body":"json","platformAction":null},
   followUser: {"operationId":"followUser","method":"put","path":"/v1/users/{userId}/follow","tag":"social","auth":"required","idempotency":"optional","body":"json","platformAction":"webster.follow"},
   getAccountDeletion: {"operationId":"getAccountDeletion","method":"get","path":"/v1/me/deletion","tag":"privacy","auth":"required","idempotency":"none","body":"none","platformAction":null},
+  getAiStatus: {"operationId":"getAiStatus","method":"get","path":"/v1/studio/ai","tag":"studio","auth":"required","idempotency":"none","body":"none","platformAction":null},
+  getAiSuggestion: {"operationId":"getAiSuggestion","method":"get","path":"/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}","tag":"studio","auth":"required","idempotency":"none","body":"none","platformAction":null},
   getAppleAppSiteAssociation: {"operationId":"getAppleAppSiteAssociation","method":"get","path":"/.well-known/apple-app-site-association","tag":"well-known","auth":"none","idempotency":"none","body":"none","platformAction":null},
   getAsset: {"operationId":"getAsset","method":"get","path":"/v1/media/{assetId}","tag":"media","auth":"optional","idempotency":"none","body":"none","platformAction":null},
   getAssetContent: {"operationId":"getAssetContent","method":"get","path":"/v1/media/{assetId}/content","tag":"media","auth":"optional","idempotency":"none","body":"none","platformAction":null},
@@ -117,6 +121,7 @@ export const OPERATIONS = {
   healthz: {"operationId":"healthz","method":"get","path":"/healthz","tag":"health","auth":"none","idempotency":"none","body":"none","platformAction":null},
   installAcquisition: {"operationId":"installAcquisition","method":"post","path":"/v1/marketplace/acquisitions/{acquisitionId}/install","tag":"marketplace","auth":"required","idempotency":"none","body":"json","platformAction":null},
   leaveConversation: {"operationId":"leaveConversation","method":"post","path":"/v1/conversations/{conversationId}/leave","tag":"dm","auth":"required","idempotency":"none","body":"none","platformAction":null},
+  listAiSuggestions: {"operationId":"listAiSuggestions","method":"get","path":"/v1/studio/sites/{siteId}/ai/suggestions","tag":"studio","auth":"required","idempotency":"none","body":"none","platformAction":null},
   listAuditLogs: {"operationId":"listAuditLogs","method":"get","path":"/v1/admin/audit-logs","tag":"moderation","auth":"required","idempotency":"none","body":"none","platformAction":null},
   listBlocks: {"operationId":"listBlocks","method":"get","path":"/v1/blocks","tag":"social","auth":"required","idempotency":"none","body":"none","platformAction":null},
   listBookmarks: {"operationId":"listBookmarks","method":"get","path":"/v1/bookmarks","tag":"engage","auth":"required","idempotency":"none","body":"none","platformAction":null},
@@ -255,4 +260,4 @@ export const OPERATIONS = {
 } as const satisfies Record<string, OperationInfo>;
 
 export type OperationId = keyof typeof OPERATIONS;
-export const OPERATION_COUNT = 232;
+export const OPERATION_COUNT = 237;

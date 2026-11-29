@@ -1041,6 +1041,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Studio AI assistant status (provider, model, quota)
+         * @description Which provider serves AI Mode and the caller's remaining daily quota. Provider `local` is a deterministic, template- and rule-based generator (`is_llm: false`) — clients MUST label it as such. Module `ai` (A07, ADR-0653).
+         */
+        get: operations["getAiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/sites/{siteId}/ai/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI Mode history of a project */
+        get: operations["listAiSuggestions"];
+        put?: never;
+        /**
+         * Ask AI Mode for a change to the project
+         * @description Generates a change from a natural-language request ("create a site about …", "make page 2 more minimal", "add a product section") and validates it on the server: parse → type check → security checks → viewport checks → sandboxed compile, with up to `max_attempts` repair rounds that feed the diagnostics back to the provider. `files` is the client's current working copy (default: the stored working copy). Returns 201 with `status: ready` (a full-file patch for the user to review and apply) or `status: rejected` (no valid result; `diagnostics` of the last attempt). It never writes project files, saves a version or publishes. 422 `quota_exceeded` when the daily quota is used up; 503 `unavailable` when the provider is down. Module `ai` (ADR-0653).
+         *
+         *     Rate-limit class: `compile`.
+         */
+        post: operations["createAiSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an AI suggestion */
+        get: operations["getAiSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the user's decision on a suggestion (applied / discarded)
+         * @description Records that the user applied (clicked Apply) or discarded a `ready` suggestion; audited. The server does not change project files: the client applies the reviewed patch to its editor and saves it like any other edit. 409 `conflict` unless the suggestion is `ready`.
+         *
+         *     Rate-limit class: `studio`.
+         */
+        post: operations["decideAiSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sites/{siteId}": {
         parameters: {
             query?: never;
@@ -6120,6 +6202,89 @@ export interface components {
                 sha256_cert_fingerprints?: string[];
             };
         }[];
+        /**
+         * @description Server-generated id: `aig_` + 26-char Crockford ULID (server-only prefix, ADR-0653).
+         * @example aig_01J9Z8Q4X3K7M2N5P6R8S9T0VW
+         */
+        AiSuggestionId: string;
+        AiQuota: {
+            daily_limit: number;
+            used_today: number;
+            remaining: number;
+            resets_at: components["schemas"]["Timestamp"];
+        };
+        AiStatus: {
+            /** @description `local` (built-in, deterministic, not an LLM) or `anthropic` (Claude). */
+            provider: string;
+            model: string | null;
+            is_llm: boolean;
+            /** @description Human-readable provider description to show in the UI. */
+            label: string;
+            max_attempts: number;
+            quota: components["schemas"]["AiQuota"];
+        };
+        AiFileInput: {
+            path: string;
+            content: string;
+        };
+        AiSuggestionCreate: {
+            prompt: string;
+            /** @description The client's current working copy (unsaved edits included). Omitted = the stored working copy. */
+            files?: components["schemas"]["AiFileInput"][];
+            /** @description The page the user is looking at ("make this page …"). */
+            focus_page?: components["schemas"]["PageKey"];
+            /**
+             * Format: int64
+             * @description draft_revision the files are based on (informative, stored with the suggestion).
+             */
+            base_revision?: number;
+        };
+        AiSuggestionFile: {
+            path: string;
+            /** @description Full new content; null deletes the file. */
+            content: string | null;
+            /** @enum {string} */
+            change: "added" | "modified" | "deleted";
+        };
+        AiAttempt: {
+            number: number;
+            ok: boolean;
+            /**
+             * @description The first validation stage that failed (`ok` when all passed).
+             * @enum {string}
+             */
+            stage: "provider" | "output" | "parse" | "types" | "security" | "viewport" | "compile" | "ok";
+            error_count: number;
+            codes: string[];
+        };
+        /** @description A validated AI Mode proposal. Clients show the diff and apply it only on the user's explicit Apply. */
+        AiSuggestion: {
+            id: components["schemas"]["AiSuggestionId"];
+            site_id: components["schemas"]["SiteId"];
+            /** @enum {string} */
+            status: "ready" | "rejected" | "applied" | "discarded";
+            prompt: string;
+            summary: string;
+            provider: string;
+            model: string | null;
+            is_llm: boolean;
+            files: components["schemas"]["AiSuggestionFile"][];
+            diagnostics: components["schemas"]["Diagnostic"][];
+            attempts: components["schemas"]["AiAttempt"][];
+            /** Format: int64 */
+            base_revision: number | null;
+            created_at: components["schemas"]["Timestamp"];
+            decided_at: components["schemas"]["Timestamp"] | null;
+        };
+        /** @description Cursor page of AiSuggestion. `next_cursor` is null on the last page. */
+        AiSuggestionPage: {
+            items: components["schemas"]["AiSuggestion"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
+        AiDecision: {
+            /** @enum {string} */
+            decision: "applied" | "discarded";
+        };
     };
     responses: {
         /** @description Malformed request or validation failure (`validation_failed`, `invalid_json`, `invalid_cursor`). */
@@ -6228,6 +6393,7 @@ export interface components {
         userId: components["schemas"]["UserId"];
         siteId: components["schemas"]["SiteId"];
         storyId: components["schemas"]["StoryId"];
+        suggestionId: components["schemas"]["AiSuggestionId"];
         versionId: components["schemas"]["VersionId"];
         buildId: components["schemas"]["BuildId"];
         assetId: components["schemas"]["AssetId"];
@@ -8012,6 +8178,152 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAiSuggestions: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from a previous page (`next_cursor`). Invalid → 400 `invalid_cursor`. */
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path: {
+                siteId: components["parameters"]["siteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createAiSuggestion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8–128 chars `[A-Za-z0-9_-:.]`). Replays within 24h return the stored response; a different body with the same key → 409 `idempotency_conflict`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                siteId: components["parameters"]["siteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSuggestionCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getAiSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["siteId"];
+                suggestionId: components["parameters"]["suggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    decideAiSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["siteId"];
+                suggestionId: components["parameters"]["suggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiDecision"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };

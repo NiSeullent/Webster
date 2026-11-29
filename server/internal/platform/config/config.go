@@ -63,9 +63,18 @@ type Config struct {
 	WVBinary       string // path of the `wv` CLI used by the compile sandbox (A07); legacy, see WVCLI
 	WVCLI          string // WEBSTER_WV_CLI: self-contained packages/cli/dist/wv.mjs run as `node <WVCLI>` (A07, ADR-0651)
 	NodeBinary     string // WEBSTER_NODE_BIN: node executable for the compile sandbox (A07)
-	ExportTTL      time.Duration
-	DeletionGrace  time.Duration
-	SeedPassword   string
+	// Studio AI Mode (A07b, ADR-0653). AIProvider: "local" (built-in deterministic generator, default) or
+	// "anthropic" (Claude via the Messages API; needs AIAPIKey).
+	AIProvider    string
+	AIAPIKey      string // WEBSTER_AI_API_KEY (secret; never logged)
+	AIModel       string // WEBSTER_AI_MODEL, default claude-opus-5-5
+	AIBaseURL     string // WEBSTER_AI_BASE_URL: provider endpoint override (tests use an HTTP stub)
+	AIDailyQuota  int    // WEBSTER_AI_DAILY_QUOTA: suggestions per user per UTC day (default 50)
+	AIMaxAttempts int    // WEBSTER_AI_MAX_ATTEMPTS: generation + repair rounds per suggestion (default 3)
+	AITimeout     time.Duration
+	ExportTTL     time.Duration
+	DeletionGrace time.Duration
+	SeedPassword  string
 }
 
 // Load reads the configuration from the environment.
@@ -149,6 +158,13 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	c.WVBinary = e.str("WEBSTER_WV_BIN", "wv")
 	c.WVCLI = e.str("WEBSTER_WV_CLI", "")
 	c.NodeBinary = e.str("WEBSTER_NODE_BIN", "node")
+	c.AIProvider = strings.ToLower(e.str("WEBSTER_AI_PROVIDER", "local"))
+	c.AIAPIKey = e.str("WEBSTER_AI_API_KEY", "")
+	c.AIModel = e.str("WEBSTER_AI_MODEL", "claude-opus-5-5")
+	c.AIBaseURL = e.str("WEBSTER_AI_BASE_URL", "")
+	c.AIDailyQuota = e.int("WEBSTER_AI_DAILY_QUOTA", 50)
+	c.AIMaxAttempts = e.int("WEBSTER_AI_MAX_ATTEMPTS", 3)
+	c.AITimeout = e.dur("WEBSTER_AI_TIMEOUT", 120*time.Second)
 	c.ExportTTL = e.dur("WEBSTER_EXPORT_TTL", 7*24*time.Hour)
 	c.DeletionGrace = e.dur("WEBSTER_DELETION_GRACE", 14*24*time.Hour)
 	c.SeedPassword = e.str("WEBSTER_SEED_PASSWORD", "")
