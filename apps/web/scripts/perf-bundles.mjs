@@ -3,7 +3,7 @@
  * First-load JS per route of the production build (A10 Q1, docs/ops/performance.md §2).
  *
  * Next 16 no longer prints sizes after `next build`, so this reads the build's own manifests: a route's first load
- * is `build-manifest.json` rootMainFiles + polyfills + every chunk in `entryJSFiles` of the route's layouts and page
+ * is `build-manifest.json` rootMainFiles + every chunk in `entryJSFiles` of the route's layouts and page
  * (`.next/server/app/<route>/page_client-reference-manifest.js`). Sizes are gzip -9 of each file, counted once.
  *
  *   node scripts/perf-bundles.mjs [--json] [--budgets perf-budgets.json]
@@ -25,7 +25,8 @@ if (!existsSync(path.join(next, 'build-manifest.json'))) {
   process.exit(2);
 }
 const build = JSON.parse(readFileSync(path.join(next, 'build-manifest.json'), 'utf8'));
-const base = [...(build.polyfillFiles ?? []), ...(build.rootMainFiles ?? [])];
+// Polyfills are served with `nomodule`: evergreen browsers never download them, so they are not first-load JS.
+const base = [...(build.rootMainFiles ?? [])];
 
 const gz = new Map();
 function size(file) {

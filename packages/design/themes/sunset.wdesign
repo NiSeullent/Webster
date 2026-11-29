@@ -4,7 +4,7 @@ webster 1.0
 // Display: Fraunces · Body: Inter · Rounded corners, warm diffuse shadows.
 design Sunset extends base {
   color {
-    primary: #C2410C, onPrimary: #FFFFFF
+    primary: #B93E0B, onPrimary: #FFFFFF
     secondary: #7C2D12, onSecondary: #FFF7ED
     accent: #BE185D, onAccent: #FFFFFF
     surface: #FFF8F2, onSurface: #1C1917

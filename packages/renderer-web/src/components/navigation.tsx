@@ -19,7 +19,7 @@ export function Link(p: NodeProps): ReactNode {
   };
   return (
     <a
-      className="wv-link"
+      className="wv-link wv-hit"
       href={href}
       rel="noopener noreferrer nofollow ugc"
       role="link"

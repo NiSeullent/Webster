@@ -50,6 +50,8 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--wui-layout-min-touch-target);
+  min-width: var(--wui-layout-min-touch-target);
+  justify-content: center;
   gap: var(--wui-space-sm);
   color: var(--wui-color-text);
   text-decoration: none;

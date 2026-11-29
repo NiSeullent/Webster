@@ -81,7 +81,7 @@ export async function axe(page: Page, opts: { exclude?: string[] } = {}): Promis
 }
 
 export interface LayoutIssue {
-  kind: 'overflow' | 'overlap' | 'tap-target';
+  kind: 'overflow' | 'overlap' | 'tap-target' | 'clipped';
   detail: string;
 }
 
@@ -93,7 +93,7 @@ export interface LayoutIssue {
  */
 export async function layout(page: Page, opts: { touch: boolean }): Promise<LayoutIssue[]> {
   return page.evaluate(({ touch }) => {
-    const issues: Array<{ kind: 'overflow' | 'overlap' | 'tap-target'; detail: string }> = [];
+    const issues: Array<{ kind: 'overflow' | 'overlap' | 'tap-target' | 'clipped'; detail: string }> = [];
     const se = document.scrollingElement ?? document.documentElement;
     if (se.scrollWidth > window.innerWidth + 1) {
       // Name the widest offender for the report.
@@ -148,6 +148,24 @@ export async function layout(page: Page, opts: { touch: boolean }): Promise<Layo
         }
       }
     }
+    // Controls cut off by the viewport edge (a stage that clips its host chrome, e.g. a side column with no room):
+    // the page does not scroll horizontally, so the cut part is unreachable. Items of horizontal scrollers are fine.
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('button, a[href], [role="button"], input, select, textarea'))) {
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.right <= window.innerWidth + 1 && r.left >= -1) continue;
+      let a = el.parentElement;
+      let scroller = false;
+      while (a && a !== document.body) {
+        const ox = getComputedStyle(a).overflowX;
+        if (ox === 'auto' || ox === 'scroll') {
+          scroller = true;
+          break;
+        }
+        a = a.parentElement;
+      }
+      if (!scroller) issues.push({ kind: 'clipped', detail: `${describe(el)} spans ${Math.round(r.left)}..${Math.round(r.right)} of ${window.innerWidth}` });
+    }
     if (touch) {
       const controls = Array.from(
         document.querySelectorAll<HTMLElement>(
@@ -168,9 +186,16 @@ export async function layout(page: Page, opts: { touch: boolean }): Promise<Layo
         // A visually hidden control (skip link) is checked when focused, not here.
         const r = el.getBoundingClientRect();
         if (r.width <= 2 || r.height <= 2) continue;
-        // The effective target includes a ::before/::after hit-area extension declared via data attribute or padding.
-        const minW = Number(el.dataset.hitWidth ?? r.width);
-        const minH = Number(el.dataset.hitHeight ?? r.height);
+        // The effective target includes an absolutely positioned ::before/::after hit-area extension (renderer-web
+        // `.wv-hit`: max(100%, --wv-touch) centred on the control).
+        let minW = r.width;
+        let minH = r.height;
+        for (const pseudo of ['::before', '::after']) {
+          const ps = getComputedStyle(el, pseudo);
+          if (ps.content === 'none' || ps.position !== 'absolute') continue;
+          minW = Math.max(minW, parseFloat(ps.width) || 0);
+          minH = Math.max(minH, parseFloat(ps.height) || 0);
+        }
         if (minW < 43.5 || minH < 43.5) {
           const d = `${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`;
           if (!seen.has(d)) issues.push({ kind: 'tap-target', detail: d });

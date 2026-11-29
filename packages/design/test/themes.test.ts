@@ -109,6 +109,28 @@ describe('theme library', () => {
         }
       });
 
+      // A10 Q1 (ADR-0838): templates and samples set brand colours as text colour on cards (`Text(color:
+      // $color.primary)` inside a filled Card). axe found sunset's primary on surfaceAlt at 4.46:1 in the player.
+      // The primary colour therefore also meets 4.5:1 as text on every surface, in every mode key.
+      // `accent` is a fill colour in some themes (pop's yellow carries onAccent text) and is not checked as text.
+      it('the primary colour used as text meets 4.5:1 on every surface', () => {
+        const failing: string[] = [];
+        for (const k of KEYS) {
+          const table = r.tables[k]!;
+          const hexOf = (n: string) => (table[`color.${n}`] as { hex: string } | undefined)?.hex;
+          for (const fg of ['primary']) {
+            for (const bg of ['surface', 'surfaceAlt', 'surfaceRaised']) {
+              const f = hexOf(fg);
+              const b = hexOf(bg);
+              if (!f || !b) continue;
+              const ratio = contrastRatio(f, b);
+              if (ratio < 4.5) failing.push(`${t.id} [${k}] ${fg} ${f} on ${bg} ${b}: ${ratio.toFixed(2)}`);
+            }
+          }
+        }
+        expect(failing).toEqual([]);
+      });
+
       it('uses catalog fonts only and keeps readable type', () => {
         for (const f of r.wir.fonts) expect(CATALOG_FAMILIES.has(f.family), f.family).toBe(true);
         const body = r.wir.tokens['type.body'] as { size: { value: number }; line: number };

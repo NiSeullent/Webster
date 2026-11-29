@@ -54,7 +54,7 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
   const meRef = useRef(me);
   meRef.current = me;
   const toast = useToast();
-  const { ref: stageRef, geometry } = useStage(true);
+  const { ref: stageRef, geometry, side } = useStage(true);
   const handle = useRef<ViewportHandle | null>(null);
 
   const slots = useRef<Slot[]>([]);
@@ -276,10 +276,11 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     <PlayerStage
       stageRef={stageRef}
       geometry={geometry}
+      side={side}
       surface={surface}
       label={label ?? (current ? `Feed: ${current.site.title}` : 'Feed')}
       attrs={{ 'data-testid': 'feed-player', 'data-state': state, 'data-site-id': current?.site.id ?? '', 'data-page': current?.context().pageId ?? '', 'data-position': String(pos.current), 'data-source': source.kind }}
-      aside={current ? <ActionColumn key={current.site.id} session={current} column={geometry?.presentation === 'column'} onChange={() => bump((n) => n + 1)} toast={toast} /> : null}
+      aside={current ? <ActionColumn key={current.site.id} session={current} column={side} onChange={() => bump((n) => n + 1)} toast={toast} /> : null}
     >
       {first ? (
         <WebsterCanvas style={{ width: '100%', height: '100%' }}>
