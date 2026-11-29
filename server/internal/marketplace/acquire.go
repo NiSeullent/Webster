@@ -182,6 +182,10 @@ func (m *Module) acquireListing(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if err := httpx.CheckReturnURL(in.ReturnURL, "/return_url", append([]string{m.d.Config.PublicURL}, m.d.Config.AllowedOrigins...)...); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	l, err := m.visibleListing(ctx, v, httpx.PathParam(r, "listingId"))
 	if err != nil {
 		httpx.WriteError(w, r, err)
