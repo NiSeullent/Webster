@@ -156,6 +156,28 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/conformance:
+    dependencies:
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
+      '@webster/wir':
+        specifier: workspace:*
+        version: link:../wir
+      '@webster/wview-lang':
+        specifier: workspace:*
+        version: link:../wview-lang
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/design:
     dependencies:
       '@webster/wir':
@@ -378,28 +400,6 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
-  packages/conformance:
-    dependencies:
-      '@webster/components':
-        specifier: workspace:*
-        version: link:../components
-      '@webster/wir':
-        specifier: workspace:*
-        version: link:../wir
-      '@webster/wview-lang':
-        specifier: workspace:*
-        version: link:../wview-lang
-    devDependencies:
-      '@types/node':
-        specifier: ^22.15.0
-        version: 22.20.7
-      typescript:
-        specifier: ^5.8.0
-        version: 5.9.3
-      vitest:
-        specifier: ^3.2.0
-        version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
-
   packages/wir:
     dependencies:
       fflate:
@@ -436,7 +436,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.2.0
-        version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
+        version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
 packages:
 
