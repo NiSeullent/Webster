@@ -12,13 +12,19 @@ export const isSiteId = (v: string) => SITE_ID.test(v);
 export const isStoryId = (v: string) => STORY_ID.test(v);
 export const isSlug = (v: string) => SLUG.test(v);
 
-export type Loaded<T> = { status: 'ok'; data: T } | { status: 'not_found' } | { status: 'unavailable'; notImplemented: boolean };
+export type Loaded<T> =
+  | { status: 'ok'; data: T }
+  | { status: 'not_found' }
+  /** 401 for a signed-out viewer: the age-restriction sign-in prompt (data-model.md D-5.4). */
+  | { status: 'sign_in' }
+  | { status: 'unavailable'; notImplemented: boolean };
 
 async function load<T>(fn: () => Promise<T>): Promise<Loaded<T>> {
   try {
     return { status: 'ok', data: await fn() };
   } catch (e) {
     if (isApiError(e) && (e.status === 404 || e.status === 410)) return { status: 'not_found' };
+    if (isApiError(e) && e.status === 401) return { status: 'sign_in' };
     return { status: 'unavailable', notImplemented: isApiError(e) && e.status === 501 };
   }
 }

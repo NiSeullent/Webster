@@ -113,8 +113,9 @@ type viewable struct {
 }
 
 // loadViewable applies policy.CanViewSite. Every denial (missing, deleted, removed, unpublished, expired, blocked
-// either way, audience) is 404 (data-model.md §5: "not visible" = not found). A site without a published build has
-// nothing to render, even for its owner.
+// either way, audience) is 404 (data-model.md §5: "not visible" = not found), except an age-restricted site for an
+// anonymous viewer: 401 unauthenticated, the sign-in prompt of D-5.4 (the site is public, so nothing is revealed).
+// A site without a published build has nothing to render, even for its owner.
 func (m *Module) loadViewable(ctx context.Context, v types.Viewer, siteID string) (viewable, error) {
 	var out viewable
 	if !validID(siteID, "sit_") {
@@ -140,12 +141,35 @@ func (m *Module) loadViewable(ctx context.Context, v types.Viewer, siteID string
 	if err != nil {
 		return out, err
 	}
+	if !d.Allowed && d.Reason == policy.ReasonUnauthenticated && s.PublishedBuildID != "" && s.DeletedAt == nil {
+		return out, d.Err()
+	}
 	if !d.Allowed || s.PublishedBuildID == "" || s.DeletedAt != nil {
 		return out, httpx.ErrNotFound()
 	}
 	out.Site, out.Ref = s, ref
 	return out, nil
 }
+
+// invisible reports a loadViewable denial (not found, or the anonymous sign-in prompt of an age-restricted site).
+func invisible(err error) bool {
+	return httpx.IsCode(err, "not_found") || httpx.IsCode(err, "unauthenticated")
+}
+
+// sharedCacheable reports whether a response about the site may be stored by shared caches: only when an anonymous
+// viewer gets exactly the same answer (public, not age-restricted, owner active, not removed). Everything else is
+// per-viewer (ADR-0821 §3).
+func (m *Module) sharedCacheable(ctx context.Context, vs viewable) bool {
+	if vs.Site.Visibility != "public" {
+		return false
+	}
+	d, err := m.d.Policy.CanViewSite(ctx, types.Viewer{}, vs.Ref)
+	return err == nil && d.Allowed
+}
+
+// PublicBundleMaxAge bounds how long shared caches keep a public bundle: a moderation removal, a visibility change
+// or a deletion reaches CDNs within this time (ADR-0821 §3). Revalidation is cheap (ETag = bundle SHA-256).
+const PublicBundleMaxAge = 300
 
 func (m *Module) storyBySite(ctx context.Context, siteID string) (Story, bool, error) {
 	if m.stories == nil {
@@ -402,8 +426,10 @@ func (m *Module) listSitePages(w http.ResponseWriter, r *http.Request) {
 }
 
 // getSiteBundle streams the .wvb of the current published build (or the site's story build) after CanViewSite.
-// Public sites: `public, max-age=31536000, immutable` (build ids are immutable). Every other visibility:
-// `private, no-cache` + `Vary: Cookie, Authorization`, so shared caches never store it (ADR-0725 §2).
+// Public sites an anonymous viewer may see: `public, max-age=300` with the bundle hash as ETag (ADR-0821 §3 replaces
+// the year-long `immutable` of ADR-0725 §2: removal and re-scoping must reach CDNs). Everything else (other
+// visibilities, age-restricted sites): `private, no-cache` + `Vary: Cookie, Authorization`, so shared caches never
+// store it.
 func (m *Module) getSiteBundle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	vs, err := m.loadViewable(ctx, httpx.ViewerFrom(r), httpx.PathParam(r, "siteId"))
@@ -428,8 +454,8 @@ func (m *Module) getSiteBundle(w http.ResponseWriter, r *http.Request) {
 		etag = strconv.Quote(*b.BundleSHA256)
 		h.Set("ETag", etag)
 	}
-	if vs.Site.Visibility == "public" {
-		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	if m.sharedCacheable(ctx, vs) {
+		h.Set("Cache-Control", "public, max-age="+strconv.Itoa(PublicBundleMaxAge))
 	} else {
 		h.Set("Cache-Control", "private, no-cache")
 		h.Set("Vary", "Cookie, Authorization")

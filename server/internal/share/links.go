@@ -95,7 +95,7 @@ func (m *Module) resolveTarget(ctx context.Context, v types.Viewer, targetType, 
 		ti.SiteID, ti.Canonical = targetID, m.siteURL(targetID, "")
 		if _, err := m.loadViewable(ctx, v, targetID); err == nil {
 			ti.Visible = true
-		} else if !httpx.IsCode(err, "not_found") {
+		} else if !invisible(err) {
 			return ti, err
 		}
 	case "page":
@@ -112,7 +112,7 @@ func (m *Module) resolveTarget(ctx context.Context, v types.Viewer, targetType, 
 		}
 		if _, err := m.loadViewable(ctx, v, p.SiteID); err == nil {
 			ti.Visible = true
-		} else if !httpx.IsCode(err, "not_found") {
+		} else if !invisible(err) {
 			return ti, err
 		}
 	case "story":
@@ -128,7 +128,7 @@ func (m *Module) resolveTarget(ctx context.Context, v types.Viewer, targetType, 
 		vs, err := m.loadViewable(ctx, v, st.SiteID)
 		if err == nil && vs.Story != nil && vs.Story.ID == st.ID {
 			ti.Visible = true
-		} else if err != nil && !httpx.IsCode(err, "not_found") {
+		} else if err != nil && !invisible(err) {
 			return ti, err
 		}
 	case "profile":
