@@ -132,7 +132,6 @@ func TestHomeRelationships(t *testing.T) {
 	if slices.Contains(feedIDs(t, a.Client, ""), pub.SiteID) {
 		t.Fatal("muted site in feed")
 	}
-	env.Client().Get("/v1/sites/" + pub.SiteID) // direct access is not the feed module's; mute does not change it
 	a.Delete("/v1/mutes/" + b.ID).Expect(http.StatusNoContent)
 	if h := homeSites(t, a); h[pub.SiteID] == "" {
 		t.Fatalf("unmuted site missing: %v", h)
