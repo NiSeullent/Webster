@@ -47,6 +47,27 @@ var signalKind = map[string]string{"page_view": "page_view", "page_dwell_ms": "d
 
 var visitRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
+var validMode = map[string]bool{"feed": true, "standalone": true, "embed": true}
+
+// validNumbers checks the numeric ranges of viewport.md §13 / OpenAPI ViewportSignal.
+func validNumbers(s wireSignal) bool {
+	nonNeg := func(p *int) bool { return p == nil || *p >= 0 }
+	if !nonNeg(s.PageIndex) || !nonNeg(s.PageCount) || !nonNeg(s.PagesViewed) || !nonNeg(s.TotalDwellMs) ||
+		!nonNeg(s.LastPageIndex) || s.At < 0 {
+		return false
+	}
+	if s.Value != nil && (*s.Value < 0 || *s.Value > 600000) {
+		return false
+	}
+	if s.MaxScroll != nil && (*s.MaxScroll < 0 || *s.MaxScroll > 1) {
+		return false
+	}
+	if s.PageIndex != nil && *s.PageIndex > 32767 {
+		return false
+	}
+	return true
+}
+
 type signalResult struct {
 	Accepted   int `json:"accepted"`
 	Duplicates int `json:"duplicates"`
@@ -67,6 +88,10 @@ func (m *Module) postFeedSignals(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		httpx.WriteError(w, r, err)
+		return
+	}
+	if len(in.Signals) < 1 || len(in.Signals) > 200 {
+		httpx.WriteError(w, r, httpx.ErrInvalidField("/signals", "maxItems", "A batch holds 1 to 200 signals."))
 		return
 	}
 	anon := ""
@@ -125,7 +150,8 @@ func (m *Module) postFeedSignals(w http.ResponseWriter, r *http.Request) {
 		for _, s := range in.Signals {
 			kind := signalKind[s.Name]
 			at := time.UnixMilli(s.At).UTC()
-			if kind == "" || s.Mode == "" || !visitRe.MatchString(s.VisitID) || s.BuildID == "preview" ||
+			if kind == "" || !validMode[s.Mode] || !visitRe.MatchString(s.VisitID) || s.BuildID == "preview" ||
+				!validNumbers(s) || len(s.FeedRequestID) > 64 ||
 				at.Before(now.Add(-maxSignalAge)) || at.After(now.Add(maxSignalSkew)) {
 				res.Rejected++
 				continue
@@ -542,7 +568,7 @@ func (m *Module) learn(ctx context.Context, tx db.Querier, userID, siteID string
 		if _, err := tx.Exec(ctx, `INSERT INTO user_interests AS u (user_id, tag, weight)
 			SELECT $1, t, greatest(0, $3::real) FROM unnest($2::text[]) t
 			ON CONFLICT (user_id, tag) DO UPDATE SET weight = greatest(0, u.weight *
-				exp(-$4 * extract(epoch FROM now() - u.updated_at)) + $3::real), updated_at = now()`,
+				exp(-($4::float8) * extract(epoch FROM now() - u.updated_at)) + $3::real), updated_at = now()`,
 			userID, tags, amount, decay); err != nil {
 			return err
 		}
@@ -550,7 +576,7 @@ func (m *Module) learn(ctx context.Context, tx db.Querier, userID, siteID string
 	if owner != userID {
 		if _, err := tx.Exec(ctx, `INSERT INTO user_affinities AS a (user_id, creator_id, weight) VALUES ($1, $2, greatest(0, $3::real))
 			ON CONFLICT (user_id, creator_id) DO UPDATE SET weight = greatest(0, a.weight *
-				exp(-$4 * extract(epoch FROM now() - a.updated_at)) + $3::real), updated_at = now()`,
+				exp(-($4::float8) * extract(epoch FROM now() - a.updated_at)) + $3::real), updated_at = now()`,
 			userID, owner, amount, decay); err != nil {
 			return err
 		}

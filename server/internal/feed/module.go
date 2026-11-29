@@ -79,14 +79,16 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 func (m *Module) Routes(r *httpx.Router) {
 	r.Handle("getHome", m.getHome)
 	r.Handle("getFeed", m.getFeed)
-	r.Handle("postFeedSignals", m.postFeedSignals)
+	// The contract's `oneOf [BuildId, const: preview]` is ambiguous for the 3.0 validator (const is not enforced), so
+	// the batch is validated here: envelope strictly, each signal individually (invalid ones count as rejected).
+	r.Handle("postFeedSignals", m.postFeedSignals, httpx.SkipBodyValidation())
 	r.Handle("postFeedFeedback", m.postFeedFeedback)
 	r.Handle("getSiteStats", m.getSiteStats)
 }
 
 func (m *Module) Consumers() []bus.Consumer {
 	return []bus.Consumer{
-		{Durable: "feed-catalog", Subjects: []string{"webster.site.published", "webster.site.unpublished",
+		{Durable: "feed-catalog", Concurrency: 1, Subjects: []string{"webster.site.published", "webster.site.unpublished",
 			"webster.site.deleted", "webster.site.restored", "webster.site.visibility_changed", "webster.site.updated",
 			"webster.search.index", "webster.moderation.action_applied", "webster.moderation.action_reversed"},
 			Handler: m.onSiteEvent},

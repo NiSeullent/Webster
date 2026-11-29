@@ -169,7 +169,8 @@ func Rank(cands []Candidate, now time.Time, seed string) []Ranked {
 
 // Diversify greedily re-orders a ranked list so that no window of DiversityWindow consecutive items holds more than
 // MaxPerCreator sites of one creator, MaxPerKind of one kind or MaxPerTag sharing a primary tag. At each position it
-// takes the best remaining item that respects the caps; when none does, it takes the best remaining item.
+// takes the best remaining item that respects the caps; when none does, the one violating the fewest (creator caps
+// weigh most), so caps can only be exceeded when the remaining candidates leave no choice.
 func Diversify(in []Ranked) []Ranked {
 	out := make([]Ranked, 0, len(in))
 	rest := append([]Ranked(nil), in...)
@@ -185,7 +186,9 @@ func Diversify(in []Ranked) []Ranked {
 			lo = 0
 		}
 		win := out[lo:]
-		pick := 0
+		// The best remaining item that respects every cap; when none does, the one with the lightest violation
+		// (creator > kind > tag), ties broken by rank.
+		pick, best := 0, -1
 		for i, r := range rest {
 			owner, kind, tag := 0, 0, 0
 			for _, w := range win {
@@ -199,12 +202,21 @@ func Diversify(in []Ranked) []Ranked {
 					tag++
 				}
 			}
-			if owner < MaxPerCreator && kind < MaxPerKind && tag < MaxPerTag {
-				pick = i
-				break
+			v := 0
+			if owner >= MaxPerCreator {
+				v += 4
 			}
-			if i == len(rest)-1 {
-				pick = 0
+			if kind >= MaxPerKind {
+				v += 2
+			}
+			if tag >= MaxPerTag {
+				v++
+			}
+			if best < 0 || v < best {
+				pick, best = i, v
+			}
+			if v == 0 {
+				break
 			}
 		}
 		out = append(out, rest[pick])
