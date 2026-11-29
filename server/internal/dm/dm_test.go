@@ -22,7 +22,9 @@ var seq int
 
 func cid() string { seq++; return fmt.Sprintf("client-%08d", seq) }
 
-func text(body string) map[string]any { return map[string]any{"client_id": cid(), "kind": "text", "body": body} }
+func text(body string) map[string]any {
+	return map[string]any{"client_id": cid(), "kind": "text", "body": body}
+}
 
 func block(t *testing.T, env *testkit.Env, blocker, blocked string) {
 	t.Helper()
@@ -124,10 +126,10 @@ func TestDirectConversationLifecycle(t *testing.T) {
 		t.Fatal("expected a next cursor")
 	}
 	b.Get("/v1/conversations/" + id + "/messages?limit=1&cursor=" + *p.NextCursor).Expect(http.StatusOK)
-	b.Get("/v1/conversations/" + id + "/messages?cursor=bogus").ExpectError(http.StatusBadRequest, "invalid_cursor")
+	b.Get("/v1/conversations/"+id+"/messages?cursor=bogus").ExpectError(http.StatusBadRequest, "invalid_cursor")
 
 	// Delete: sender only; tombstone keeps order.
-	b.Delete("/v1/conversations/" + id + "/messages/" + first).ExpectError(http.StatusForbidden, "forbidden")
+	b.Delete("/v1/conversations/"+id+"/messages/"+first).ExpectError(http.StatusForbidden, "forbidden")
 	a.Delete("/v1/conversations/" + id + "/messages/" + first).Expect(http.StatusNoContent)
 	a.Delete("/v1/conversations/" + id + "/messages/" + first).Expect(http.StatusNoContent)
 	all := items(b.Get("/v1/conversations/" + id + "/messages").Expect(http.StatusOK))
@@ -137,11 +139,11 @@ func TestDirectConversationLifecycle(t *testing.T) {
 	}
 
 	// Third parties see nothing.
-	c.Get("/v1/conversations/" + id).ExpectError(http.StatusNotFound, "not_found")
-	c.Get("/v1/conversations/" + id + "/messages").ExpectError(http.StatusNotFound, "not_found")
+	c.Get("/v1/conversations/"+id).ExpectError(http.StatusNotFound, "not_found")
+	c.Get("/v1/conversations/"+id+"/messages").ExpectError(http.StatusNotFound, "not_found")
 	c.Post("/v1/conversations/"+id+"/messages", text("intrude")).ExpectError(http.StatusNotFound, "not_found")
 	c.Post("/v1/conversations/"+id+"/read", map[string]any{"message_id": first}).ExpectError(http.StatusNotFound, "not_found")
-	c.Delete("/v1/conversations/" + id + "/messages/" + r1["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
+	c.Delete("/v1/conversations/"+id+"/messages/"+r1["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
 	env.Client().Get("/v1/conversations").ExpectError(http.StatusUnauthorized, "unauthenticated")
 
 	// Membership: archive moves it to the archived folder; mute is reported in the viewer state.
@@ -223,7 +225,7 @@ func TestMessageRequests(t *testing.T) {
 		t.Fatalf("requests: %v", reqs)
 	}
 	b.Post("/v1/message-requests/"+reqs[0]["id"].(string)+"/decline", nil).Expect(http.StatusNoContent)
-	b.Get("/v1/conversations/" + dc["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
+	b.Get("/v1/conversations/"+dc["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
 	if len(items(b.Get("/v1/message-requests"))) != 0 {
 		t.Fatal("declined request still listed")
 	}
@@ -256,7 +258,7 @@ func TestGroupConversation(t *testing.T) {
 	// Members cannot manage the group.
 	b.Patch("/v1/conversations/"+id, map[string]any{"title": "Mine"}).ExpectError(http.StatusForbidden, "forbidden")
 	b.Post("/v1/conversations/"+id+"/members", map[string]any{"user_ids": []string{d.ID}}).ExpectError(http.StatusForbidden, "forbidden")
-	b.Delete("/v1/conversations/" + id + "/members/" + c.ID).ExpectError(http.StatusForbidden, "forbidden")
+	b.Delete("/v1/conversations/"+id+"/members/"+c.ID).ExpectError(http.StatusForbidden, "forbidden")
 	up := a.Patch("/v1/conversations/"+id, map[string]any{"title": "Quartet"}).Expect(http.StatusOK).Map()
 	if up["title"] != "Quartet" {
 		t.Fatal("title")
@@ -269,11 +271,11 @@ func TestGroupConversation(t *testing.T) {
 	}
 	// Removing D.
 	a.Delete("/v1/conversations/" + id + "/members/" + d.ID).Expect(http.StatusNoContent)
-	d.Get("/v1/conversations/" + id).ExpectError(http.StatusNotFound, "not_found")
-	a.Delete("/v1/conversations/" + id + "/members/" + d.ID).ExpectError(http.StatusNotFound, "not_found")
+	d.Get("/v1/conversations/"+id).ExpectError(http.StatusNotFound, "not_found")
+	a.Delete("/v1/conversations/"+id+"/members/"+d.ID).ExpectError(http.StatusNotFound, "not_found")
 	// The owner leaves: ownership passes to the oldest remaining member.
 	a.Post("/v1/conversations/"+id+"/leave", nil).Expect(http.StatusNoContent)
-	a.Get("/v1/conversations/" + id).ExpectError(http.StatusNotFound, "not_found")
+	a.Get("/v1/conversations/"+id).ExpectError(http.StatusNotFound, "not_found")
 	if n := env.QueryInt(`SELECT count(*) FROM conversation_members WHERE conversation_id = $1 AND role = 'owner' AND state = 'active'`, id); n != 1 {
 		t.Fatal("no new owner after the owner left")
 	}
@@ -288,7 +290,7 @@ func TestGroupConversation(t *testing.T) {
 	}
 	owner.Patch("/v1/conversations/"+id, map[string]any{"title": "Duo"}).Expect(http.StatusOK)
 	c.Delete("/v1/conversations/" + id + "/members/" + c.ID).Expect(http.StatusNoContent)
-	c.Get("/v1/conversations/" + id).ExpectError(http.StatusNotFound, "not_found")
+	c.Get("/v1/conversations/"+id).ExpectError(http.StatusNotFound, "not_found")
 
 	// A group with a member whose who_can_dm requires a request puts that member in requested state.
 	r := env.NewUser(testkit.UserOptions{Privacy: map[string]any{"who_can_dm": "friends"}})
@@ -321,7 +323,7 @@ func TestBlocksStopDelivery(t *testing.T) {
 	block(t, env, b.ID, a.ID)
 	// A is blocked by B: the conversation and B disappear for A, sending is not found.
 	a.Post("/v1/conversations/"+id+"/messages", text("still there?")).ExpectError(http.StatusNotFound, "not_found")
-	a.Get("/v1/conversations/" + id).ExpectError(http.StatusNotFound, "not_found")
+	a.Get("/v1/conversations/"+id).ExpectError(http.StatusNotFound, "not_found")
 	a.Post("/v1/conversations", map[string]any{"kind": "direct", "user_ids": []string{b.ID}}).ExpectError(http.StatusNotFound, "not_found")
 	// B (the blocker) gets `blocked` when trying to message A.
 	b.Post("/v1/conversations", map[string]any{"kind": "direct", "user_ids": []string{a.ID}}).ExpectError(http.StatusForbidden, "blocked")
@@ -364,7 +366,7 @@ func TestAttachmentsAndAccess(t *testing.T) {
 	up := a.Upload("/v1/media", map[string]string{"purpose": "message"}, "p.png", pngBytes()).Expect(http.StatusCreated).Map()
 	asset := up["id"].(string)
 	// Not attached yet: private to A.
-	b.Get("/v1/media/" + asset).ExpectError(http.StatusNotFound, "not_found")
+	b.Get("/v1/media/"+asset).ExpectError(http.StatusNotFound, "not_found")
 	// Someone else's upload cannot be attached.
 	other := c.Upload("/v1/media", map[string]string{"purpose": "message"}, "o.png", pngBytes()).Expect(http.StatusCreated).Map()
 	a.Post("/v1/conversations/"+id+"/messages", map[string]any{"client_id": cid(), "kind": "attachment",
@@ -379,16 +381,16 @@ func TestAttachmentsAndAccess(t *testing.T) {
 	}
 	// B (member) can fetch it; C cannot.
 	b.Get("/v1/media/" + asset).Expect(http.StatusOK)
-	c.Get("/v1/media/" + asset).ExpectError(http.StatusNotFound, "not_found")
+	c.Get("/v1/media/"+asset).ExpectError(http.StatusNotFound, "not_found")
 	bm := items(b.Get("/v1/conversations/" + id + "/messages"))
 	if len(bm[0]["attachments"].([]any)) != 1 {
 		t.Fatal("B does not see the attachment")
 	}
 	// Assets attached to a live message cannot be deleted.
-	a.Delete("/v1/media/" + asset).ExpectError(http.StatusConflict, "conflict")
+	a.Delete("/v1/media/"+asset).ExpectError(http.StatusConflict, "conflict")
 	// Deleting the message removes the attachment for everyone.
 	a.Delete("/v1/conversations/" + id + "/messages/" + msg["id"].(string)).Expect(http.StatusNoContent)
-	b.Get("/v1/media/" + asset).ExpectError(http.StatusNotFound, "not_found")
+	b.Get("/v1/media/"+asset).ExpectError(http.StatusNotFound, "not_found")
 }
 
 func publishSite(env *testkit.Env, owner, visibility string) string {

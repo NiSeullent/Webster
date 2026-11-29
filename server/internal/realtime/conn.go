@@ -187,7 +187,7 @@ func (c *conn) writer() {
 		}
 		for {
 			c.mu.Lock()
-			if c.closed || len(c.queue) == 0 {
+			if len(c.queue) == 0 {
 				c.mu.Unlock()
 				break
 			}
@@ -221,6 +221,20 @@ func (c *conn) close(code int, reason string) {
 	c.closed = true
 	c.mu.Unlock()
 	go func() {
+		// Let the writer flush what is already queued (e.g. the rate_limited errors before 4029), except for a
+		// slow consumer whose queue is the problem.
+		if code != CloseSlowConsumer {
+			deadline := time.Now().Add(500 * time.Millisecond)
+			for time.Now().Before(deadline) {
+				c.mu.Lock()
+				n := len(c.queue)
+				c.mu.Unlock()
+				if n == 0 {
+					break
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
 		_ = c.ws.Close(websocket.StatusCode(code), reason)
 		c.cancel()
 	}()
