@@ -39,6 +39,17 @@ function useCommit(instance: WebsterRuntime, pageKey: string) {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+/**
+ * The viewer appearance, re-read on every host change: a text-scale (or reduced-motion) change alone leaves the
+ * render tree equal, so no commit is published, yet every text size changes (A3.13). The runtime's own host
+ * listener runs first (it subscribed at creation), so the snapshot is already updated.
+ */
+function useViewerAppearance(instance: WebsterRuntime) {
+  const subscribe = useCallback((cb: () => void) => instance.host.subscribe?.(() => cb()) ?? (() => {}), [instance]);
+  const get = useCallback(() => instance.viewerAppearance, [instance]);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
 function hasLevel1(n: RenderNode): boolean {
   if (n.type === 'Heading' && n.a11y?.level === 1) return true;
   return n.children.some(hasLevel1);
@@ -54,7 +65,7 @@ export function WebsterPage({ instance, pageKey, inert = false, insets, dpr, lan
   const right = insets?.right ?? 0;
   const bottom = insets?.bottom ?? 0;
   const left = insets?.left ?? 0;
-  const appearance = instance.viewerAppearance;
+  const appearance = useViewerAppearance(instance);
   const hasH1 = useMemo(() => hasLevel1(commit.root), [commit.root]);
   const buildId = instance.buildId;
   const ctx = useMemo<WebRenderCtx | null>(() => {

@@ -55,7 +55,10 @@ function useSignalUploader() {
   }
   return useCallback((s: ViewportSignal) => {
     if (s.mode === 'preview' || off.current) return;
-    const base = { site_id: s.siteId, build_id: s.buildId, mode: s.mode, visit_id: s.visitId, at: Math.round(s.at), name: s.name };
+    // The engine clock is monotonic (performance.now); the wire format is epoch ms (else the server rejects it).
+    const perf = (globalThis as { performance?: { now(): number } }).performance;
+    const at = s.at > 1e12 ? s.at : Date.now() - ((perf ? perf.now() : 0) - s.at);
+    const base = { site_id: s.siteId, build_id: s.buildId, mode: s.mode, visit_id: s.visitId, at: Math.max(0, Math.round(at)), name: s.name };
     const w =
       s.name === 'page_view'
         ? { ...base, page_id: s.pageId, page_index: s.pageIndex, page_count: s.pageCount, entry: s.entry }
