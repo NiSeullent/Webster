@@ -338,11 +338,20 @@ export const WEB_FALLBACK_MONO = 'ui-monospace, "SFMono-Regular", Menlo, monospa
 const MONO_FAMILIES = new Set(['JetBrains Mono', 'IBM Plex Mono', 'Fira Code', 'Source Code Pro', 'Roboto Mono']);
 
 /** CSS font-family value: quoted, escaped families (R-10.5) plus the platform fallback. */
+/**
+ * A font family name safe inside a double-quoted CSS string: quotes, backslashes, control characters (a newline ends
+ * a CSS string) and the rule/declaration/markup delimiters `<>;{}` are removed (A10 S2). Every renderer that writes
+ * a family into CSS text (`font-family`, `@font-face`) goes through this.
+ */
+export function cssFamilyName(f: string): string {
+  return f.replace(/[\\"]/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>;{}]/g, '');
+}
+
 export function cssFontFamily(family: readonly string[], scope?: (f: string) => string): string {
   const quoted = family
     .filter((f) => typeof f === 'string' && f.length > 0 && f.length <= 64)
     .map((f) => (scope ? scope(f) : f))
-    .map((f) => `"${f.replace(/[\\"]/g, '').replace(/[\u0000-\u001f\u007f<>;{}]/g, '')}"`);
+    .map((f) => `"${cssFamilyName(f)}"`);
   const mono = family.length > 0 && MONO_FAMILIES.has(family[0]!);
   return [...quoted, mono ? WEB_FALLBACK_MONO : WEB_FALLBACK_SANS].join(', ');
 }

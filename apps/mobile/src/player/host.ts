@@ -9,7 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { createRuntime, type WebsterRuntime } from '@webster/runtime';
 import { nativeSupportsComponent } from '@webster/renderer-native';
-import { createApiPlatformHost, type ApiPlatformHost, type NavigationTarget, type PlatformHostUi } from '@webster/sdk/platform-host';
+import { createApiPlatformHost, navigationPath, type ApiPlatformHost, type NavigationTarget, type PlatformHostUi } from '@webster/sdk/platform-host';
 import type { Schema } from '@webster/sdk';
 import type { EngineSite, EnginePage } from '@webster/viewport/native';
 import type { HostChange, PageTarget, PlatformResult, SiteContext, Viewer, ViewportMode } from '@webster/wir';
@@ -37,17 +37,9 @@ export async function nativeShare(url: string, title?: string): Promise<boolean>
   return r.action === Share.sharedAction;
 }
 
+/** In-app path of a navigation target; never protocol-relative (A10 S2, ADR-0831: `navigationPath`). */
 export function pathOf(t: NavigationTarget): string {
-  switch (t.kind) {
-    case 'site':
-      return `/s/${t.siteId}${t.pageSlug ? `/${t.pageSlug}` : ''}`;
-    case 'profile':
-      return `/u/${t.userId}`;
-    case 'story':
-      return `/st/${t.storyId}`;
-    case 'path':
-      return t.path.startsWith('/') ? t.path : '/';
-  }
+  return navigationPath(t);
 }
 
 function targetOf(url: string, site: PublicSite | null): ShareRequest['target'] {

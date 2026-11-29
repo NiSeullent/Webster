@@ -194,6 +194,10 @@ func (m *Module) checkout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.ErrInvalidField("/cart_id", "oneOf", "Give exactly one of cart_id or business_id."))
 		return
 	}
+	if err := httpx.CheckReturnURL(in.ReturnURL, "/return_url", m.ownOrigins()...); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	key := r.Header.Get("Idempotency-Key")
 	// A replay after the 24 h replay window (or from another client) still finds the original order.
 	if o, err := scanOrder(m.d.DB.Pool.QueryRow(ctx, `SELECT `+orderCols+` FROM orders WHERE buyer_id = $1 AND idempotency_key = $2`,
@@ -698,6 +702,10 @@ func (m *Module) Charge(ctx context.Context, tx db.Querier, in ChargeInput) (Pay
 	if (in.OrderID == "") == (in.AcquisitionID == "") {
 		return Payment{}, errors.New("business: Charge needs exactly one of OrderID or AcquisitionID")
 	}
+	// Every payment goes through here: a provider never receives an off-site return URL (A10 S2, ADR-0828).
+	if in.ReturnURL != "" && !httpx.OnSiteURL(in.ReturnURL, m.ownOrigins()...) {
+		return Payment{}, httpx.ErrInvalidField("/return_url", "origin", "The return URL must be a WEBSTER URL.")
+	}
 	prov := m.d.Payment
 	id := ids.New(ids.Payment)
 	res, err := prov.CreatePayment(ctx, payment.CreateInput{PaymentID: id, Amount: in.Amount, Currency: in.Currency,
@@ -877,4 +885,10 @@ func (m *Module) paymentWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.NoContent(w)
+}
+
+// ownOrigins are the origins a provider may send a buyer back to (return_url, A10 S2): the public URL and the web
+// origins of the CORS/CSRF allow-list.
+func (m *Module) ownOrigins() []string {
+	return append([]string{m.d.Config.PublicURL}, m.d.Config.AllowedOrigins...)
 }

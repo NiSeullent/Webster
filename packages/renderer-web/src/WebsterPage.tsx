@@ -8,7 +8,7 @@
  */
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { AssetUrlOptions, AssetValue, RenderNode, RenderValue } from '@webster/wir';
-import { t, type WebsterRuntime } from '@webster/runtime';
+import { cssFamilyName, t, type WebsterRuntime } from '@webster/runtime';
 import { hashPath, type WebRenderCtx } from './context.js';
 import { NodeBoundary, NodeView } from './render.js';
 import { STYLESHEET, rootVars } from './styles.js';
@@ -168,7 +168,7 @@ function fontFaceCss(instance: WebsterRuntime, ctx: WebRenderCtx): string {
     const ref = a.id.startsWith('ast_') ? a.id : `preview:${a.path}`;
     const url = ctx.assetUrl({ $t: 'asset', ref, kind: 'font' });
     if (!url) continue;
-    const fam = ctx.scopeFont(f.family).replace(/["\\]/g, '');
+    const fam = cssFamilyName(ctx.scopeFont(f.family));
     for (const w of f.weights.length ? f.weights : [400]) {
       css += `@font-face{font-family:"${fam}";src:url("${encodeURI(url).replace(/"/g, '%22')}");font-weight:${Math.round(w)};font-style:${f.italic ? 'italic' : 'normal'};font-display:fallback}`;
     }

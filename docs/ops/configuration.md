@@ -13,6 +13,7 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_TRUSTED_PROXIES` | empty | CIDRs/IPs whose `X-Forwarded-For` is trusted for the client IP (rate limits, audit). |
 | `WEBSTER_COOKIE_SECURE` | `true` in production | `Secure` attribute of the `wst` cookie. |
 | `WEBSTER_COOKIE_DOMAIN` | empty | Cookie domain (host-only by default). |
+| `WEBSTER_HSTS` | `true` in production with an `https://` public URL | Send `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every API response (ADR-0827). |
 | `WEBSTER_SECRET_KEY` | dev placeholder | HMAC key (≥ 32 chars in production) for cursors and anonymous ids. Rotation invalidates outstanding cursors only. |
 | `WEBSTER_SHUTDOWN_TIMEOUT` | `20s` | Graceful HTTP shutdown budget. |
 | `WEBSTER_DATABASE_URL` | local dev URL | PostgreSQL URL. Use the DML-only app role for `serve`/`worker` and the owner role for `migrate`. |
@@ -56,6 +57,11 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_AI_MAX_ATTEMPTS` | `3` | Generation + repair rounds per suggestion (diagnostics are fed back). |
 | `WEBSTER_AI_TIMEOUT` | `120s` | Upper bound of one suggestion (all rounds). |
 | `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
+
+Web app (`apps/web`, read at request time by `src/proxy.ts`): `WEBSTER_PUBLIC_ORIGIN` (also enables HSTS on the web
+documents when it is `https://`) and `WEBSTER_MEDIA_ORIGINS` — space/comma-separated origins of object storage / the
+media CDN that `/v1/media/{id}/content` redirects to; they are the only image/media/font origins of the document CSP
+(default: any `https:` origin, plus `http:` when the app itself runs on http) (ADR-0827).
 
 Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,
 `WEBSTER_MEDIA_ADDRESS`, ports, images) are documented inline in `deploy/.env.example`.

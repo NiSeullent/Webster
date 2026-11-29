@@ -191,6 +191,10 @@ func (m *Module) canView(ctx context.Context, v types.Viewer, a Asset) (bool, er
 	return d.Allowed, nil
 }
 
+// signOpts are the response headers object storage must send for an asset (A10 S2, ADR-0830): always the sniffed
+// Content-Type; for every non-image kind (video, audio, font — not re-encoded, so possibly a polyglot) also
+// `Content-Disposition: attachment`, so a signed URL opened as a page downloads instead of rendering. Media
+// elements and @font-face ignore the disposition. Images are re-encoded on upload and stay inline.
 // URL returns the URL handed to clients and its expiry (zero for stable URLs).
 func (m *Module) URL(ctx context.Context, a Asset) (string, time.Time, error) {
 	if a.Scope == "public" {

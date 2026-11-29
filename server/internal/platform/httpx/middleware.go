@@ -174,18 +174,34 @@ func Recover(log *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+// APIContentSecurityPolicy is the policy of every API response (A10 S2): API documents are data, never active
+// content, and are never framed. Handlers serving images (QR SVG) set their own, equally strict policy.
+const APIContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+// HSTSValue is sent on every response when the deployment is HTTPS (config.HSTS).
+const HSTSValue = "max-age=31536000; includeSubDomains"
+
 // SecurityHeaders sets conservative headers on every API response.
-func SecurityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("X-Frame-Options", "DENY")
-		if h.Get("Cache-Control") == "" {
-			h.Set("Cache-Control", "no-store")
-		}
-		next.ServeHTTP(w, r)
-	})
+func SecurityHeaders(next http.Handler) http.Handler { return SecurityHeadersWith(false)(next) }
+
+// SecurityHeadersWith is SecurityHeaders plus Strict-Transport-Security when hsts is set.
+func SecurityHeadersWith(hsts bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("Content-Security-Policy", APIContentSecurityPolicy)
+			if hsts {
+				h.Set("Strict-Transport-Security", HSTSValue)
+			}
+			if h.Get("Cache-Control") == "" {
+				h.Set("Cache-Control", "no-store")
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // CORS allows credentialed requests from the allowed origins only.

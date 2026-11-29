@@ -181,7 +181,7 @@ jobs:
       matrix:
         # real: player/share/deep links on mobile/tablet/desktop (A08b); a05: social/feed/explore; a06: DM/realtime/
         # notifications/guestbook; studio: Studio edit → compile → publish (A07b); a09: commerce + marketplace.
-        suite: [real, a05, a06, studio, a09]
+        suite: [real, a05, a06, studio, a09, security]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

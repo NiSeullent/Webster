@@ -182,6 +182,27 @@ describe('URL policy table (R-7.4)', () => {
   });
 });
 
+describe('URL policy: paths that normalise to //host (A10 S2 review, ADR-0831)', () => {
+  const o = { websterOrigins: ['https://webster.test'] };
+  it.each(['webster:/.\\/evil.example/x', 'webster:/a/..\\/evil.example/x', 'webster:/.//evil.example', 'webster:/a/..//evil.example', 'webster:/%2e//evil.example', 'webster:/x/%2E%2e//evil.example'])(
+    'blocks %s',
+    (u) => {
+      expect(checkUrl(u, o)).toMatchObject({ ok: false, reason: 'malformed' });
+    },
+  );
+  it.each(['https://webster.test//evil.example/x', 'https://webster.test/.\\/evil.example/x', 'https://webster.test/a/..//evil.example/x'])(
+    'an on-site URL %s keeps a single leading slash',
+    (u) => {
+      const r = checkUrl(u, o);
+      expect(r).toMatchObject({ ok: true, external: false, url: 'https://webster.test/evil.example/x' });
+    },
+  );
+  it('ordinary paths are unchanged', () => {
+    expect(checkUrl('webster:/s/sit_1/a/../b?x=//y#//z', o)).toMatchObject({ ok: true, url: 'https://webster.test/s/sit_1/b?x=//y#//z' });
+    expect(checkUrl('https://evil.example//a', o)).toMatchObject({ ok: true, url: 'https://evil.example//a', external: true });
+  });
+});
+
 describe('platform action argument validation (R-7.3, §7.3)', () => {
   const forms = new Set(['contact']);
   it.each([

@@ -314,5 +314,10 @@ func objectSignOpts(a Asset, contentType string) storage.SignOpts {
 	if a.Scope == "public" {
 		cc = publicObjectCache
 	}
-	return storage.SignOpts{ContentType: contentType, CacheControl: cc}
+	o := storage.SignOpts{ContentType: contentType, CacheControl: cc}
+	if a.Kind != "image" {
+		// Non-image uploads are never rendered inline from object storage (S2-7, ADR-0827+).
+		o.ContentDisposition = `attachment; filename="` + a.ID + `"`
+	}
+	return o
 }

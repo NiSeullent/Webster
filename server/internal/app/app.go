@@ -231,7 +231,7 @@ func (a *App) buildHandler() http.Handler {
 	mux.Use(httpx.RequestMeta(cfg.TrustedProxies, d.Log))
 	mux.Use(httpx.AccessLog(d.Log))
 	mux.Use(httpx.Recover(d.Log))
-	mux.Use(httpx.SecurityHeaders)
+	mux.Use(httpx.SecurityHeadersWith(cfg.HSTS))
 	mux.Use(httpx.CORS(cfg.AllowedOrigins))
 	mux.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

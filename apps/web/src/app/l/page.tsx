@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { checkUrl, registrableDomain } from '@webster/sdk/platform-host';
+import { checkUrl, internalPath, registrableDomain } from '@webster/sdk/platform-host';
 import { EmptyState } from '@/ui';
 import { publicOrigin } from '@/lib/config';
 import { PublicChrome } from '@/features/public/PublicChrome';
@@ -26,7 +26,7 @@ export default async function LinkShim({ searchParams }: { searchParams: Promise
   if (check.webster) {
     return (
       <PublicChrome>
-        <EmptyState icon="link" title="This is a WEBSTER link" action={<Link href={url.pathname + url.search}>Open</Link>} />
+        <EmptyState icon="link" title="This is a WEBSTER link" action={<Link href={internalPath(url.pathname + url.search + url.hash)}>Open</Link>} />
       </PublicChrome>
     );
   }

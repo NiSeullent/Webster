@@ -227,7 +227,7 @@ func TestPaidAcquisition(t *testing.T) {
 	}
 	lid, _ := listing(t, seller, env, design, map[string]any{"kind": "design", "title": "Navy Brand", "price_amount": 3000}, "Brand")
 	seller.Patch("/v1/marketplace/listings/"+lid, map[string]any{"status": "published"}).Expect(http.StatusOK)
-	acq := buyer.Post("/v1/marketplace/listings/"+lid+"/acquire", map[string]any{"return_url": "https://webster.test/m"}).Expect(http.StatusCreated).Map()
+	acq := buyer.Post("/v1/marketplace/listings/"+lid+"/acquire", map[string]any{"return_url": env.URL + "/m"}).Expect(http.StatusCreated).Map()
 	pay := acq["payment"].(map[string]any)
 	if acq["status"] != "completed" || pay["status"] != "succeeded" || pay["amount"].(map[string]any)["amount"].(float64) != 3000 {
 		t.Fatalf("paid acquire: %v", acq)
