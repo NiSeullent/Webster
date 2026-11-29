@@ -56,7 +56,8 @@ type World struct {
 	Action           string // moderation action (remove the removed site)
 	Device           string // O's push device
 
-	lastBody string // sweep: JSON of the last request body
+	lastBody      string            // sweep: JSON of the last request body
+	paramOverride map[string]string // sweep: path parameters replacing pathParams() (existence-oracle suite)
 
 	// Commerce: O's business; Friend is the buyer.
 	Business, ProductActive, ProductDraft, Service   string

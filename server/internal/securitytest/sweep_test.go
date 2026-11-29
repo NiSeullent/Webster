@@ -2,11 +2,13 @@ package securitytest
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -84,6 +86,8 @@ func (w *World) leakMarkers() []string {
 		w.Notification, w.Owner.SessionID, w.Device, w.ShareCodePrivate, w.Owner.Email}
 	return out
 }
+
+var idemSeq atomic.Int64
 
 var paramRe = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
 var prefixRe = regexp.MustCompile(`^\^?\(?([a-z]{3}_)`)
@@ -256,6 +260,9 @@ type sweepResult struct {
 func (w *World) callOp(t *testing.T, c *testkit.Client, op *httpx.Operation) (*testkit.Response, string, bool) {
 	t.Helper()
 	pp := w.pathParams()
+	for k, v := range w.paramOverride {
+		pp[k] = v
+	}
 	missing := false
 	path := paramRe.ReplaceAllStringFunc(op.Path, func(m string) string {
 		name := m[1 : len(m)-1]
@@ -322,7 +329,7 @@ func (w *World) callOp(t *testing.T, c *testkit.Client, op *httpx.Operation) (*t
 	}
 	bj, _ := json.Marshal(body)
 	w.lastBody = string(bj)
-	cl := c.NoValidate().WithHeader("Idempotency-Key", "sweep-"+op.ID)
+	cl := c.NoValidate().WithHeader("Idempotency-Key", fmt.Sprintf("sweep-%s-%d", op.ID, idemSeq.Add(1)))
 	if op.Multipart {
 		return cl.Upload(path, map[string]string{"purpose": "message"}, "p.png", pngBytes()), path, true
 	}
