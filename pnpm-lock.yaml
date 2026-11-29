@@ -190,6 +190,12 @@ importers:
       '@webster/design':
         specifier: workspace:*
         version: link:../design
+      '@webster/lsp':
+        specifier: workspace:*
+        version: link:../lsp
+      '@webster/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@webster/wir':
         specifier: workspace:*
         version: link:../wir
@@ -197,15 +203,39 @@ importers:
         specifier: workspace:*
         version: link:../wview-lang
     devDependencies:
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.7
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@webster/renderer-web':
+        specifier: workspace:*
+        version: link:../renderer-web
+      '@webster/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@webster/viewport':
+        specifier: workspace:*
+        version: link:../viewport
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
