@@ -9,6 +9,8 @@
  * of truth for the apps (ADR-0702).
  */
 
+export { ICON_PATHS, ICON_STROKE_WIDTH, type ServiceIconName } from './icons.js';
+
 export type ServiceColorScheme = 'light' | 'dark';
 
 export interface ServiceColors {
