@@ -498,8 +498,10 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
             e.preventDefault();
             const next = state.paths[n];
             if (!next) return;
+            // React clears the synthetic event's currentTarget after dispatch: keep the list for the frame callback.
+            const list = e.currentTarget;
             studio.setActivePath(next);
-            requestAnimationFrame(() => (e.currentTarget.querySelector<HTMLElement>(`[data-file-tab="${CSS.escape(next)}"]`) ?? null)?.focus());
+            requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-file-tab="${CSS.escape(next)}"]`)?.focus());
           }}
         >
           {state.paths.map((p) => (

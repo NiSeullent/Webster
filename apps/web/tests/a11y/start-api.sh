@@ -38,6 +38,8 @@ export WEBSTER_WV_CLI="$root/packages/cli/dist/wv.mjs"
 export WEBSTER_PAYMENT_PROVIDER="${WEBSTER_PAYMENT_PROVIDER:-fake}"
 export WEBSTER_PUSH_PROVIDER="${WEBSTER_PUSH_PROVIDER:-log}"
 export WEBSTER_RATE_LIMIT_SCALE="${WEBSTER_RATE_LIMIT_SCALE:-100}"
+# The web tier (next start on loopback) is the API's proxy, as the docker subnet is in deploy/docker-compose.yml.
+export WEBSTER_TRUSTED_PROXIES="${WEBSTER_TRUSTED_PROXIES:-127.0.0.1/32,::1/128}"
 export WEBSTER_LOG_LEVEL="${WEBSTER_LOG_LEVEL:-warn}"
 
 "$bin" migrate up >/dev/null

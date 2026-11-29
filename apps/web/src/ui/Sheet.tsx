@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { tabbables } from '@webster/renderer-web';
 import { IconButton } from './Button';
 import s from './ui.module.css';
 import { cx } from './cx';
@@ -16,10 +17,9 @@ export interface SheetProps {
   variant?: 'sheet' | 'dialog';
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
+/** One Tab-stop definition with the renderer's modal layers (media with controls, summary, … — A10 Q1 review). */
 function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('[inert]') && el.getClientRects().length > 0);
+  return tabbables(root).filter((el) => el.getClientRects().length > 0);
 }
 
 /**

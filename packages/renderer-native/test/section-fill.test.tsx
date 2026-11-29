@@ -20,4 +20,24 @@ describe('Section(fill: viewport) with a sole container child (native)', () => {
     expect(flat(stack.props.style).justifyContent).toBe('center');
     expect(flat(stack.props.style).flexGrow).toBe(1);
   });
+
+  it('does not grow the child when the Section itself has justify: center, or when the child is a Card', () => {
+    const lit = (t: string, v: unknown) => ({ k: 'lit', t, v });
+    const heading = { n: 'el', type: 'Heading', props: { level: lit('int', 1) }, children: [{ n: 'text', value: lit('string', 'Hi') }] };
+    const flat = (s: unknown): Record<string, unknown> => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : ((s as Record<string, unknown>) ?? {}));
+    for (const [sectionProps, child] of [
+      [{ justify: lit('enum', 'center') }, { n: 'el', type: 'Stack', props: {}, children: [heading] }],
+      [{}, { n: 'el', type: 'Card', props: {}, children: [heading] }],
+    ] as const) {
+      const d = structuredClone(fixture('profile-basic')) as unknown as { pages: Array<{ body: unknown[] }> };
+      d.pages[0]!.body = [{ n: 'el', type: 'Section', props: { fill: lit('enum', 'viewport'), ...sectionProps }, children: [child] }];
+      const { rt } = runtimeFor(d as never);
+      let r!: ReactTestRenderer;
+      act(() => {
+        r = create(<WebsterPage instance={rt} pageKey={rt.doc!.pages[0]!.id} canvas={{ width: 390, height: 844 }} />);
+      });
+      const kid = r.root.find((n) => typeof n.type === 'string' && n.props.testID === 's0/s0');
+      expect(flat(kid.props.style).flexGrow).not.toBe(1);
+    }
+  });
 });

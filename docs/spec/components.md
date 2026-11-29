@@ -146,7 +146,7 @@ Top-level vertical block of a page. `fill: viewport` makes it exactly one canvas
 
 | Prop | Type | Default | Flags | Description |
 |---|---|---|---|---|
-| `fill` | `"viewport" \| "content"` | `content` | — | `viewport` = min-height of one canvas (100svh of the canvas); a sole container child without an explicit `height` grows to that height, so its `align`/`justify` place content within the canvas (ADR-0841); `content` = height of its content. |
+| `fill` | `"viewport" \| "content"` | `content` | — | `viewport` = min-height of one canvas (100svh of the canvas); with the default `justify`, a sole `Stack`/`Box`/`Row` child without an explicit `height` that places its content along the height (`justify` ≠ `start`; for a row `align: center\|end`) grows to that height (ADR-0841); `content` = height of its content. |
 | `padding` | `length` | `0px` | `$space.*` | Inner spacing on all sides. |
 | `paddingX` | `length?` | — | `$space.*` | Horizontal inner spacing; overrides `padding` horizontally. |
 | `paddingY` | `length?` | — | `$space.*` | Vertical inner spacing; overrides `padding` vertically. |

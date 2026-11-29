@@ -33,8 +33,42 @@ page home "Home" {
     Heading(level: 2) { "Section hero" }
     Text { "justify on the Section itself." }
   }
+  Section(fill: viewport, justify: center, padding: $space.lg) {
+    Stack(gap: $space.md) {
+      Heading(level: 2) { "Section stack hero" }
+      Text { "justify on the Section, one Stack inside: the literal known-bug form." }
+    }
+  }
+  Section(fill: viewport, justify: end, padding: $space.lg) {
+    Stack(gap: $space.md) {
+      Heading(level: 2) { "Bottom stack hero" }
+      Text { "justify: end on the Section, one Stack inside." }
+    }
+  }
+  Section(fill: viewport, justify: center, padding: $space.lg) {
+    Card(padding: $space.md) {
+      Heading(level: 2) { "Card hero" }
+    }
+  }
+  Section(fill: viewport, padding: $space.lg) {
+    Grid(columns: 2, gap: $space.md) {
+      Card(padding: $space.md) { Heading(level: 2) { "Grid card A" } }
+      Card(padding: $space.md) { Heading(level: 2) { "Grid card B" } }
+    }
+  }
 }
 `;
+
+/** Expected vertical position of the heading per section (0 = top, 1 = bottom), and how tall its first child may be. */
+const EXPECT: Record<string, { centre: [number, number]; child?: number }> = {
+  'Stack hero': { centre: [0.38, 0.62] },
+  'Section hero': { centre: [0.38, 0.62] },
+  'Section stack hero': { centre: [0.38, 0.62], child: 0.4 },
+  'Bottom stack hero': { centre: [0.75, 1] },
+  'Card hero': { centre: [0.38, 0.62], child: 0.4 },
+  // A sole Grid keeps its cards content-sized (top of the canvas, not stretched to it).
+  'Grid card A': { centre: [0, 0.25], child: 0.4 },
+};
 
 async function centredSite(): Promise<string> {
   const w = world();
@@ -55,17 +89,21 @@ async function heroes(scope: Locator) {
     return Array.from(page.querySelectorAll('section.wv-section')).map((s) => {
       const r = s.getBoundingClientRect();
       const h = s.querySelector('h1, h2')!.getBoundingClientRect();
-      return { name: s.querySelector('h1, h2')!.textContent, tall: r.height / canvas, centre: (h.y + h.height / 2 - r.y) / r.height };
+      const child = (s.firstElementChild as HTMLElement).getBoundingClientRect().height / canvas;
+      return { name: s.querySelector('h1, h2')!.textContent, tall: r.height / canvas, centre: (h.y + h.height / 2 - r.y) / r.height, child };
     });
   });
 }
 
 function expectCentred(list: Awaited<ReturnType<typeof heroes>>, where: string) {
-  expect(list.length).toBe(2);
+  expect(list.map((h) => h.name)).toEqual(Object.keys(EXPECT));
   for (const h of list) {
+    const want = EXPECT[h.name!]!;
     expect(h.tall, `${where}: ${h.name} is one canvas tall`).toBeGreaterThan(0.99);
-    // Heading + text are centred as a group: the heading's centre sits just above the middle.
-    expect(Math.abs(h.centre - 0.5), `${where}: ${h.name} is vertically centred (heading at ${h.centre.toFixed(2)})`).toBeLessThan(0.12);
+    // Heading + text are placed as a group: centred → the heading's centre sits just above the middle.
+    expect(h.centre, `${where}: ${h.name} heading at ${h.centre.toFixed(2)} of the section`).toBeGreaterThanOrEqual(want.centre[0]);
+    expect(h.centre, `${where}: ${h.name} heading at ${h.centre.toFixed(2)} of the section`).toBeLessThanOrEqual(want.centre[1]);
+    if (want.child !== undefined) expect(h.child, `${where}: ${h.name}: the sole child stays content-sized (${h.child.toFixed(2)} of the canvas)`).toBeLessThan(want.child);
   }
 }
 

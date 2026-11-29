@@ -201,24 +201,30 @@ export function isContainer(type: string): boolean {
   return CONTAINERS.has(type);
 }
 
-const GROWING = new Set(['Stack', 'Box', 'Row', 'Grid', 'Layer', 'Card']);
-
 /**
- * components.md Section `fill: viewport` (A10 Q1, ADR-0841): when the section's only child is a flow container
- * without an explicit `height`, that child grows to the section's content height (at least one canvas), so its
- * `align` / `justify` place the content within the canvas — the hero pattern
- * `Section(fill: viewport) { Stack(align: center, justify: center) { … } }` of the brief and of every Studio Simple
- * template. Returns the key of that child, or null. Both renderers apply it (web `flex: 1 0 auto`, native
- * `flexGrow: 1`); a child taller than the canvas keeps its content height.
+ * components.md Section `fill: viewport` (A10 Q1, ADR-0841): when the section keeps the default `justify: start`
+ * and its only child is a flow stack that asks to place its content along the canvas height — a `Stack` / column
+ * `Box` with `justify` other than `start`, or a `Row` / row `Box` with `align: center | end` — and has no explicit
+ * `height`, that child grows to the section's content height (at least one canvas), so its own placement has free
+ * space: the hero pattern `Section(fill: viewport) { Stack(align: center, justify: center) { … } }` of the brief
+ * and of every Studio Simple template. Never for `Card`, `Grid`, `Layer` or `Scroll` (their content would stretch
+ * to the canvas), and never when the Section distributes its children itself (`justify: center | end | …`: growing
+ * the child would take that free space away). Returns the key of that child, or null. Both renderers apply it (web
+ * `flex: 1 0 auto`, native `flexGrow: 1`); a child taller than the canvas keeps its content height.
  */
 export function sectionGrowChild(section: RenderNode): string | null {
   if (section.type !== 'Section' || section.props.fill !== 'viewport') return null;
+  if ((section.props.justify ?? 'start') !== 'start') return null;
   const kids = section.children.filter((c) => !(c.type === '#text' && (typeof c.props.value !== 'string' || !c.props.value.trim())));
   if (kids.length !== 1) return null;
   const only = kids[0]!;
   // The runtime fills component defaults: `height: auto` is the absence of an explicit height.
-  if (!GROWING.has(only.type) || (only.props.height !== undefined && only.props.height !== 'auto')) return null;
-  return only.key;
+  if (only.props.height !== undefined && only.props.height !== 'auto') return null;
+  const row = only.type === 'Row' || (only.type === 'Box' && only.props.direction === 'row');
+  const column = only.type === 'Stack' || (only.type === 'Box' && !row);
+  if (column) return (only.props.justify ?? 'start') !== 'start' ? only.key : null;
+  if (row) return only.props.align === 'center' || only.props.align === 'end' ? only.key : null;
+  return null;
 }
 
 export interface TextStyle {

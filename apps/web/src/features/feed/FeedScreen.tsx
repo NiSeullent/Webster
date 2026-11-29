@@ -13,11 +13,30 @@ import s from './feed.module.css';
  * shared "feed from here" link or tests). `prime` (server, src/player/feedPrime.ts) carries the first getFeed page,
  * the first site and its bundle for the query the page was rendered with; client-side query changes start fresh.
  */
+/** How long after the server made it a prime may still be used (ms); older ones re-ask the API. */
+const PRIME_TTL_MS = 60_000;
+/** Nonces of primes already used in this document: the router cache replays the same RSC payload on Back/Forward. */
+const usedPrimes = new Set<string>();
+
+/**
+ * A prime is usable once per server render and only while fresh (A10 Q1 review): a replayed one would render a site
+ * without asking the API, though it may have been made private or the viewer blocked since.
+ */
+function takePrime(prime: FeedPrime | null): FeedPrime | null {
+  if (!prime) return null;
+  if (typeof window === 'undefined') return prime; // the server render of the same request; the client takes it
+  if (usedPrimes.has(prime.nonce)) return null;
+  usedPrimes.add(prime.nonce);
+  return Date.now() - prime.issuedAt <= PRIME_TTL_MS ? prime : null;
+}
+
 export function FeedScreen({ prime = null }: { prime?: FeedPrime | null }) {
   const params = useSearchParams();
   const key = params.toString();
   const primedKey = useRef(key);
-  const usable = prime && key === primedKey.current ? prime : null;
+  const taken = useRef<{ prime: FeedPrime | null } | null>(null);
+  taken.current ??= { prime: takePrime(prime) };
+  const usable = taken.current.prime && key === primedKey.current ? taken.current.prime : null;
   const source = useMemo(() => {
     const q = new URLSearchParams(key);
     const pinned = q.get('seed');

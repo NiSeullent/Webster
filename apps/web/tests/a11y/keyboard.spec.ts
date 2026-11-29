@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { contextFor, quiet } from './audit';
-import { world } from './world';
+import { API, call, world } from './world';
 
 const CURRENT = '[data-wv-surface][data-wv-role="current"]';
 
@@ -160,6 +160,11 @@ test('share sheet: focus moves in, stays in, Escape closes and restores focus to
     const f = await focusInfo(page);
     expect(f?.inDialog, `Tab #${i + 1} left the dialog: ${JSON.stringify(f)}`).toBe(true);
   }
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press('Shift+Tab');
+    const f = await focusInfo(page);
+    expect(f?.inDialog, `Shift+Tab #${i + 1} left the dialog: ${JSON.stringify(f)}`).toBe(true);
+  }
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(share).toBeFocused();
@@ -200,5 +205,125 @@ test('reduced motion: page transitions are an opacity cross-fade of at most 120 
       .filter((s) => s.animationName !== 'none' && parseFloat(s.animationDuration) > 0.2 && s.animationIterationCount === 'infinite').length,
   );
   expect(long, 'infinite CSS animations under reduced motion').toBe(0);
+  await ctx.close();
+});
+
+/** A published site of juno.choi with `files` (and site assets uploaded through POST /v1/media). */
+async function publishSource(title: string, files: Record<string, string>, assets: Record<string, Uint8Array<ArrayBuffer>> = {}): Promise<string> {
+  const w = world();
+  const t = w.tokens['juno.choi']!;
+  const site = await call<{ id: string }>(t, 'POST', '/v1/studio/sites', { kind: 'page', title, visibility: 'public', lang: 'en' });
+  for (const [p, bytes] of Object.entries(assets)) {
+    const form = new FormData();
+    form.append('purpose', 'site');
+    form.append('site_id', site.id);
+    form.append('path', p);
+    form.append('alt', p);
+    form.append('file', new Blob([bytes]), p);
+    const res = await fetch(`${API}/v1/media`, { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Idempotency-Key': `a11y-${Math.random().toString(36).slice(2)}` }, body: form });
+    expect(res.status, `upload ${p}: ${await res.text()}`).toBeLessThan(300);
+  }
+  for (const [p, content] of Object.entries(files)) await call(t, 'PUT', `/v1/studio/sites/${site.id}/files/${p}`, { content });
+  const ver = await call<{ id: string }>(t, 'POST', `/v1/studio/sites/${site.id}/versions`, { message: title });
+  await call(t, 'POST', `/v1/studio/sites/${site.id}/publish`, { version_id: ver.id, confirm: true });
+  return site.id;
+}
+
+/** Smallest byte sequence the media sniffer accepts as video/mp4 (an `ftyp` box); the browser shows its controls. */
+function tinyMp4(): Uint8Array<ArrayBuffer> {
+  const box = [0, 0, 0, 0x18, ...Buffer.from('ftypisom'), 0, 0, 2, 0, ...Buffer.from('isomiso2')];
+  return new Uint8Array([...box, ...new Array<number>(64).fill(0)]);
+}
+
+/**
+ * A10 Q1 review: the Gallery viewer's Tab containment only knew buttons/links/fields, so with a Video in the viewer
+ * Close was first and last stop — the `<video controls>` was never reached, and Tab from the video left the modal
+ * for the page behind it.
+ */
+test('gallery viewer with a video: Tab and Shift+Tab reach the video and never leave the dialog', async ({ browser }) => {
+  const siteId = await publishSource(
+    'Gallery video',
+    {
+      'main.wview': `webster 1.0
+
+import design Paper from "@webster/design/themes/paper"
+
+site {
+  title: "Gallery video"
+  kind: page
+  lang: "en"
+  design: Paper
+}
+
+page home "Home" {
+  Section(padding: $space.lg, gap: $space.md) {
+    Heading(level: 1) { "Clips" }
+    Gallery(layout: grid, columns: 2) {
+      Video(src: asset("clip.mp4"), alt: "Clip one")
+      Video(src: asset("clip.mp4"), alt: "Clip two")
+    }
+    Link(to: "https://example.com/after") { "After the gallery" }
+  }
+}
+`,
+    },
+    { 'clip.mp4': tinyMp4() },
+  );
+  const { ctx, page } = await contextFor(browser, null);
+  await page.goto(`/s/${siteId}`);
+  await expect(page.locator(CURRENT)).toBeVisible({ timeout: 30_000 });
+  await quiet(page);
+  await page.locator(`${CURRENT} button.wv-sr`, { hasText: 'Open viewer' }).first().focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /Item 1 of 2/ });
+  await expect(dialog).toBeVisible();
+  const seen = new Set<string>();
+  for (const [key, n] of [['Tab', 4], ['Shift+Tab', 4]] as const) {
+    for (let i = 0; i < n; i++) {
+      await page.keyboard.press(key);
+      const f = await focusInfo(page);
+      expect(f?.inDialog, `${key} #${i + 1} left the viewer: ${JSON.stringify(f)}`).toBe(true);
+      seen.add(`${key}:${f?.tag}`);
+    }
+  }
+  expect([...seen], 'Tab and Shift+Tab both reach the video and the Close button').toEqual(expect.arrayContaining(['Tab:video', 'Tab:button', 'Shift+Tab:video', 'Shift+Tab:button']));
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await ctx.close();
+});
+
+/**
+ * A10 Q1 review (Q1-10 follow-up): ArrowRight in the Studio Files tablist threw (the rAF callback read the React
+ * event's `currentTarget`, already null) and left focus on the now-unselected tab with tabindex -1.
+ */
+test('Studio Files tablist: arrows, Home and End move focus and selection together (APG tabs)', async ({ browser }) => {
+  const siteId = await publishSource('Two files', {
+    'main.wview': 'webster 1.0\n\nsite {\n  title: "Two files"\n  kind: page\n  lang: "en"\n}\n\npage home "Home" {\n  Section { Heading(level: 1) { "One" } }\n}\n',
+    'second.wcomp': 'webster 1.0\n',
+    'third.wcomp': 'webster 1.0\n',
+  });
+  const w = world();
+  const { ctx, page } = await contextFor(browser, w.tokens['juno.choi']!);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/studio/${siteId}`);
+  await page.getByRole('radiogroup', { name: 'Editor mode' }).getByRole('radio', { name: 'Code' }).click();
+  const tabs = page.getByRole('tablist', { name: 'Files' });
+  await expect(tabs.getByRole('tab')).toHaveCount(3, { timeout: 30_000 });
+  const state = () =>
+    page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const sel = document.querySelector('[role="tablist"][aria-label="Files"] [role="tab"][aria-selected="true"]');
+      return { focused: a?.getAttribute('role') === 'tab' ? a.textContent?.trim() : `${a?.tagName}`, tabindex: a?.getAttribute('tabindex'), selected: sel?.textContent?.trim() };
+    });
+  await tabs.getByRole('tab', { selected: true }).focus();
+  const order = (await tabs.getByRole('tab').allTextContents()).map((t) => t.trim());
+  const at = (i: number) => order[(i + order.length) % order.length]!;
+  const i0 = order.indexOf((await state()).selected!);
+  for (const [key, want] of [['ArrowRight', at(i0 + 1)], ['ArrowRight', at(i0 + 2)], ['ArrowLeft', at(i0 + 1)], ['Home', at(0)], ['End', at(order.length - 1)], ['ArrowRight', at(0)]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(state, { message: `after ${key}` }).toEqual({ focused: want, tabindex: '0', selected: want });
+  }
+  expect(errors, 'page errors while using the tablist').toEqual([]);
   await ctx.close();
 });

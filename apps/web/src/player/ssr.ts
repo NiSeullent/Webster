@@ -8,11 +8,11 @@ import { headers } from 'next/headers';
 import { serverApi } from '@/lib/api/server';
 import { INLINE_BUNDLE_MAX, bytesToBase64, type BundleRef, type RenderEnv } from './model';
 
-export async function loadBundleForSsr(siteId: string, build: BundleRef): Promise<string | null> {
+export async function loadBundleForSsr(siteId: string, build: BundleRef, signal?: AbortSignal): Promise<string | null> {
   if (build.bytes > INLINE_BUNDLE_MAX) return null;
   try {
     const api = await serverApi();
-    const res = await api.fetchRaw('getSiteBundle', { path: { siteId, buildId: build.build_id } });
+    const res = await api.fetchRaw('getSiteBundle', { path: { siteId, buildId: build.build_id }, ...(signal ? { signal } : {}) });
     if (!res.ok) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength > INLINE_BUNDLE_MAX) return null;

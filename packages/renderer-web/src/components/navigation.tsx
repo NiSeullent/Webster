@@ -1,6 +1,7 @@
 /** Navigation components: Link, Button, IconButton, Tabs, Tab, Accordion, AccordionItem, Sheet, PageIndicator, NextHint. */
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { buttonHeight, colorHex, isLengthValue, sizeStep, t, textStyle, variantColors } from '@webster/runtime';
+import { trapTab } from '../a11y.js';
 import { useLongPress } from '../hooks.js';
 import { domId } from '../context.js';
 import { Icon, childPath, renderChildren, type NodeProps } from '../render.js';
@@ -272,18 +273,8 @@ export function Sheet(p: NodeProps): ReactNode {
       close();
       return;
     }
-    if (e.key !== 'Tab' || !panel.current) return;
-    const f = panel.current.querySelectorAll<HTMLElement>('button,a,input,select,textarea,[tabindex]:not([tabindex="-1"])');
-    if (!f.length) return;
-    const first = f[0]!;
-    const last = f[f.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    // One Tab-stop definition for every modal layer of the renderer (a11y.ts tabbables; A10 Q1 review).
+    trapTab(e, panel.current);
   };
   return (
     <>

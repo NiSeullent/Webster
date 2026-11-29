@@ -19,6 +19,11 @@ export async function serverApi(): Promise<WebsterClient> {
   if (lang) forwarded['accept-language'] = lang;
   const ua = h.get('user-agent');
   if (ua) forwarded['user-agent'] = ua;
+  // The client chain as the edge proxy set it (Caddy, deploy/caddy/Caddyfile). The API honours it only from a trusted
+  // proxy (WEBSTER_TRUSTED_PROXIES covers the web tier), so server-side calls — feed priming, the standalone SSR — are
+  // rate-limited and audited on the viewer's address instead of one shared bucket of this server (A10 Q1, ADR-0840).
+  const xff = h.get('x-forwarded-for');
+  if (xff && xff.length <= 512) forwarded['x-forwarded-for'] = xff;
   forwarded['x-webster-csrf'] = '1';
   forwarded.origin = publicOrigin();
   return createClient({ baseUrl: apiOrigin(), auth: { mode: 'none' }, headers: forwarded });
