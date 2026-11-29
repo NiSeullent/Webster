@@ -3,6 +3,10 @@
 Items are cross-agent seams that no single feature agent could close on its own branch. Stage C (A10 + integrator)
 works through them; each item is marked done in `docs/status/A10.md` when fixed and verified.
 
+**Status (Stage C step 1, merged on main at fd18dbb):** items 1–19 and 23 are done (details and tests in
+`docs/status/A10.md`); item 19 is written and linted but GitHub Actions cannot run in this container. Items 20–22
+are Stage C step 2 (security, a11y/layout/perf, media).
+
 ## Dependencies / build
 1. Multiple React copies in the lockfile (19.1.10 from `@webster/viewport` dev deps, 19.3.0, 19.3.1) and two
    react-native type versions (0.81.6 in viewport, 0.88.1 elsewhere). Align on one React and one RN version
