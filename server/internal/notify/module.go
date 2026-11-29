@@ -29,6 +29,7 @@ type Module struct {
 	convs     ConversationCounter // optional (dm)
 	dm        dm.Reader           // optional
 	shares    dm.ShareTargets     // optional
+	siteCards SiteCardSource      // optional (engage): Activity.site
 }
 
 var (
@@ -66,6 +67,7 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 	m.dm, _ = kernel.Lookup[dm.Reader](d.Registry)
 	m.shares, _ = kernel.Lookup[dm.ShareTargets](d.Registry)
 	m.convs, _ = kernel.Lookup[ConversationCounter](d.Registry)
+	m.siteCards, _ = kernel.Lookup[SiteCardSource](d.Registry)
 	if m.convs == nil && m.dm != nil {
 		m.convs = m.dm
 	}

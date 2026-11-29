@@ -156,7 +156,10 @@ func (m *Module) react(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_, err := m.d.Bus.Enqueue(ctx, tx, "webster.engage.reacted", bus.UserActor(v.UserID), map[string]any{
-			"user_id": v.UserID, "target_type": t.Type, "target_id": t.ID, "site_id": t.SiteID, "owner_id": t.siteOwner(),
+			"user_id": v.UserID, "target_type": t.Type, "target_id": t.ID, "site_id": t.SiteID,
+			// owner_id is whoever owns the reacted object (the comment author for comments); site_owner_id is kept
+			// for consumers that need the containing site's owner.
+			"owner_id": t.OwnerID(), "site_owner_id": t.siteOwner(),
 			"kind": in.Kind, "active": want})
 		return err
 	})

@@ -3,9 +3,17 @@
 #
 #   docker build -f deploy/Dockerfile.web -t webster/web:dev .
 #
-# Requirements on apps/web (A08): package name "@webster/web", `next build` as its build script and
-# `output: "standalone"` in next.config.* — the runtime stage starts `apps/web/server.js` from the standalone output.
-# The API is reached at WEBSTER_API_URL (server side) and same-origin /v1 behind the reverse proxy (browser side).
+# Behind a TLS-intercepting proxy, pass its CA as a BuildKit secret (never stored in a layer):
+#   docker build --secret id=extra_ca,src=/path/ca.crt --build-arg HTTPS_PROXY=… -f deploy/Dockerfile.web .
+#
+# apps/web builds with `output: "standalone"` (next.config.ts); the runtime stage starts
+# `apps/web/server.js` from the standalone output. Configuration (apps/web/src/lib/config.ts):
+#   WEBSTER_API_ORIGIN     Go API origin. Next resolves the browser's same-origin `/v1/*` and `/.well-known/*`
+#                          rewrites at BUILD time, so it is a build argument (compose: http://server:8080) and the
+#                          runtime value (server components, SSR of /s /st /@ /c) defaults to the same.
+#   WEBSTER_PUBLIC_ORIGIN  public origin users browse (share URLs, CSP, Origin of server-side writes). Runtime.
+#   WEBSTER_MEDIA_ORIGINS  extra CSP img/media origins (the object-storage origin, WEBSTER_S3_PUBLIC_URL). Runtime.
+# The Dockerfile-specific ignore file is deploy/Dockerfile.web.dockerignore (host node_modules/.next stay out).
 
 ARG NODE_VERSION=22
 
@@ -14,25 +22,38 @@ WORKDIR /repo
 RUN corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc tsconfig.base.json turbo.json ./
 COPY packages/ packages/
-COPY apps/ apps/
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY apps/web/ apps/web/
+# Only the web app and the workspace packages it depends on (the Expo app is not part of this image).
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    pnpm install --frozen-lockfile --filter "@webster/web..."
 
 FROM deps AS build
-ENV NEXT_TELEMETRY_DISABLED=1
-ARG WEBSTER_PUBLIC_URL=http://localhost
-ENV NEXT_PUBLIC_WEBSTER_ORIGIN=${WEBSTER_PUBLIC_URL}
-RUN pnpm turbo run build --filter=@webster/web...
+ENV NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
+ARG WEBSTER_API_ORIGIN=http://server:8080
+ARG WEBSTER_PUBLIC_ORIGIN=http://localhost
+ENV WEBSTER_API_ORIGIN=${WEBSTER_API_ORIGIN} WEBSTER_PUBLIC_ORIGIN=${WEBSTER_PUBLIC_ORIGIN}
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    pnpm turbo run build --filter=@webster/web... --concurrency=2 \
+ && test -f apps/web/.next/standalone/apps/web/server.js
 
 FROM node:${NODE_VERSION}-alpine AS runtime
-RUN apk add --no-cache tini && addgroup -S web && adduser -S -G web -H web
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    apk add --no-cache tini && addgroup -S web && adduser -S -G web -H web
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+ARG WEBSTER_API_ORIGIN=http://server:8080
+ARG WEBSTER_PUBLIC_ORIGIN=http://localhost
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 \
+    WEBSTER_API_ORIGIN=${WEBSTER_API_ORIGIN} WEBSTER_PUBLIC_ORIGIN=${WEBSTER_PUBLIC_ORIGIN}
 COPY --from=build --chown=web:web /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=web:web /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=web:web /repo/apps/web/public ./apps/web/public
 USER web
 EXPOSE 3000
+# /robots.txt is a static file: the probe checks that the Next server answers without depending on the API.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=5 \
-  CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/robots.txt || exit 1
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "apps/web/server.js"]

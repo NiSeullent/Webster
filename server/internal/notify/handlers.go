@@ -287,19 +287,22 @@ type activityDTO struct {
 }
 
 func (m *Module) activities(ctx context.Context, userID, verb string, before int64, limit int) ([]activityDTO, error) {
-	rows, err := m.d.DB.Pool.Query(ctx, `SELECT seq, verb, object_type, object_id, data, created_at FROM activities
-		WHERE actor_id = $1 AND ($2 = '' OR verb = $2) AND ($3 = 0 OR seq < $3) ORDER BY seq DESC LIMIT $4`,
+	rows, err := m.d.DB.Pool.Query(ctx, `SELECT seq, verb, object_type, object_id, coalesce(site_id, ''), data, created_at
+		FROM activities WHERE actor_id = $1 AND ($2 = '' OR verb = $2) AND ($3 = 0 OR seq < $3) ORDER BY seq DESC LIMIT $4`,
 		userID, verb, before, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []activityDTO{}
+	var siteOf, want []string
+	seen := map[string]bool{}
 	for rows.Next() {
 		var a activityDTO
 		var seq int64
 		var data []byte
-		if err := rows.Scan(&seq, &a.Verb, &a.ObjectType, &a.ObjectID, &data, &a.CreatedAt); err != nil {
+		var site string
+		if err := rows.Scan(&seq, &a.Verb, &a.ObjectType, &a.ObjectID, &site, &data, &a.CreatedAt); err != nil {
 			return nil, err
 		}
 		a.ID = strconv.FormatInt(seq, 10)
@@ -307,8 +310,30 @@ func (m *Module) activities(ctx context.Context, userID, verb string, before int
 		_ = json.Unmarshal(data, &a.Data)
 		a.CreatedAt = a.CreatedAt.UTC()
 		out = append(out, a)
+		siteOf = append(siteOf, site)
+		if site != "" && !seen[site] {
+			seen[site] = true
+			want = append(want, site)
+		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// Activity.site: the site the activity happened on (the site itself, or the site of the comment, page, story,
+	// bookmark…), rendered for the actor and only while policy still lets the actor see it.
+	if m.siteCards != nil && len(want) > 0 {
+		cards, err := m.siteCards.VisibleSiteCards(ctx, types.Viewer{UserID: userID}, want)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if c, ok := cards[siteOf[i]]; ok {
+				out[i].Site = c
+			}
+		}
+	}
+	return out, nil
 }
 
 func (m *Module) listActivity(w http.ResponseWriter, r *http.Request) {

@@ -21,6 +21,16 @@ type Target struct {
 	Ref policy.SiteRef
 	// PageID is set for page targets.
 	PageID string
+	// AuthorID is the comment's author for comment targets ("" after the account was deleted; additive).
+	AuthorID string
+}
+
+// OwnerID is who owns the reacted/commented object: the comment author for a comment, else the site owner.
+func (t Target) OwnerID() string {
+	if t.Type == "comment" {
+		return t.AuthorID
+	}
+	return t.Ref.OwnerID
 }
 
 // PolicyRef returns the policy.TargetRef of the target.

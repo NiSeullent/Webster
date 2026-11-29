@@ -76,3 +76,10 @@ type FollowerSource interface {
 type ConversationCounter interface {
 	UnreadConversations(ctx context.Context, userID types.UserID) (int, error)
 }
+
+// SiteCardSource renders Activity.site (OpenAPI SiteCard) for the viewer. Sites the viewer may not see (or that do
+// not exist) are absent from the result. Consumer-side contract, provided by engage (which renders site-card
+// targets for bookmarks and collections too); without a provider Activity.site stays null.
+type SiteCardSource interface {
+	VisibleSiteCards(ctx context.Context, v types.Viewer, siteIDs []types.SiteID) (map[types.SiteID]any, error)
+}

@@ -1,0 +1,11 @@
+# WEBSTER — share pages (/s, /st, /@handle) are meant to be found; the API, Studio and account screens are not.
+User-agent: *
+Allow: /s/
+Allow: /st/
+Allow: /@
+Disallow: /v1/
+Disallow: /studio
+Disallow: /settings
+Disallow: /messages
+Disallow: /cart
+Disallow: /orders

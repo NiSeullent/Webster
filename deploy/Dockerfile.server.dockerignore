@@ -1,0 +1,18 @@
+# Build context exclusions for deploy/Dockerfile.server (BuildKit reads <Dockerfile>.dockerignore next to the
+# Dockerfile). Host installs and build outputs must never reach the image.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/playwright-report
+**/test-results
+**/*.log
+**/.env
+**/.env.local
+.git
+apps
+docs
+deploy
+samples
+server/bin

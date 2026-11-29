@@ -12,6 +12,8 @@ const apiOrigin = (process.env.WEBSTER_API_ORIGIN ?? 'http://localhost:18000').r
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Self-contained server (`.next/standalone/apps/web/server.js`) for the container image (deploy/Dockerfile.web).
+  output: 'standalone',
   poweredByHeader: false,
   // The monorepo root, so file tracing and Turbopack resolve workspace packages.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
