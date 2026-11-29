@@ -13,3 +13,4 @@ playwright-report/
 test-results/
 *.wvb.tmp
 .DS_Store
+.claude/
