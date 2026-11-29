@@ -1,0 +1,11 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nsite { title: \"T\" }\n\nconst xs: list<list<int>> = [\n",
+      "repeat": "  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],\n",
+      "times": 2000,
+      "suffix": "]\n\npage home { Section(fill: viewport) { Text { \"{len(xs)}\" } } }\n"
+    }
+  },
+  "code": "WV5004"
+}

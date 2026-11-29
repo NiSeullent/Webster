@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { MyCount: int = 0 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{MyCount}" }
+  }
+}

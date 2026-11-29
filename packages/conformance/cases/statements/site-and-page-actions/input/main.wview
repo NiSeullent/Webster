@@ -1,0 +1,16 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { total: int = 0 }
+action add(n: int = 1) { set total = total + n }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{total}" }
+    Button(label: "+1", on tap: add())
+    Button(label: "+5", on tap: add(5))
+  }
+}

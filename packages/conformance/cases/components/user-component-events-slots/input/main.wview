@@ -1,0 +1,22 @@
+webster 1.0
+
+import { Project, ProjectCard } from "./cards.wcomp"
+
+site {
+  title: "Test"
+}
+
+const ps: list<Project> = [{ id: "a", title: "A", year: 2024 }]
+state { current: string = "" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { current }
+    for p in ps key p.id index i {
+      ProjectCard(project: p, compact: i > 0, on select: set current = $event.id) {
+        Tag { p.title }
+        fill footer { Text { "custom" } }
+      }
+    }
+  }
+}

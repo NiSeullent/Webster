@@ -1,0 +1,8 @@
+webster 1.0
+
+import template T from "./t.wtemplate"
+
+site {
+  title: "x"
+  template: T(n: 3)
+}

@@ -1,0 +1,10 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nsite { title: \"T\" }\n\npage home { Section(fill: viewport) { Text { \"a\" } } }\n",
+      "repeat": "// padding padding padding padding padding padding padding padding\n",
+      "times": 8000
+    }
+  },
+  "code": "WV5001"
+}

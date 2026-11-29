@@ -1,0 +1,42 @@
+webster 1.0
+
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "Jane Doe"
+  description: "Seoul-based designer"
+  kind: profile
+  lang: "ko-KR"
+  visibility: public
+  cover: asset("me.jpg")
+  design: Sunset
+}
+
+const links: list<{ label: string, href: url }> = [
+  { label: "Instagram", href: "https://instagram.com/jane" },
+  { label: "Mail", href: "mailto:jane@example.com" },
+]
+
+state {
+  liked: bool = false
+}
+
+page home "Home" {
+  Section(fill: viewport, background: $color.surface) {
+    Stack(gap: $space.md, align: center, justify: center) {
+      Avatar(src: asset("me.jpg"), size: xl, alt: "Jane")
+      Heading(level: 1) { "Jane Doe" }
+      Text(variant: lead) { "Designing calm software · {len(links)} links" }
+      Row(gap: $space.sm) {
+        FollowButton
+        ShareButton(target: site)
+        Button(label: liked ? "Liked" : "Like", on tap: {
+          toggle liked
+          if liked { toast "고마워요!" tone success }
+        })
+      }
+      if liked { Badge(tone: success) { "Thanks!" } }
+      if $viewer.isOwner { Text(variant: caption) { "내 프로필" } }
+    }
+  }
+}

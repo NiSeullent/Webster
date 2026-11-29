@@ -1,0 +1,4 @@
+webster 1.0
+site{title:"T"}
+page home{Section(fill:viewport){if a{Text{"a"}}else if b{Text{"b"}}else{Text{"c"}}
+if c{Badge{"x"}}}}

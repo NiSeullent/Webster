@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  title: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

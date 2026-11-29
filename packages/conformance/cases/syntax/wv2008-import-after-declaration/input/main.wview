@@ -1,0 +1,7 @@
+webster 1.0
+
+site { title: "T" }
+
+import design D from "./d.wdesign"
+
+page home { Section(fill: viewport) { Text { "a" } } }

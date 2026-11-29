@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type P = { id: string }
+const ps: list<P> = [{ id: "a" }, { id: "a" }]
+
+page home "Home" {
+  Section(fill: viewport) {
+    for p in ps key p.id { Text { p.id } }
+  }
+}

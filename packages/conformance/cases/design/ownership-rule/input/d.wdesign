@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { color { muted: #55565E } mode dark { color { muted: #B0B2BA } } }

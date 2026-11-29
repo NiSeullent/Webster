@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV5011",
+  "severity": "error",
+  "file": "c.wcomp",
+  "start": [503, 11],
+  "end": [503, 15]
+ }
+]

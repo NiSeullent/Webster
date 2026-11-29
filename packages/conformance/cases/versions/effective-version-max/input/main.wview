@@ -1,0 +1,13 @@
+webster 1.1
+
+import { X } from "./x.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    X()
+  }
+}

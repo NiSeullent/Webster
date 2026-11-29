@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type A = { b: B }
+type B = { a: A }
+const x: A? = none
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

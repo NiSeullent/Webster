@@ -1,0 +1,16 @@
+[
+ {
+  "code": "WV2004",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [7, 18],
+  "end": [7, 19]
+ },
+ {
+  "code": "WV1002",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [9, 12],
+  "end": [9, 19]
+ }
+]

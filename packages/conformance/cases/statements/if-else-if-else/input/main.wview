@@ -1,0 +1,22 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { n: int = 0 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "x", on tap: {
+      if n > 10 {
+        toast "big"
+      } else if n > 5 {
+        toast "medium"
+      } else {
+        toast "small"
+      }
+      set n = n + 1
+    })
+  }
+}

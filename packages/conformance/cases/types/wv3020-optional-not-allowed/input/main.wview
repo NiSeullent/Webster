@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { name: string? = none }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text(maxLines: 1) { "x" }
+    Badge { name }
+    Button(label: name, on tap: toast "x")
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "@webster/wview-lang",
+  "version": "1.0.0",
+  "description": "Webster View language: lexer, parser, AST, formatter, type checker, design resolver, WIR code generator and language-service APIs",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "stdlib"],
+  "sideEffects": false,
+  "scripts": {
+    "gen-stdlib": "node scripts/gen-stdlib.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench": "vitest run test/perf.test.ts"
+  },
+  "dependencies": {
+    "@webster/components": "workspace:*",
+    "@webster/wir": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.15.0"
+  }
+}

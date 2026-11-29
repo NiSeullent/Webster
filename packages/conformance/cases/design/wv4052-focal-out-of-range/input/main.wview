@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Image(src: asset("a.jpg"), alt: "a", focal: { x: 2.0, y: 0.5 })
+  }
+}

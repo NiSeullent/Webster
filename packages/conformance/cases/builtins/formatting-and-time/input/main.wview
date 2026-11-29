@@ -1,0 +1,20 @@
+webster 1.0
+
+site {
+  title: "T"
+  lang: "en"
+}
+
+state { started: int = 0 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { format_number(1234.5) }
+    Text { format_number(12345, compact) }
+    Text { format_number(0.256, percent) }
+    Text { format_number(4500, currency, "KRW") }
+    Text { format_date(started, relative) }
+    Text { format_date("2025-03-07T15:05:00Z", iso) }
+    Text { "{now()} {today()}" }
+  }
+}

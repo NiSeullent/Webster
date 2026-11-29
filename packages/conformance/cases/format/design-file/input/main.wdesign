@@ -1,0 +1,2 @@
+webster 1.0
+design D extends base{color{primary:#ff5a36,onPrimary:#fff}mode dark{color{primary:#ffaa99}}}

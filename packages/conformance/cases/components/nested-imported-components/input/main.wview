@@ -1,0 +1,13 @@
+webster 1.0
+
+import { Outer } from "./ui/outer.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Outer(label: "o")
+  }
+}

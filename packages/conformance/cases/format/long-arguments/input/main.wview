@@ -1,0 +1,3 @@
+webster 1.0
+site{title:"T"}
+page home{Section(fill:viewport){Card(radius:$radius.md,shadow:$shadow.card,label:"A very long label for testing the width",on tap:toast "x"){Text{"a"}}}}

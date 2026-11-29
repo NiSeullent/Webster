@@ -1,0 +1,20 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { link: string = "https://webster.example" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "o", on tap: open "https://webster.example/a")
+    Button(label: "o2", on tap: open url(link))
+    Button(label: "s", on tap: share site)
+    Button(label: "p", on tap: share page)
+    Button(label: "u", on tap: share url "https://webster.example/share")
+    Button(label: "c", on tap: copy "code-123")
+    Button(label: "t", on tap: toast "saved" tone success)
+    Button(label: "t2", on tap: toast "plain")
+  }
+}

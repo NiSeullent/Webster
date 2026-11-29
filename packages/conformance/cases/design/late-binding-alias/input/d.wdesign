@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { color { primary: #1D4ED8, link: $color.primary } mode dark { color { primary: #93C5FD } } }

@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { u: string = "https://a.example" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: u, on tap: open url(u))
+  }
+}

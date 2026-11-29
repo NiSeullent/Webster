@@ -1,0 +1,42 @@
+webster 1.0
+
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "제주 여행"
+  kind: story
+  lang: "ko-KR"
+  storyHours: 24
+  visibility: followers
+  design: Sunset
+}
+
+page p1 "Day 1" (transition: auto) {
+  Section(fill: viewport, background: $color.primary, justify: end, padding: $space.lg) {
+    Image(src: asset("d1.jpg"), alt: "Day 1", fit: cover)
+    Heading(level: 1, color: $color.onPrimary) { "Day 1" }
+    PageIndicator
+    Text(variant: caption) { "{$site.pageIndex + 1} / {$site.pageCount}" }
+    Button(label: "다음", on tap: navigate next)
+  }
+}
+
+page p2 "Day 2" (transition: fade) {
+  Section(fill: viewport, background: #1C1B1A, justify: end, padding: $space.lg) {
+    Image(src: asset("d2.jpg"), alt: "Day 2", fit: cover)
+    Heading(level: 1, color: $color.onPrimary) { "Day 2" }
+    PageIndicator
+    Text(variant: caption) { "{$site.pageIndex + 1} / {$site.pageCount}" }
+    Button(label: "다음", on tap: navigate next)
+  }
+}
+
+page p3 "Day 3" (transition: fade) {
+  Section(fill: viewport, background: $color.accent, justify: end, padding: $space.lg) {
+    Image(src: asset("d3.jpg"), alt: "Day 3", fit: cover)
+    Heading(level: 1, color: $color.onPrimary) { "Day 3" }
+    PageIndicator
+    Text(variant: caption) { "{$site.pageIndex + 1} / {$site.pageCount}" }
+    Button(label: "처음으로", on tap: navigate first)
+  }
+}

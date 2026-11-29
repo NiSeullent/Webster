@@ -1,0 +1,30 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type P = { name: string, price: int, tag: string? }
+const ps: list<P> = [{ name: "b", price: 2, tag: none }, { name: "a", price: 1, tag: "x" }]
+const m: map<int> = { b: 2, a: 1 }
+const sorted: list<P> = sort_by(ps, "price", desc)
+const cheap: list<P> = filter_by(ps, "price", 1)
+const total: int = sum(ps, "price")
+const nums: list<int> = sort([3, 1, 2], asc)
+const n: int = count(ps, "tag", "x") + count([true, false, true])
+const ks: list<string> = keys(m)
+const vs: list<int> = values(m)
+const r: list<int> = range(0, 10, 2)
+const r2: list<int> = range(3)
+const fst: P? = first(ps)
+const lst: P? = last(ps)
+const both: list<int> = concat(nums, r)
+const sl: list<int> = slice(nums, 1)
+const has: bool = contains(nums, 2) && contains(m, "a")
+const sm: int = sum(nums)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(sorted)} {len(cheap)} {total} {n} {len(ks)} {len(vs)} {len(r)} {len(r2)} {fst?.name ?? ""} {lst?.name ?? ""} {len(both)} {len(sl)} {has} {sm}" }
+  }
+}

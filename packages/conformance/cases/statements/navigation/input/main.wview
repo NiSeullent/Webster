@@ -1,0 +1,21 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "n", on tap: navigate next)
+    Button(label: "f", on tap: navigate first)
+    Button(label: "l", on tap: navigate last)
+    Button(label: "a", on tap: navigate about)
+  }
+}
+
+page about "About" {
+  Section {
+    Button(label: "p", on tap: navigate prev)
+    Button(label: "h", on tap: navigate home)
+  }
+}

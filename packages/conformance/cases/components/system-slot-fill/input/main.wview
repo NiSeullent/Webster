@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Card(label: "c") {
+      fill media { Image(src: asset("c.jpg"), alt: "cover") }
+      Text { "body" }
+    }
+  }
+}

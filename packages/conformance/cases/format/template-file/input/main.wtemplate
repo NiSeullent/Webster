@@ -1,0 +1,5 @@
+webster 1.0
+template T(name:string){slot intro
+slot items:list<string>=[]
+page home{Section(fill:viewport){Heading(level:1){name}
+slot intro}}}

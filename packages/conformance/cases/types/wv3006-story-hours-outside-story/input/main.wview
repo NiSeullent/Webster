@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "T"
+  storyHours: 12
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Row { Text { "a" } Text { "b" } Badge { "c" } }
+  }
+}

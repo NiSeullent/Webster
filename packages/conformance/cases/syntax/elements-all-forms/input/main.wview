@@ -1,0 +1,18 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+component Chip { Tag { "chip" } }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Divider
+    Spacer()
+    Chip()
+    Stack { Text { "a" } }
+    Stack(gap: 4px) { Text { "b" } }
+    Stack(gap: 4px)
+  }
+}

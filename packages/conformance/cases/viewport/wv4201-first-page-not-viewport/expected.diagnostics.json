@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV4201",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [5, 6],
+  "end": [5, 10]
+ }
+]

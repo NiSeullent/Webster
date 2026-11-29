@@ -1,0 +1,16 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type Size = length | "auto" | "fill"
+type Item = { title: string, tags: list<string>, meta: map<string>? }
+const w: Size = auto
+const items: list<Item> = [{ title: "a", tags: ["x"], meta: none }]
+
+page home "Home" {
+  Section(fill: viewport) {
+    Box(width: w) { for it in items key it.title { Text { it.title } } }
+  }
+}

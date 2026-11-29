@@ -1,0 +1,7 @@
+webster 1.0
+site {
+  title: "T"
+}
+state {
+  a: int = 0
+}

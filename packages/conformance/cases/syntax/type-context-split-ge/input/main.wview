@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const xs: list<int>= []
+const ys: map<string>= {}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(xs)} {len(ys)}" }
+  }
+}

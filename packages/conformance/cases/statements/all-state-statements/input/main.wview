@@ -1,0 +1,28 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type Todo = { title: string, done: bool }
+state {
+  todos: list<Todo> = [{ title: "a", done: false }]
+  total: int = 0
+  flag: bool = false
+  tags: map<string> = { a: "x" }
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(todos)} {total} {flag} {len(tags)}" }
+    Button(label: "go", on tap: {
+      set total = total + 1
+      set todos[0].done = true
+      set tags["b"] = "y"
+      toggle flag
+      append { title: "b", done: false } to todos
+      remove { title: "a", done: true } from todos
+      remove at 0 from todos
+    })
+  }
+}

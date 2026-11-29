@@ -1,0 +1,9 @@
+webster 1.0
+
+component Counter(start: int = 0, step: int = 1) {
+  state { n: int = start }
+  action bump(by: int, times: int = 1) { set n = n + by * times }
+  Text { "{n}" }
+  Button(label: "+", on tap: bump(step))
+  Button(label: "++", on tap: call bump(times: 2, by: step))
+}

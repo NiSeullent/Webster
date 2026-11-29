@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "secret", on tap: navigate secret)
+  }
+}
+
+page secret "Secret" (hidden: true, slug: "s-1", transition: zoom) { Section { Text { "s" } } }

@@ -1,0 +1,3 @@
+site { title: "T" }
+
+page home { Section(fill: viewport) { Text { "a" } } }

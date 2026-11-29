@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    if $viewer.signedIn && !$viewer.isOwner { Text { "hi {$viewer.locale}" } }
+    Text { "page {$site.pageIndex + 1} of {$site.pageCount} ({$site.mode})" }
+    if $viewer.colorScheme == dark { Text { "dark" } }
+    TextField(label: "x", on change: toast $event.value)
+  }
+}

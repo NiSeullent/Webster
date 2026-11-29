@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV4008",
+  "severity": "error",
+  "file": "d.wdesign",
+  "start": [3, 26],
+  "end": [3, 29]
+ }
+]

@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Box(padding: 16px, width: 50%, height: 10vh, minHeight: 100svh, radius: 0, opacity: 0.5, background: #F0A) {
+      Text { "{1_000} {2.5e3} {120ms} {0.25s} {45deg} {10vw}" }
+    }
+    Box(background: #F0A8, borderColor: #FF5A36, border: 1px) { Text { "b" } }
+    Box(background: #ff5a36cc) { Text { "c" } }
+  }
+}

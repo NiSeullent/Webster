@@ -1,0 +1,16 @@
+// leading comment
+webster 1.0 // header comment
+
+/* block
+   comment */
+site {
+  title: "T" // trailing
+  // own line
+  kind: page
+}
+
+page home "Home" {
+  // before section
+  Section(fill: viewport) { /* inline */ Text { "a" } }
+}
+// end of file

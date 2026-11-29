@@ -1,0 +1,18 @@
+webster 1.0
+
+type Project = { id: string, title: string, year: int }
+
+component ProjectCard(project: Project, compact: bool = false) {
+  state { open: bool = false }
+  event select(id: string)
+  action pick() { emit select(project.id) }
+
+  Card(label: project.title, on tap: pick()) {
+    Heading(level: 3) { project.title }
+    if !compact { Text(variant: caption) { "{project.year}" } }
+    if open { Text { "open" } }
+    slot
+    slot footer { Text { "default footer" } }
+  }
+  Button(label: "toggle", on tap: toggle open)
+}

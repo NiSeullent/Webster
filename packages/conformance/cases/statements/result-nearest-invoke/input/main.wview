@@ -1,0 +1,18 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "x", on tap: {
+      invoke webster.follow()
+      if $result.ok {
+        invoke webster.bookmark()
+        toast "{$result.data?.bookmarked ?? false}"
+      }
+      toast "{$result.data?.following ?? false}"
+    })
+  }
+}

@@ -1,0 +1,16 @@
+[
+ {
+  "code": "WV4109",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [9, 10],
+  "end": [9, 21]
+ },
+ {
+  "code": "WV4109",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [9, 23],
+  "end": [9, 35]
+ }
+]

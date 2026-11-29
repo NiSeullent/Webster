@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { n: int = 0 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    TextField(label: "n", value: bind n)
+    Text { "{n}" }
+  }
+}

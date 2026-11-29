@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+site { title: "Again" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

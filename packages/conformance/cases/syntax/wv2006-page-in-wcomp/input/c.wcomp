@@ -1,0 +1,5 @@
+webster 1.0
+
+component X { Text { "x" } }
+
+page nope { Text { "no" } }

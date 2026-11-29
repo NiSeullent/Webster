@@ -1,0 +1,7 @@
+{
+  "assets": {
+    "americano.jpg": {},
+    "latte.jpg": {}
+  },
+  "description": "packages/wir/fixtures/sources/business-shop compiled with full design tables; must equal fixtures/valid/business-shop.wir.json modulo design, sources and spans"
+}

@@ -1,0 +1,16 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const type: string = "t"
+const key: string = "k"
+const index: int = 1
+const url_text: string = "u"
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{type}{key}{index}{url_text}" }
+  }
+}

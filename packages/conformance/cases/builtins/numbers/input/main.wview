@@ -1,0 +1,23 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const a: int = min(3, 1, 2)
+const b: float = max(1, 2.5)
+const c: int? = min([4, 5])
+const d: int = abs(-3)
+const e: int = round(2.5)
+const f: float = round(2.345, 2)
+const g: int = floor(2.7) + ceil(2.1)
+const h: int = clamp(15, 0, 10)
+const i: int? = to_int("42")
+const j: float? = to_float("1.5")
+const k: length = px(12)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{a} {b} {c ?? 0} {d} {e} {f} {g} {h} {i ?? 0} {j ?? 0} {k}" }
+  }
+}

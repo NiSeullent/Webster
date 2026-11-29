@@ -1,0 +1,21 @@
+webster 1.0
+
+site {
+  title: "T",
+  kind: page,
+}
+
+const xs: list<int> = [
+  1,
+  2,
+]
+const r: { a: int, b: int } = {
+  a: 1,
+  b: 2,
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(xs)} {r.a}" }
+  }
+}

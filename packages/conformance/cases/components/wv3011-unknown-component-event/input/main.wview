@@ -1,0 +1,15 @@
+webster 1.0
+
+import { Project, ProjectCard } from "./cards.wcomp"
+
+site {
+  title: "Test"
+}
+
+const p: Project = { id: "a", title: "A", year: 1 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    ProjectCard(project: p, on hover: toast "x")
+  }
+}

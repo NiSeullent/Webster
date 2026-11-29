@@ -1,0 +1,19 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type L = { label: string, href: url }
+const links: list<L> = [
+  { label: "Mail", href: "mailto:jane@example.com" },
+  { label: "Tel", href: "tel:+821012345678" },
+  { label: "Web", href: "HTTPS://webster.example/x" },
+  { label: "App", href: "webster:/s/abc" },
+]
+
+page home "Home" {
+  Section(fill: viewport) {
+    for l in links key l.label { Link(href: l.href) { l.label } }
+  }
+}

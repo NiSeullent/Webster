@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  kind: page
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

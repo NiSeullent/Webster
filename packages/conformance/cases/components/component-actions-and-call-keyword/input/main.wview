@@ -1,0 +1,13 @@
+webster 1.0
+
+import { Counter } from "./counter.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Counter(start: 2)
+  }
+}

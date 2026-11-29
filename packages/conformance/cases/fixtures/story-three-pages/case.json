@@ -1,0 +1,8 @@
+{
+  "assets": {
+    "d1.jpg": {},
+    "d2.jpg": {},
+    "d3.jpg": {}
+  },
+  "description": "packages/wir/fixtures/sources/story-three-pages compiled with full design tables; must equal fixtures/valid/story-three-pages.wir.json modulo design, sources and spans"
+}

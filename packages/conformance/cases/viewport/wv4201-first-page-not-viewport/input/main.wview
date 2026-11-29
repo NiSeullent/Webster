@@ -1,0 +1,7 @@
+webster 1.0
+
+site { title: "T" }
+
+page home "Home" {
+  Section { Text { "a" } }
+}

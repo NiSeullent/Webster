@@ -1,0 +1,7 @@
+webster 1.0
+
+design Mid {
+  color { primary: #2B4AC8 }
+  space { md: 18px }
+  mode dark { color { primary: #A8B8FF } }
+}

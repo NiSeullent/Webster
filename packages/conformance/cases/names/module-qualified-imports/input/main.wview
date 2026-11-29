@@ -1,0 +1,13 @@
+webster 1.0
+
+import { ProjCard as ProjectCard, Item, items } from "./lib/cards.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    for it in items key it.title { ProjectCard(item: it) }
+  }
+}

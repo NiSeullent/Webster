@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Card(width: 30px, height: 30px, label: "tap", on tap: toast "x") { Icon(name: "x") }
+  }
+}

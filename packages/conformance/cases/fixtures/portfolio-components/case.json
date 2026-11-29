@@ -1,0 +1,11 @@
+{
+  "assets": {
+    "wave.jpg": {},
+    "tide.jpg": {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 1234,
+      "mime": "image/jpeg"
+    }
+  },
+  "description": "packages/wir/fixtures/sources/portfolio-components compiled with full design tables; must equal fixtures/valid/portfolio-components.wir.json modulo design, sources and spans"
+}

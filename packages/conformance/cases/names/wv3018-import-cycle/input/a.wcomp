@@ -1,0 +1,5 @@
+webster 1.0
+
+import { B } from "./b.wcomp"
+
+component A { B() }

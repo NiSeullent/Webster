@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "quote \" backslash \\ tab \t newline \n braces \{ \} unicode \u{1F600} \u{41}" }
+    Text { "lone } brace" }
+  }
+}

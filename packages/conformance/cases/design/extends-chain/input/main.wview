@@ -1,0 +1,14 @@
+webster 1.0
+
+import design Leaf from "./leaf.wdesign"
+
+site {
+  title: "T"
+  design: Leaf
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "Hello" }
+  }
+}

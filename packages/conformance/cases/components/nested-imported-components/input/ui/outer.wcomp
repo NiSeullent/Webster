@@ -1,0 +1,7 @@
+webster 1.0
+
+import { Inner } from "./inner.wcomp"
+
+component Outer(label: string) {
+  Stack { Inner(text: label) }
+}

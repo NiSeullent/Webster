@@ -1,0 +1,9 @@
+webster 1.0
+
+site {
+  title: "Trip"
+  kind: story
+  storyHours: 48
+}
+
+page p1 "Day 1" { Section(fill: viewport) { Text { "1" } Button(label: "share", on tap: share story) } }

@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Image(src: asset("img/photo.webp"), alt: "photo")
+    Video(src: asset("clip.mp4"), alt: "clip", poster: asset("poster.jpg"))
+    Audio(src: asset("song.mp3"), title: "Song")
+    Video(src: asset("clip.mp4"), alt: "same clip", captions: asset("subs.vtt"))
+  }
+}

@@ -1,0 +1,3 @@
+webster 1.0
+
+design D extends Ghost { color { primary: #3451D1 } mode dark {} }

@@ -1,0 +1,13 @@
+webster 1.0
+
+import template Portfolio from "./portfolio.wtemplate"
+
+site {
+  title: "Jane"
+  template: Portfolio(name: "Jane", role: "Designer")
+}
+
+fill intro { Text { "Welcome!" } }
+fill projects = [{ title: "Wave", year: 2025 }]
+
+page about "About" { Section { Text { "More about me" } } }

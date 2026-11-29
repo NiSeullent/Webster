@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { color { onSurface: #101010 } mode dark { color { onSurface: #F0F0F0 } } mode highContrast { color { link: $color.primary } } }

@@ -1,0 +1,15 @@
+webster 1.0
+
+import design D from "./d.wdesign"
+
+site {
+  title: "T"
+  design: D
+  colorMode: dark
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

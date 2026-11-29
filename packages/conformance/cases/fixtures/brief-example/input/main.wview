@@ -1,0 +1,45 @@
+webster 1.0
+
+import { ProjectCard } from "./cards.wcomp"
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "Jane Doe — Product Designer"
+  description: "Seoul-based designer"
+  kind: portfolio
+  design: Sunset
+}
+
+type Project = { title: string, year: int, cover: image, link: url? }
+
+const projects: list<Project> = [
+  { title: "Wave", year: 2025, cover: asset("wave.jpg"), link: none },
+]
+
+state {
+  liked: bool = false
+  filter: string = "all"
+}
+
+page home "Home" {
+  Section(fill: viewport, background: $color.surface) {
+    Stack(gap: $space.md, align: center, justify: center) {
+      Avatar(src: asset("me.jpg"), size: xl, alt: "Jane")
+      Heading(level: 1) { "Jane Doe" }
+      Text(variant: lead) { "Designing calm software · {len(projects)} projects" }
+      Row(gap: $space.sm) {
+        FollowButton()
+        ShareButton(target: site)
+        Button(label: liked ? "Liked" : "Like", on tap: toggle liked)
+      }
+    }
+  }
+  Section {
+    Grid(columns: 2, gap: $space.sm) {
+      for p in projects key p.title {
+        ProjectCard(project: p)
+      }
+    }
+    if liked { Badge(tone: success) { "Thanks!" } }
+  }
+}

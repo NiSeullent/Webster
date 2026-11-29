@@ -1,0 +1,11 @@
+webster 1.0
+
+site { title: "T" }
+
+const c: color = #FF5A36
+
+const s: string = "tab\there A {1 + 1}"
+
+const n: int = 1_000
+
+const f: float = 2.50

@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV3049",
+  "severity": "error",
+  "file": "e.wcomp",
+  "start": [3, 47],
+  "end": [3, 52]
+ }
+]

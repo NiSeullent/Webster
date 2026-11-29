@@ -1,0 +1,52 @@
+{
+  "synthesize": {
+    "part0.wcomp": {
+      "prefix": "webster 1.0\n\nconst s0: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part1.wcomp": {
+      "prefix": "webster 1.0\n\nconst s1: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part2.wcomp": {
+      "prefix": "webster 1.0\n\nconst s2: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part3.wcomp": {
+      "prefix": "webster 1.0\n\nconst s3: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part4.wcomp": {
+      "prefix": "webster 1.0\n\nconst s4: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part5.wcomp": {
+      "prefix": "webster 1.0\n\nconst s5: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "part6.wcomp": {
+      "prefix": "webster 1.0\n\nconst s6: list<string> = [\n",
+      "repeat": "  \"{r32}{r32}{r32}{r32}{r32}{r32}{r32}{r32}\",\n",
+      "times": 1800,
+      "suffix": "]\n"
+    },
+    "main.wview": {
+      "prefix": "webster 1.0\n\nimport { s0 } from \"./part0.wcomp\"\nimport { s1 } from \"./part1.wcomp\"\nimport { s2 } from \"./part2.wcomp\"\nimport { s3 } from \"./part3.wcomp\"\nimport { s4 } from \"./part4.wcomp\"\nimport { s5 } from \"./part5.wcomp\"\nimport { s6 } from \"./part6.wcomp\"\n\nsite { title: \"T\" }\n\npage home { Section(fill: viewport) { Text { \"{len(s0) + len(s1) + len(s2) + len(s3) + len(s4) + len(s5) + len(s6)}\" } } }\n",
+      "repeat": "",
+      "times": 0
+    }
+  },
+  "code": "WV5007"
+}

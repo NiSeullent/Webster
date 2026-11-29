@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const a: int = 1
+const a: int = 2
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{a}" }
+  }
+}

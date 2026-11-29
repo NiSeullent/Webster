@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { p: string = "s" }
+const xs: list<string> = ["a"]
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { p }
+    for p in xs key p { Text { p } }
+  }
+}
