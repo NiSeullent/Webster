@@ -165,7 +165,9 @@ func TestSearchIndexing(t *testing.T) {
 	}, 20*time.Second, "index document deleted")
 }
 
-func searchQuery(docType, text string) search.Query { return search.Query{DocType: docType, Text: text, Limit: 10} }
+func searchQuery(docType, text string) search.Query {
+	return search.Query{DocType: docType, Text: text, Limit: 10}
+}
 
 // TestSearchFallback: with Meilisearch unreachable, search answers from Postgres (users fallback of the users
 // module, sites/tags from the feed catalog) with the same post-filtering.

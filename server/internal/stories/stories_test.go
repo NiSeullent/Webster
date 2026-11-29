@@ -184,3 +184,27 @@ func TestStoryAudience(t *testing.T) {
 	}, 20*time.Second, "story soft-deleted after unpublish")
 	b.Get("/v1/stories/"+fol).ExpectError(http.StatusNotFound, "not_found")
 }
+
+// TestStoryEngagement: comments and reactions on a story target; the owner sees viewers' reactions.
+func TestStoryEngagement(t *testing.T) {
+	env := testkit.Start(t)
+	b, a := env.NewUser(), env.NewUser()
+	id := postStory(t, b, "public", nil)["id"].(string)
+	a.Post("/v1/stories/"+id+"/views", nil).Expect(http.StatusNoContent)
+	a.Post("/v1/reactions", map[string]any{"target_type": "story", "target_id": id, "kind": "fire"}).Expect(http.StatusOK)
+	a.Post("/v1/comments", map[string]any{"target_type": "story", "target_id": id, "body": "Nice day"}).Expect(http.StatusCreated)
+	if g := a.Get("/v1/stories/" + id).Expect(http.StatusOK).Map(); len(g["viewer_reactions"].([]any)) != 1 {
+		t.Fatalf("viewer_reactions: %v", g["viewer_reactions"])
+	}
+	vs := b.Get("/v1/stories/" + id + "/viewers").Expect(http.StatusOK).Map()["items"].([]any)
+	if len(vs) != 1 || vs[0].(map[string]any)["reactions"].([]any)[0] != "fire" {
+		t.Fatalf("viewer reactions: %v", vs)
+	}
+	if n := len(env.Client().Get("/v1/comments?target_type=story&target_id=" + id).Expect(http.StatusOK).Map()["items"].([]any)); n != 1 {
+		t.Fatalf("story comments: %d", n)
+	}
+	// After expiry the story's engagement is no longer visible to others (D-6.4).
+	env.Exec(`UPDATE stories SET created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour' WHERE id = $1`, id)
+	a.Get("/v1/comments?target_type=story&target_id="+id).ExpectError(http.StatusNotFound, "not_found")
+	a.Post("/v1/reactions", map[string]any{"target_type": "story", "target_id": id, "kind": "clap"}).ExpectError(http.StatusNotFound, "not_found")
+}
