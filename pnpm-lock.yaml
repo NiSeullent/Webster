@@ -40,6 +40,28 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
 
+  packages/runtime:
+    dependencies:
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
+      '@webster/wir':
+        specifier: workspace:*
+        version: link:../wir
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
+
   packages/wir:
     dependencies:
       fflate:
@@ -496,6 +518,9 @@ packages:
 
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
+
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
 
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
@@ -984,6 +1009,8 @@ snapshots:
   js-tokens@9.0.1: {}
 
   json-schema-traverse@1.0.0: {}
+
+  jsqr@1.4.0: {}
 
   loupe@3.2.1: {}
 

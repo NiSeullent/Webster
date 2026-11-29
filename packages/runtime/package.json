@@ -1,0 +1,35 @@
+{
+  "name": "@webster/runtime",
+  "version": "1.0.0",
+  "description": "Platform-neutral Webster runtime: verifies .wvb bundles, interprets WIR, produces RenderNode trees, executes handlers with transactions and gesture gating",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/components": "workspace:*",
+    "@webster/wir": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "jsqr": "1.4.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}
