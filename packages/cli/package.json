@@ -27,6 +27,7 @@
   "dependencies": {
     "@webster/components": "workspace:*",
     "@webster/design": "workspace:*",
+    "@webster/templates": "workspace:*",
     "@webster/wir": "workspace:*",
     "@webster/wview-lang": "workspace:*"
   },

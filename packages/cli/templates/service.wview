@@ -1,0 +1,43 @@
+webster 1.0
+
+import template ServiceBusiness from "@webster/templates/service"
+
+site {
+  title: "Studio Cut"
+  description: "예약제 1인 헤어 스튜디오 · One-chair hair studio by appointment"
+  kind: business
+  template: ServiceBusiness(
+    name: "Studio Cut",  // webster:title
+    tagline: "한 번에 한 분만 · One client at a time",
+    promise: "상담부터 마무리까지 한 디자이너가 책임집니다.",
+    phone: "02-000-0000",
+    address: "서울 마포구 연남로 00, 2층",
+  )
+}
+
+fill features = [
+  { icon: "user", title: "1:1 프라이빗", text: "대기 없이, 다른 손님 없이 편안하게." },
+  { icon: "leaf", title: "저자극 제품", text: "두피에 순한 비건 제품만 사용해요." },
+  { icon: "clock", title: "정시 시작", text: "예약 시간에 맞춰 바로 시작합니다." },
+]
+
+fill team = [
+  { name: "Yuri", role: "Owner · Designer", bio: "청담 12년 경력, 단발 전문." },
+  { name: "Joon", role: "Color specialist", bio: "자연스러운 탈색과 톤다운." },
+]
+
+fill reviews = [
+  { text: "머리 감겨주실 때부터 달라요. 3년째 여기만 다녀요.", by: "연남동 단골" },
+  { text: "원하는 느낌을 정확히 알아주셨어요.", by: "첫 방문 고객" },
+  { text: "조용해서 좋아요. 머리하면서 쉬는 기분.", by: "직장인 손님" },
+]
+
+fill hours = [
+  { day: "화–토 Tue–Sat", time: "10:00–20:00" },
+  { day: "일 Sun", time: "11:00–17:00" },
+]
+
+// webster:catalog services — generated from your business catalog; edits inside this block are replaced on sync.
+fill services = []
+
+// webster:end services

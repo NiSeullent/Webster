@@ -1,0 +1,127 @@
+webster 1.0
+
+import {
+  MenuGroup,
+  MenuSection,
+  Hours,
+  HoursTable,
+  Service,
+  ServiceList,
+} from "@webster/ui/commerce"
+import { SectionTitle, ContactCard, ContactForm } from "@webster/ui/content"
+import { ProfileActions, EngageBar } from "@webster/ui/social"
+import design Ocean from "@webster/themes/ocean"
+
+// Cafe — a restaurant or café: today's hero, the menu, hours and location, table reservations (services from the
+// business catalog, `fill services = […]`) and a contact form.
+template Cafe(
+  name: string,
+  tagline: string = "",
+  todaySpecial: string = "",
+  address: string = "",
+  phone: string = "",
+  currency: string = "KRW",
+) {
+  site {
+    kind: business
+    design: Ocean
+  }
+
+  slot menu: list<MenuGroup> = []
+  slot hours: list<Hours> = []
+  slot services: list<Service> = []
+  slot notes: list<string> = []
+
+  page home "Home" {
+    Section(
+      fill: viewport,
+      background: $color.primary,
+      justify: between,
+      gap: $space.lg,
+    ) {
+      Row(justify: between, align: center) {
+        Badge(tone: neutral, variant: solid) { "OPEN TODAY" }
+        Row(gap: $space.xs, align: center) {
+          Icon(name: "coffee", size: 22px, color: $color.onPrimary)
+        }
+      }
+      Stack(gap: $space.md) {
+        Heading(level: 1, textStyle: $type.display, color: $color.onPrimary) {
+          name
+        }
+        if tagline != "" {
+          Text(variant: lead, color: $color.onPrimary) { tagline }
+        }
+        Row(gap: $space.sm, wrap: true) {
+          Button(
+            label: "메뉴 · Menu",
+            variant: secondary,
+            icon: "book-open",
+            on tap: navigate menu,
+          )
+          Button(
+            label: "예약 · Book",
+            variant: secondary,
+            icon: "calendar",
+            on tap: navigate visit,
+          )
+        }
+      }
+      Stack(gap: $space.sm) {
+        if todaySpecial != "" {
+          Card(variant: elevated, padding: $space.md, gap: $space.xs) {
+            Text(variant: label, color: $color.primary) {
+              "오늘의 추천 · Today's special"
+            }
+            Text(weight: bold) { todaySpecial }
+          }
+        }
+        NextHint(label: "메뉴 보기", color: $color.onPrimary)
+      }
+    }
+  }
+
+  page menu "Menu" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "Menu",
+        title: "메뉴",
+        lead: "모든 음료는 디카페인으로 바꿀 수 있어요.",
+      )
+      for g in menu key g.title {
+        Card(variant: outlined, padding: $space.md) {
+          MenuSection(group: g, currency: currency)
+        }
+      }
+      for n in notes key n {
+        Text(variant: small, color: $color.muted) { "· {n}" }
+      }
+    }
+  }
+
+  page visit "Visit" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Visit & book", title: "찾아오시는 길 · 예약")
+      ContactCard(phone: phone, address: address)
+      if len(hours) > 0 {
+        Card(variant: filled, padding: $space.md) {
+          HoursTable(hours: hours)
+        }
+      }
+      ServiceList(services: services, cta: "자리 예약")
+    }
+  }
+
+  page contact "Contact" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "Contact",
+        title: "단체 예약 · 대관 문의",
+        lead: "케이터링, 대관, 원두 납품 문의를 남겨주세요.",
+      )
+      ContactForm()
+      ProfileActions()
+      EngageBar(comments: false)
+    }
+  }
+}

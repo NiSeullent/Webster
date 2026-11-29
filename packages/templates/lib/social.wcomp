@@ -1,0 +1,122 @@
+webster 1.0
+
+// @webster/ui/social — social blocks: profile card with follow/share/message, link stacks for link-in-bio pages,
+// social icon rows, the engagement bar (reactions, comments, share), guestbook and follow call-to-action cards.
+
+type LinkItem = { label: string, href: url, icon: string?, note: string? }
+
+type SocialLink = { kind: string, url: url, label: string? }
+
+// Profile header with follow, message and share actions.
+component ProfileCard(
+  name: string,
+  handle: string = "",
+  bio: string = "",
+  verified: bool = false,
+  message: bool = true,
+) {
+  ProfileHeader(
+    name: name,
+    handle: handle == "" ? none : handle,
+    bio: bio == "" ? none : bio,
+    verified: verified,
+  ) {
+    fill actions {
+      Row(gap: $space.sm, wrap: true) {
+        FollowButton
+        if message {
+          Button(
+            label: "메시지 · Message",
+            variant: secondary,
+            icon: "message-circle",
+            on tap: invoke webster.dm.open(),
+          )
+        }
+        ShareButton(target: site, label: "공유", variant: ghost)
+      }
+    }
+  }
+}
+
+// Follow, message and share buttons in a row (use under your own heading).
+component ProfileActions(message: bool = true) {
+  Row(gap: $space.sm, wrap: true) {
+    FollowButton
+    if message {
+      Button(
+        label: "메시지",
+        variant: secondary,
+        icon: "message-circle",
+        on tap: invoke webster.dm.open(),
+      )
+    }
+    ShareButton(target: site, label: "공유", variant: ghost)
+  }
+}
+
+// Full-width link buttons (link-in-bio).
+component LinkStack(
+  links: list<LinkItem>,
+  variant: "primary" | "secondary" | "ghost" = secondary,
+) {
+  Stack(gap: $space.sm) {
+    for l in links key l.label {
+      Stack(gap: $space.xs) {
+        Button(
+          label: l.label,
+          variant: variant,
+          size: lg,
+          full: true,
+          icon: l.icon,
+          on tap: open l.href,
+        )
+        if !is_none(l.note) {
+          Text(variant: small, color: $color.muted, textAlign: center) {
+            l.note ?? ""
+          }
+        }
+      }
+    }
+  }
+}
+
+// Icons of the owner's other profiles.
+component SocialRow(
+  links: list<SocialLink>,
+  style: "icons" | "buttons" = icons,
+) {
+  SocialLinks(links: links, style: style, size: md, gap: $space.sm)
+}
+
+// Reactions, comments and share in one block (end of a page or story).
+component EngageBar(target: "site" | "page" = site, comments: bool = true) {
+  Card(variant: outlined, padding: $space.md, gap: $space.sm) {
+    ReactionBar(target: target)
+    Row(gap: $space.sm, justify: between, align: center) {
+      if comments { CommentsWidget(target: target, preview: 1) }
+      ShareButton(target: site, label: "공유하기 · Share", variant: secondary)
+    }
+  }
+}
+
+// Guestbook preview with the sign button.
+component GuestbookCard(title: string = "방명록 · Guestbook", limit: int = 3) {
+  Card(variant: filled, padding: $space.md, gap: $space.sm) {
+    GuestbookWidget(title: title, limit: limit, allowSign: true)
+  }
+}
+
+// Follow call to action.
+component FollowCard(
+  title: string = "새 소식 받아보기",
+  text: string = "팔로우하면 새 사이트와 스토리를 피드에서 볼 수 있어요.",
+) {
+  Card(variant: elevated, padding: $space.lg, gap: $space.sm) {
+    Heading(level: 3) { title }
+    Text(color: $color.muted) { text }
+    Row(gap: $space.sm) {
+      FollowButton(size: lg)
+      ShareButton(target: site, label: "공유", variant: ghost)
+    }
+  }
+}

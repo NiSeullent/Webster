@@ -239,6 +239,8 @@ func Slugify(title string) string {
 	return s
 }
 
+var starterTitleArg = regexp.MustCompile(`(?m)^(\s*[A-Za-z_][A-Za-z0-9_]*: )".*"(,?)(\s+)// webster:title$`)
+
 // starterSource returns the starter file with the site's title and kind written into its `site { }` block.
 func starterSource(name, title, kind string) (string, error) {
 	b, err := starterFS.ReadFile("starters/" + name + ".wview")
@@ -249,6 +251,8 @@ func starterSource(name, title, kind string) (string, error) {
 	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "{", `\{`, "}", `\}`, "\n", " ", "\r", " ", "\t", " ").Replace(title)
 	src = regexp.MustCompile(`(?m)^  title: ".*"$`).ReplaceAllLiteralString(src, `  title: "`+esc+`"`)
 	src = regexp.MustCompile(`(?m)^  kind: [a-z]+$`).ReplaceAllLiteralString(src, "  kind: "+kind)
+	// Template starters (A09, @webster/templates) mark the template argument that carries the site name.
+	src = starterTitleArg.ReplaceAllString(src, `${1}"`+strings.ReplaceAll(esc, "$", "$$")+`"${2}${3}// webster:title`)
 	return src, nil
 }
 

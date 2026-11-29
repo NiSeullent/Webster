@@ -4122,11 +4122,11 @@ export interface components {
             description?: string;
             lang?: components["schemas"]["Locale"];
             /**
-             * @description Built-in starter files written into the new project.
+             * @description Built-in starter files written into the new project. The last ten are the official templates of `@webster/templates` (A09); their `main.wview` imports `@webster/templates/<id>` and the site title is also written into the template argument marked `// webster:title`.
              * @default blank
              * @enum {string}
              */
-            starter?: "blank" | "profile" | "portfolio" | "business" | "story";
+            starter?: "blank" | "profile" | "portfolio" | "business" | "story" | "personal" | "linkinbio" | "gallery" | "creator" | "storybook" | "invitation" | "cafe" | "shop" | "service" | "company";
             from_acquisition_id?: components["schemas"]["AcquisitionId"];
         };
         /** @description kind `story` cannot be set or unset on an existing site. */

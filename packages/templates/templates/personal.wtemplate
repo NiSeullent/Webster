@@ -1,0 +1,104 @@
+webster 1.0
+
+import {
+  SectionTitle,
+  FeatureList,
+  Feature,
+  Milestones,
+  Milestone,
+} from "@webster/ui/content"
+
+import {
+  ProfileActions,
+  SocialRow,
+  SocialLink,
+  GuestbookCard,
+  EngageBar,
+} from "@webster/ui/social"
+import design Sunset from "@webster/themes/sunset"
+
+// Personal — a warm personal profile: who I am, what I'm into, a short timeline and the guestbook.
+template Personal(
+  name: string,
+  handle: string = "",
+  role: string = "",
+  bio: string = "",
+  location: string = "",
+  status: string = "",
+) {
+  site {
+    kind: profile
+    design: Sunset
+  }
+
+  slot links: list<SocialLink> = []
+  slot interests: list<Feature> = []
+  slot timeline: list<Milestone> = []
+  slot intro
+
+  page home "Home" {
+    Section(
+      fill: viewport,
+      background: $color.surfaceAlt,
+      justify: between,
+      gap: $space.lg,
+    ) {
+      Row(justify: between, align: center) {
+        if status != "" {
+          Badge(tone: success, variant: soft) { status }
+        } else {
+          Badge(tone: accent, variant: soft) { "안녕하세요 · Hello" }
+        }
+        if location != "" {
+          Row(gap: $space.xs, align: center) {
+            Icon(name: "map-pin", size: 18px, color: $color.muted)
+            Text(variant: small, color: $color.muted) { location }
+          }
+        }
+      }
+      Stack(gap: $space.md) {
+        Avatar(alt: name, size: xxl, ring: true)
+        Heading(level: 1, textStyle: $type.display) { name }
+        if role != "" { Text(variant: lead, color: $color.primary) { role } }
+        if bio != "" { Text { bio } }
+        if handle != "" {
+          Text(variant: small, color: $color.muted) { "@{handle}" }
+        }
+        ProfileActions()
+        slot intro
+      }
+      Stack(gap: $space.sm) {
+        if len(links) > 0 { SocialRow(links: links) }
+        NextHint(label: "더 알아보기")
+      }
+    }
+  }
+
+  page about "About" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "About me", title: "요즘 빠져 있는 것들", lead: bio)
+      FeatureList(features: interests)
+      if len(timeline) > 0 {
+        SectionTitle(eyebrow: "Timeline", title: "걸어온 길", level: 3)
+        Milestones(items: timeline)
+      }
+    }
+  }
+
+  page guestbook "Guestbook" {
+    Section(
+      fill: viewport,
+      padding: $space.lg,
+      gap: $space.lg,
+      justify: center,
+    ) {
+      SectionTitle(
+        eyebrow: "Say hi",
+        title: "한마디 남겨주세요",
+        lead: "방명록은 모두에게 보여요. 비공개로 남길 수도 있어요.",
+      )
+      GuestbookCard()
+      EngageBar(comments: false)
+    }
+  }
+}

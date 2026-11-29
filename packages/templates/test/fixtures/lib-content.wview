@@ -1,0 +1,74 @@
+webster 1.0
+
+import {
+  Feature,
+  Figure,
+  Faq,
+  Milestone,
+  Member,
+  Opening,
+  SectionTitle,
+  FeatureList,
+  FigureGrid,
+  FaqList,
+  Milestones,
+  QuoteCard,
+  TeamGrid,
+  OpeningList,
+  ContactCard,
+  ContactForm,
+} from "@webster/ui/content"
+import design Corporate from "@webster/themes/corporate"
+
+site {
+  title: "Content blocks"
+  kind: business
+  design: Corporate
+}
+
+const features: list<Feature> = [
+  { icon: "zap", title: "Fast", text: "Set up in a day." },
+]
+
+const figures: list<Figure> = [
+  { value: "120+", label: "sites" },
+  { value: "38%", label: "faster" },
+]
+
+const faqs: list<Faq> = [{ question: "Parking?", answer: "Free for 3 hours." }]
+
+const history: list<Milestone> = [
+  { date: "2026", title: "Series B", text: "Expanded to Japan" },
+]
+
+const team: list<Member> = [
+  { name: "Seoyeon", role: "CEO", bio: "Engineer" },
+  { name: "Daniel", role: "CTO" },
+]
+
+const openings: list<Opening> = [
+  { title: "Engineer", team: "Autonomy", place: "Pangyo", kind: "Full-time" },
+]
+
+page home "Home" {
+  Section(fill: viewport) {
+    SectionTitle(
+      eyebrow: "Hello",
+      title: "Content",
+      lead: "All the blocks",
+      level: 1,
+    )
+    FeatureList(features: features)
+    FigureGrid(figures: figures, columns: 2)
+  }
+  Section {
+    FaqList(items: faqs)
+    Milestones(items: history)
+    QuoteCard(text: "Great team.", cite: "A client")
+    TeamGrid(members: team)
+    OpeningList(openings: openings)
+    OpeningList(openings: [])
+    ContactCard(phone: "02-000-0000", email: "hi@example.com", address: "Seoul")
+    ContactForm(email: "hi@example.com")
+  }
+}

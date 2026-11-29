@@ -145,6 +145,9 @@ importers:
       '@webster/design':
         specifier: workspace:*
         version: link:../design
+      '@webster/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@webster/wir':
         specifier: workspace:*
         version: link:../wir
@@ -406,6 +409,48 @@ importers:
       yaml:
         specifier: ^2.8.1
         version: 2.9.1
+
+  packages/templates:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
+      '@webster/design':
+        specifier: workspace:*
+        version: link:../design
+      '@webster/renderer-web':
+        specifier: workspace:*
+        version: link:../renderer-web
+      '@webster/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@webster/wir':
+        specifier: workspace:*
+        version: link:../wir
+      '@webster/wview-lang':
+        specifier: workspace:*
+        version: link:../wview-lang
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/ui-tokens:
     devDependencies:

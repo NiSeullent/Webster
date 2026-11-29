@@ -1,0 +1,70 @@
+webster 1.0
+
+import template Gallery from "@webster/templates/gallery"
+
+site {
+  title: "Studio Yeon"
+  description: "브랜드 아이덴티티와 편집 디자인 포트폴리오 · Identity & editorial design"
+  kind: portfolio
+  tags: ["portfolio", "branding", "editorial"]
+  template: Gallery(
+    name: "Studio Yeon",  // webster:title
+    discipline: "Brand & editorial designer",
+    statement: "작은 브랜드의 첫인상을 만듭니다.",
+    location: "Seoul / Remote",
+  )
+}
+
+fill works = [
+  {
+    title: "Moonbean Coffee",
+    year: 2026,
+    kind: "Brand identity",
+    summary: "제주 로스터리의 로고, 패키지, 메뉴판을 새로 만들었어요.",
+    swatch: #C2410C,
+    role: "Lead designer",
+  },
+  {
+    title: "Quiet Pages",
+    year: 2025,
+    kind: "Editorial",
+    summary: "독립 출판 에세이 시리즈 6권의 표지와 내지.",
+    swatch: #1F2937,
+    role: "Art direction",
+  },
+  {
+    title: "Han River Run",
+    year: 2025,
+    kind: "Campaign",
+    summary: "러닝 크루 1주년 포스터와 굿즈.",
+    swatch: #0E7490,
+  },
+  {
+    title: "Seed Bank",
+    year: 2024,
+    kind: "Packaging",
+    summary: "토종 씨앗 보관함 패키지 시스템.",
+    swatch: #3F6212,
+    href: "https://example.com/seedbank",
+  },
+]
+
+fill figures = [
+  { value: "48", label: "brands" },
+  { value: "9 yrs", label: "experience" },
+  { value: "3", label: "awards" },
+  { value: "2 days", label: "reply time" },
+]
+
+fill quote = "연 스튜디오와 일한 뒤 매장 방문객이 눈에 띄게 늘었어요."
+
+fill quoteBy = "Moonbean Coffee 대표"
+
+fill socials = [
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+  { kind: "web", url: "https://example.com", label: "Behance" },
+]

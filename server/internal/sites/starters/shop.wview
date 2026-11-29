@@ -1,0 +1,26 @@
+webster 1.0
+
+import template Shop from "@webster/templates/shop"
+
+site {
+  title: "Clay & Co."
+  description: "손으로 빚은 생활 도자기 · Handmade ceramics for every day"
+  kind: business
+  template: Shop(
+    name: "Clay & Co.",  // webster:title
+    tagline: "매일 쓰는 그릇을 손으로 빚습니다 · Handmade ceramics for every day",
+    email: "hello@clay.example",
+  )
+}
+
+fill highlights = ["핸드메이드", "식기세척기 OK", "선물 포장 무료"]
+
+fill hours = [
+  { day: "화–금 Tue–Fri", time: "11:00–19:00" },
+  { day: "토 Sat", time: "12:00–18:00" },
+]
+
+// webster:catalog products — generated from your business catalog; edits inside this block are replaced on sync.
+fill products = []
+
+// webster:end products

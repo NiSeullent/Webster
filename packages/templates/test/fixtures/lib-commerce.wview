@@ -1,0 +1,87 @@
+webster 1.0
+
+import {
+  Product,
+  Service,
+  MenuGroup,
+  Hours,
+  ProductTile,
+  ProductGrid,
+  FeaturedProduct,
+  CheckoutBar,
+  ServiceRow,
+  ServiceList,
+  MenuSection,
+  HoursTable,
+} from "@webster/ui/commerce"
+import design Forest from "@webster/themes/forest"
+
+site {
+  title: "Commerce blocks"
+  kind: business
+  design: Forest
+}
+
+const products: list<Product> = [
+  {
+    id: "prd_01JC0FFEE0000000000000000A",
+    title: "Moon jar",
+    price: 48000,
+    currency: "KRW",
+    badge: "NEW",
+    description: "White porcelain, 18 cm.",
+  },
+  {
+    id: "prd_01JC0FFEE0000000000000000B",
+    title: "Tea cup",
+    price: 18000,
+    compareAt: 22000,
+  },
+  {
+    id: "prd_01JC0FFEE0000000000000000C",
+    title: "Plate",
+    price: 26000,
+    soldOut: true,
+  },
+]
+
+const services: list<Service> = [
+  {
+    id: "svc_01JC0FFEE0000000000000000A",
+    title: "Wheel class",
+    minutes: 120,
+    price: 65000,
+    description: "Two hours at the wheel.",
+  },
+  { id: "svc_01JC0FFEE0000000000000000B", title: "Studio visit", minutes: 30 },
+]
+
+const menu: MenuGroup = {
+  title: "Coffee",
+  items: [
+    { name: "Americano", price: 4500 },
+    { name: "Latte", price: 5000, tag: "BEST", note: "Oat milk +500" },
+  ],
+}
+
+const hours: list<Hours> = [{ day: "Mon–Fri", time: "09:00–18:00" }]
+
+page home "Home" {
+  Section(fill: viewport) {
+    Heading(level: 1) { "Commerce" }
+    FeaturedProduct(product: products[0])
+    ProductTile(product: products[1])
+  }
+  Section {
+    ProductGrid(products: products)
+    ProductGrid(products: [])
+    CheckoutBar()
+  }
+  Section {
+    ServiceRow(service: services[0])
+    ServiceList(services: services)
+    ServiceList(services: [])
+    MenuSection(group: menu)
+    HoursTable(hours: hours)
+  }
+}

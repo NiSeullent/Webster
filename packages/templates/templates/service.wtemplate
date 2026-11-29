@@ -1,0 +1,104 @@
+webster 1.0
+
+import { Service, ServiceList, Hours, HoursTable } from "@webster/ui/commerce"
+import {
+  SectionTitle,
+  FeatureList,
+  Feature,
+  QuoteCard,
+  ContactCard,
+  ContactForm,
+  TeamGrid,
+  Member,
+} from "@webster/ui/content"
+import { ProfileActions } from "@webster/ui/social"
+import design Noir from "@webster/themes/noir"
+
+type Review = { text: string, by: string }
+
+// ServiceBusiness — salons, studios, coaches, repair shops: services with online booking (from the business
+// catalog, `fill services = […]`), why-us features, the team, reviews and a contact form.
+template ServiceBusiness(
+  name: string,
+  tagline: string = "",
+  promise: string = "",
+  phone: string = "",
+  address: string = "",
+) {
+  site {
+    kind: business
+    design: Noir
+  }
+
+  slot services: list<Service> = []
+  slot features: list<Feature> = []
+  slot team: list<Member> = []
+  slot reviews: list<Review> = []
+  slot hours: list<Hours> = []
+
+  page home "Home" {
+    Section(fill: viewport, justify: between, gap: $space.lg) {
+      Row(justify: between, align: center) {
+        Text(variant: label, color: $color.accent) { "BY APPOINTMENT" }
+        ShareButton(target: site, label: "공유", variant: ghost)
+      }
+      Stack(gap: $space.md) {
+        Heading(level: 1, textStyle: $type.display) { name }
+        if tagline != "" { Text(variant: lead) { tagline } }
+        if promise != "" { Text(color: $color.muted) { promise } }
+        Button(
+          label: "예약하기 · Book now",
+          variant: primary,
+          size: lg,
+          icon: "calendar",
+          on tap: navigate services,
+        )
+      }
+      Stack(gap: $space.sm) {
+        for r in slice(reviews, 0, 1) key r.by {
+          QuoteCard(text: r.text, cite: r.by)
+        }
+        NextHint(label: "서비스 보기")
+      }
+    }
+  }
+
+  page services "Services" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "Services",
+        title: "서비스 & 예약",
+        lead: "원하는 시간을 골라 예약을 요청하세요. 확정되면 알림으로 알려드려요.",
+      )
+      ServiceList(services: services)
+      if len(hours) > 0 {
+        Card(variant: outlined, padding: $space.md) {
+          HoursTable(hours: hours)
+        }
+      }
+    }
+  }
+
+  page about "About" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Why us", title: "우리가 일하는 방식")
+      FeatureList(features: features)
+      if len(team) > 0 {
+        SectionTitle(eyebrow: "Team", title: "함께하는 사람들", level: 3)
+        TeamGrid(members: team)
+      }
+      for r in slice(reviews, 1, 3) key r.by {
+        QuoteCard(text: r.text, cite: r.by)
+      }
+    }
+  }
+
+  page contact "Contact" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Contact", title: "문의하기")
+      ContactCard(phone: phone, address: address)
+      ContactForm()
+      ProfileActions()
+    }
+  }
+}

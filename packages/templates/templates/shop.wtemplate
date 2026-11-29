@@ -1,0 +1,129 @@
+webster 1.0
+
+import {
+  Product,
+  Hours,
+  ProductGrid,
+  FeaturedProduct,
+  CheckoutBar,
+  HoursTable,
+} from "@webster/ui/commerce"
+import { ContactForm, SectionTitle } from "@webster/ui/content"
+import design Forest from "@webster/themes/forest"
+
+// Shop — a small online store: hero with a featured product, the product grid with add-to-cart buttons, a
+// checkout bar, the maker's story and a contact form. Products come from the owner's business catalog
+// (`fill products = […]`, written by WEBSTER's catalog sync).
+template Shop(
+  name: string,
+  tagline: string = "손으로 만든 물건을 팝니다 · Handmade goods",
+  eyebrow: string = "온라인 스토어 · Online store",
+  story: string = "작은 작업실에서 하나씩 만듭니다. 주문이 들어오면 정성껏 포장해 보내드려요.",
+  shipping: string = "5만원 이상 무료배송 · Free shipping over ₩50,000",
+  email: string = "",
+) {
+  site {
+    kind: business
+    design: Forest
+  }
+
+  slot products: list<Product> = []
+  slot highlights: list<string> = ["핸드메이드", "소량 생산", "선물 포장"]
+  slot hours: list<Hours> = []
+  slot about
+
+  page home "Home" {
+    Section(
+      fill: viewport,
+      background: $color.surfaceAlt,
+      justify: between,
+      gap: $space.lg,
+    ) {
+      Row(justify: between, align: center) {
+        Badge(tone: accent, variant: soft) { eyebrow }
+        ShareButton(target: site, label: "공유", variant: ghost)
+      }
+      Stack(gap: $space.md) {
+        Heading(level: 1, textStyle: $type.display) { name }
+        Text(variant: lead) { tagline }
+        Row(gap: $space.xs, wrap: true) {
+          for h in highlights key h {
+            Tag(icon: "leaf") { h }
+          }
+        }
+        Row(gap: $space.sm, wrap: true) {
+          Button(
+            label: "쇼핑하기 · Shop",
+            variant: primary,
+            icon: "shopping-bag",
+            on tap: navigate shop,
+          )
+          Button(
+            label: "문의 · Contact",
+            variant: secondary,
+            on tap: navigate contact,
+          )
+        }
+      }
+      Stack(gap: $space.sm) {
+        for p in slice(products, 0, 1) key p.id {
+          FeaturedProduct(product: p)
+        }
+        if len(products) == 0 {
+          Card(variant: outlined, padding: $space.md) {
+            Text(color: $color.muted) { shipping }
+          }
+        }
+        NextHint(label: "상품 보기")
+      }
+    }
+  }
+
+  page shop "Shop" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "{len(products)}개의 상품",
+        title: "모든 상품 · All products",
+        lead: shipping,
+      )
+      ProductGrid(products: products)
+      if len(products) > 0 { CheckoutBar() }
+    }
+  }
+
+  page story "Our story" {
+    Section(
+      fill: viewport,
+      padding: $space.lg,
+      gap: $space.lg,
+      justify: center,
+    ) {
+      SectionTitle(
+        eyebrow: "작업실 이야기",
+        title: "Made by hand, one at a time",
+        lead: story,
+      )
+      slot about
+      Card(variant: filled, padding: $space.md, gap: $space.sm) {
+        for h in highlights key h {
+          Row(gap: $space.sm, align: center) {
+            Icon(name: "check-circle", size: 20px, color: $color.primary)
+            Text { h }
+          }
+        }
+      }
+    }
+  }
+
+  page contact "Contact" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "문의하기",
+        title: "Questions? 물어보세요",
+        lead: "주문, 맞춤 제작, 도매 문의 모두 환영해요.",
+      )
+      ContactForm(email: email)
+      if len(hours) > 0 { HoursTable(hours: hours) }
+    }
+  }
+}

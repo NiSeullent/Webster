@@ -1,0 +1,40 @@
+{
+  "name": "@webster/templates",
+  "version": "1.0.0",
+  "description": "Official Webster View templates (.wtemplate), component libraries (.wcomp) as compiler stdlib modules, starters and the template catalog",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./templates/*": "./templates/*",
+    "./lib/*": "./lib/*",
+    "./starters/*": "./starters/*"
+  },
+  "files": ["dist", "templates", "lib", "starters"],
+  "sideEffects": false,
+  "scripts": {
+    "gen": "node scripts/gen-sources.mjs",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/gen-sources.mjs && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "node scripts/gen-sources.mjs --check && tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@webster/components": "workspace:*",
+    "@webster/design": "workspace:*",
+    "@webster/renderer-web": "workspace:*",
+    "@webster/runtime": "workspace:*",
+    "@webster/wir": "workspace:*",
+    "@webster/wview-lang": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

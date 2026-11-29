@@ -1,0 +1,57 @@
+webster 1.0
+
+import {
+  LinkItem,
+  SocialLink,
+  ProfileCard,
+  ProfileActions,
+  LinkStack,
+  SocialRow,
+  EngageBar,
+  GuestbookCard,
+  FollowCard,
+} from "@webster/ui/social"
+import design Pop from "@webster/themes/pop"
+
+site {
+  title: "Social blocks"
+  kind: profile
+  design: Pop
+}
+
+const links: list<LinkItem> = [
+  {
+    label: "Shop",
+    href: "https://example.com/shop",
+    icon: "shopping-bag",
+    note: "Ships in 3 days",
+  },
+  { label: "Mail", href: "mailto:hi@example.com" },
+]
+
+const socials: list<SocialLink> = [
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+]
+
+page home "Home" {
+  Section(fill: viewport) {
+    ProfileCard(
+      name: "Mina",
+      handle: "mina",
+      bio: "Draws daily",
+      verified: true,
+    )
+    ProfileActions(message: false)
+    LinkStack(links: links)
+    SocialRow(links: socials, style: buttons)
+  }
+  Section {
+    EngageBar(target: page)
+    GuestbookCard(limit: 2)
+    FollowCard()
+  }
+}
