@@ -17,6 +17,7 @@ template LinkInBio(
   tagline: string = "",
   handle: string = "",
   emoji: string = "✦",
+  photo: image? = none,
 ) {
   site {
     kind: profile
@@ -35,7 +36,7 @@ template LinkInBio(
       justify: between,
     ) {
       Stack(gap: $space.sm, align: center) {
-        Avatar(alt: name, size: xl, ring: true)
+        Avatar(src: photo, alt: name, size: xl, ring: true)
         Heading(level: 1, textAlign: center) { "{emoji} {name}" }
         if tagline != "" { Text(variant: lead, textAlign: center) { tagline } }
         if handle != "" { Badge(tone: accent, variant: solid) { "@{handle}" } }

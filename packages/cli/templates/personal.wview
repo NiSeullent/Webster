@@ -12,6 +12,7 @@ site {
     bio: "조용하고 친절한 소프트웨어를 만듭니다. 주말에는 사워도우를 굽고 한강을 달려요.",
     location: "Seoul",
     status: "새 프로젝트 찾는 중 · Open to work",
+    photo: asset("me.jpg"),
   )
 }
 

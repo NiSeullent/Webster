@@ -22,7 +22,7 @@ import { EXIT, type CompileJsonOutput, type CompileStdinInput, type ExitCode, ty
 import { formatDiagnostic, hasErrors, joinPath, summarize } from './diagfmt.js';
 import { expandSourceFiles, loadTarget, selectEntry, UsageError, type LoadedDir } from './project.js';
 import { registerOfficialStdlib } from './stdlib.js';
-import { TEMPLATES } from './templates.generated.js';
+import { TEMPLATES, TEMPLATE_ASSETS } from './templates.generated.js';
 import type { SiteKind, Visibility } from './remote.js';
 
 export const CLI_VERSION = '1.0.0';
@@ -554,9 +554,19 @@ function init(argv: readonly string[], io: Io): ExitCode {
   if (existsSync(main) && !has(p, 'force')) throw new UsageError(`${main} exists`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(main, src);
+  // The starter's bundled images (asset("…") paths), written next to main.wview (ADR-0846).
+  const images = TEMPLATE_ASSETS[name] ?? {};
+  for (const [rel, b64] of Object.entries(images)) {
+    if (rel.split('/').some((seg) => seg === '' || seg === '.' || seg === '..')) continue;
+    const target = join(dir, ...rel.split('/'));
+    if (existsSync(target) && !has(p, 'force')) throw new UsageError(`${target} exists`);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, Buffer.from(b64, 'base64'));
+  }
   const gi = join(dir, '.gitignore');
   if (!existsSync(gi)) writeFileSync(gi, 'dist/\n');
-  io.out(`created ${main} (template ${name})\n\nNext:\n  wv check ${dir}\n  wv compile ${dir}\n`);
+  const n = Object.keys(images).length;
+  io.out(`created ${main}${n ? ` and ${n} image${n === 1 ? '' : 's'}` : ''} (template ${name})\n\nNext:\n  wv check ${dir}\n  wv compile ${dir}\n`);
   return EXIT.ok;
 }
 

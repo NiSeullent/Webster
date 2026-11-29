@@ -48,6 +48,10 @@ type Writer interface {
 	Attach(ctx context.Context, tx db.Querier, ids []types.AssetID, ownerID types.UserID, scope string, purpose string) error
 	// DeleteAllOwnedBy removes every object of the user's assets from storage (privacy eraser).
 	DeleteAllOwnedBy(ctx context.Context, ownerID types.UserID) error
+	// Import stores bytes as a project asset (`site` purpose and scope) of ownerID's site at path through the upload
+	// pipeline (sniffing, limits, image processing, quota), e.g. the bundled images of a starter (ADR-0846). The
+	// caller must have checked that ownerID owns siteID.
+	Import(ctx context.Context, ownerID types.UserID, siteID types.SiteID, path string, data []byte) (Asset, error)
 }
 
 // SiteResolver is provided by the sites module (A07). The bootstrap default reads sites read-only and never reports

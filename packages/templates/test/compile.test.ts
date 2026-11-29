@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { THEMES } from '@webster/design';
 import { LIBRARIES, LIBRARY_SOURCES, STARTER_SOURCES, TEMPLATES, TEMPLATE_SOURCES, TEMPLATE_STDLIB, catalogSlots, personalizeStarter } from '../src/index.js';
@@ -91,6 +91,25 @@ describe('starter copies', () => {
       for (const dir of [join(ROOT, '..', 'cli', 'templates'), join(ROOT, '..', '..', 'server', 'internal', 'sites', 'starters')]) {
         expect(readFileSync(join(dir, `${t.id}.wview`), 'utf8'), `${dir}/${t.id}.wview`).toBe(STARTER_SOURCES[t.id]);
       }
+    }
+  });
+  it('starter images (starter-assets/) are copied byte-identically and every asset("…") of a starter is bundled', () => {
+    const own = join(ROOT, 'starter-assets');
+    const list = (d: string): string[] =>
+      existsSync(d) ? readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => relative(d, join(e.parentPath, e.name))).sort() : [];
+    const mine = list(own);
+    expect(mine.length).toBeGreaterThan(0);
+    for (const dir of [join(ROOT, '..', 'cli', 'template-assets'), join(ROOT, '..', '..', 'server', 'internal', 'sites', 'starter_assets')]) {
+      expect(list(dir), dir).toEqual(mine);
+      for (const f of mine) expect(readFileSync(join(dir, f)).equals(readFileSync(join(own, f))), `${dir}/${f}`).toBe(true);
+    }
+    for (const [id, src] of Object.entries(STARTER_SOURCES)) {
+      for (const m of src.matchAll(/asset\("([^"]+)"\)/g)) expect(mine, `${id}: ${m[1]}`).toContain(`${id}/${m[1]}`);
+    }
+    for (const f of mine) {
+      const b = readFileSync(join(own, f));
+      expect(b.length, f).toBeLessThan(64 * 1024); // small, bundled with the CLI and the server
+      expect(b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), f).toBe(true);
     }
   });
 });

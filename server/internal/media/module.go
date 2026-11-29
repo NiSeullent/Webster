@@ -500,21 +500,50 @@ func (m *Module) upload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	in := ingestInput{ownerID: v.UserID, purpose: f.purpose, scope: scope, siteID: siteID, mt: mt, data: data}
+	if f.hasPath {
+		in.path = &f.path
+	}
+	if f.hasAlt {
+		in.alt = &f.alt
+	}
+	a, err := m.ingest(ctx, in)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	a.CreatedAt = a.CreatedAt.UTC()
+	out, err := m.toJSON(ctx, a)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusCreated, out)
+}
+
+// ingestInput is one validated upload (uploadMedia, Import).
+type ingestInput struct {
+	ownerID, purpose, scope string
+	siteID, path, alt       *string
+	mt                      mediaType
+	data                    []byte
+}
+
+// ingest processes (images: bomb guard, orientation, metadata stripping, placeholder) and stores one upload inside
+// the owner's quota. Errors are httpx errors.
+func (m *Module) ingest(ctx context.Context, in ingestInput) (Asset, error) {
+	data, mt := in.data, in.mt
 	var width, height *int
 	var placeholder *string
 	if mt.Kind == "image" {
 		img, err := processImage(ctx, mt.Mime, data)
 		switch {
 		case errors.Is(err, errTooLarge):
-			httpx.WriteError(w, r, httpx.ErrUnprocessable("not_supported", "The image dimensions are too large."))
-			return
+			return Asset{}, httpx.ErrUnprocessable("not_supported", "The image dimensions are too large.")
 		case errors.Is(err, errUndecodable), errors.Is(err, errMetadata):
-			httpx.WriteError(w, r, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type",
-				"The image could not be decoded."))
-			return
+			return Asset{}, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type", "The image could not be decoded.")
 		case err != nil:
-			httpx.WriteError(w, r, err)
-			return
+			return Asset{}, err
 		}
 		data, width, height = img.data, &img.width, &img.height
 		if img.placeholder != "" {
@@ -522,24 +551,18 @@ func (m *Module) upload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sum := sha256.Sum256(data)
-	a := Asset{ID: ids.New(ids.Asset), OwnerID: v.UserID, Scope: scope, Purpose: f.purpose, SiteID: siteID,
-		Kind: mt.Kind, Mime: mt.Mime, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), Width: width,
-		Height: height, Placeholder: placeholder, Status: "ready"}
-	if f.hasPath {
-		a.Path = &f.path
-	}
-	if f.hasAlt {
-		a.Alt = &f.alt
-	}
-	a.StorageKey = "assets/" + v.UserID + "/" + a.ID
+	a := Asset{ID: ids.New(ids.Asset), OwnerID: in.ownerID, Scope: in.scope, Purpose: in.purpose, SiteID: in.siteID,
+		Path: in.path, Alt: in.alt, Kind: mt.Kind, Mime: mt.Mime, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
+		Width: width, Height: height, Placeholder: placeholder, Status: "ready"}
+	a.StorageKey = "assets/" + in.ownerID + "/" + a.ID
 
-	err = m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('quota:' || $1))`, v.UserID); err != nil {
+	err := m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('quota:' || $1))`, in.ownerID); err != nil {
 			return err
 		}
 		var used int64
 		if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(bytes), 0) FROM assets WHERE owner_id = $1 AND deleted_at IS NULL`,
-			v.UserID).Scan(&used); err != nil {
+			in.ownerID).Scan(&used); err != nil {
 			return err
 		}
 		if used+a.Bytes > m.d.Config.UserQuotaBytes {
@@ -560,21 +583,46 @@ func (m *Module) upload(w http.ResponseWriter, r *http.Request) {
 			}
 			return err
 		}
-		_, err := m.d.Bus.Enqueue(ctx, tx, "webster.media.uploaded", bus.UserActor(v.UserID),
+		_, err := m.d.Bus.Enqueue(ctx, tx, "webster.media.uploaded", bus.UserActor(in.ownerID),
 			map[string]any{"asset_id": a.ID, "owner_id": a.OwnerID, "kind": a.Kind, "mime": a.Mime, "purpose": a.Purpose})
 		return err
 	})
-	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+	return a, err
+}
+
+// Import implements Writer: stores data as a project asset of the owner's site at path, through the same pipeline
+// as uploadMedia (type sniffing, purpose/size limits, image processing, quota). The caller has checked that ownerID
+// owns siteID.
+func (m *Module) Import(ctx context.Context, ownerID, siteID, path string, data []byte) (Asset, error) {
+	if !validPath(path) {
+		return Asset{}, httpx.ErrInvalidField("/path", "pattern", "Invalid project path.")
 	}
-	a.CreatedAt = a.CreatedAt.UTC()
-	out, err := m.toJSON(ctx, a)
-	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+	head := data
+	if len(head) > 512 {
+		head = head[:512]
 	}
-	httpx.JSON(w, http.StatusCreated, out)
+	mt, ok := sniff(head)
+	if !ok || !kindAllowed("site", mt.Kind) {
+		return Asset{}, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type", "This file type is not allowed.")
+	}
+	if int64(len(data)) > kindLimit[mt.Kind] {
+		return Asset{}, httpx.ErrPayloadTooLarge("")
+	}
+	a, err := m.ingest(ctx, ingestInput{ownerID: ownerID, purpose: "site", scope: purposeScope["site"], siteID: &siteID,
+		path: &path, mt: mt, data: data})
+	if err == nil {
+		a.CreatedAt = a.CreatedAt.UTC()
+	}
+	return a, err
+}
+
+func kindAllowed(purpose, kind string) bool {
+	for _, k := range purposeKinds[purpose] {
+		if k == kind {
+			return true
+		}
+	}
+	return false
 }
 
 // visibleAsset loads an asset and applies CanViewAsset (404 when not visible).
