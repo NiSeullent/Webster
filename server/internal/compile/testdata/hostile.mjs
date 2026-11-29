@@ -190,6 +190,23 @@ if (mode === 'probe') {
   process.stdout.write(rep + '\n');
   process.stderr.write(rep + '\n'); // Compile keeps the stderr tail
 
+} else if (mode === 'diagflood') {
+  // A contract-shaped answer whose diagnostics would be stored and served as they are: 8 000 entries, 2 KiB messages,
+  // invented codes and severities, a 4 KiB file name, arbitrary JSON in range and hint.
+  const diagnostics = [];
+  const [msg, file, evil, hint] = ['m'.repeat(2048), 'f'.repeat(4096), 'x'.repeat(1024), 'h'.repeat(1500)];
+  for (let i = 0; i < 8_000; i++) {
+    diagnostics.push({
+      code: i % 3 ? 'WV2009' : 'EVIL<script>',
+      severity: i % 5 ? 'error' : 'fatal',
+      message: msg,
+      file: i % 7 ? 'main.wview' : file,
+      range: i % 2 ? { start: { line: 1, col: 1, offset: 0 }, end: { line: 1, col: 2, offset: 1 } } : { evil, start: [] },
+      hint,
+    });
+  }
+  out({ ok: false, diagnostics, compiler: { name: '@webster/wview-lang', version: '1.0.0' }, stats: {} });
+  process.exitCode = 1; // (process.exit could cut the piped stdout short)
 } else if (mode === 'flood') {
   const chunk = 'x'.repeat(1 << 20);
   for (let i = 0; i < 100; i++) fs.writeSync(1, chunk);

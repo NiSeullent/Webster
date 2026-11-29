@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // The compile sandbox (server-modules.md §2.7, ADR-0651). Every compile spawns
@@ -642,6 +644,83 @@ func sandboxDiag(code, msg string) Diagnostic {
 	return Diagnostic{Code: code, Severity: "error", Message: msg, File: "", Range: zeroRange}
 }
 
+// Diagnostics are compiler output: bounded and normalised before they are stored (site_builds.diagnostics) and served.
+const (
+	maxStoredDiagnostics = 1000 // the compiler's own cap (language.md §13, WV5013)
+	maxDiagnosticText    = 1024 // bytes of message / hint
+	maxDiagnosticFile    = 512  // bytes (asset paths are ≤ 512 bytes too)
+)
+
+var diagCodeRe = regexp.MustCompile(`^WV\d{4}$`)
+
+// boundDiagnostics normalises the compiler's diagnostics before they are stored and served: at most
+// maxStoredDiagnostics (plus one WV5013 summary, an error if an error was dropped), codes WVnnnn (anything else becomes
+// WV0001, i.e. an internal failure), severities error|warning|info, ranges re-encoded as {start,end}{line,col,offset}
+// (anything else becomes the zero range), message/hint/file truncated. The real compiler never exceeds these bounds.
+func boundDiagnostics(in []Diagnostic) []Diagnostic {
+	out := make([]Diagnostic, 0, min(len(in), maxStoredDiagnostics+1))
+	dropped, droppedError := 0, false
+	for _, d := range in {
+		if len(out) >= maxStoredDiagnostics {
+			dropped++
+			droppedError = droppedError || d.Severity != "warning" && d.Severity != "info"
+			continue
+		}
+		if !diagCodeRe.MatchString(d.Code) {
+			d = sandboxDiag("WV0001", "internal compiler error: malformed diagnostic")
+		}
+		if d.Severity != "error" && d.Severity != "warning" && d.Severity != "info" {
+			d.Severity = "error"
+		}
+		d.Message = truncateUTF8(d.Message, maxDiagnosticText)
+		d.Hint = truncateUTF8(d.Hint, maxDiagnosticText)
+		if len(d.File) > maxDiagnosticFile {
+			d.File = ""
+		}
+		d.Range = normaliseRange(d.Range)
+		out = append(out, d)
+	}
+	if dropped > 0 {
+		sum := sandboxDiag("WV5013", fmt.Sprintf("too many diagnostics; %d more not reported", dropped))
+		if !droppedError {
+			sum.Severity = "warning"
+		}
+		out = append(out, sum)
+	}
+	return out
+}
+
+func normaliseRange(raw json.RawMessage) json.RawMessage {
+	type pos struct {
+		Line   int `json:"line"`
+		Col    int `json:"col"`
+		Offset int `json:"offset"`
+	}
+	var r struct {
+		Start *pos `json:"start"`
+		End   *pos `json:"end"`
+	}
+	if len(raw) > 512 || json.Unmarshal(raw, &r) != nil || r.Start == nil || r.End == nil ||
+		r.Start.Line < 1 || r.Start.Col < 1 || r.Start.Offset < 0 || r.End.Line < 1 || r.End.Col < 1 || r.End.Offset < 0 {
+		return zeroRange
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return zeroRange
+	}
+	return b
+}
+
+func truncateUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
 func isOOM(stderr []byte) bool {
 	s := string(stderr)
 	return strings.Contains(s, "out of memory") || strings.Contains(s, "Reached heap limit") ||
@@ -696,10 +775,7 @@ func (s *Sandbox) Compile(ctx context.Context, in StdinInput) (*RunResult, error
 		}
 		return fail("internal", sandboxDiag("WV0001", "internal compiler error: the compiler process failed"))
 	}
-	res.Diagnostics = out.Diagnostics
-	if res.Diagnostics == nil {
-		res.Diagnostics = []Diagnostic{}
-	}
+	res.Diagnostics = boundDiagnostics(out.Diagnostics)
 	if out.Compiler.Version != "" {
 		res.Compiler = CompilerInfo{Name: out.Compiler.Name, Version: out.Compiler.Version, CLI: s.compiler.CLI}
 	}

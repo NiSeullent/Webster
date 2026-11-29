@@ -363,3 +363,45 @@ func TestSandboxDiagnosticFloods(t *testing.T) {
 		})
 	}
 }
+
+// TestSandboxBoundsCompilerDiagnostics: diagnostics are compiler output like the bundle, and they are stored in
+// site_builds and served to the Studio. A compromised compiler must not be able to store megabytes per failed build
+// or put arbitrary codes, severities and JSON there. Before: all 8 000 entries (38 MB of JSON, invented codes and
+// severities, foreign range objects) were kept as they were.
+func TestSandboxBoundsCompilerDiagnostics(t *testing.T) {
+	s := newSandbox(t, SandboxConfig{CLI: hostile(t)})
+	res, err := s.Compile(context.Background(), StdinInput{Files: map[string]string{"mode": "diagflood"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res.Diagnostics)
+	t.Logf("reason=%s diagnostics=%d json=%d bytes", res.FailureReason, len(res.Diagnostics), len(b))
+	// Malformed codes are a compiler malfunction: they become WV0001, so the build fails as "internal".
+	if res.OK || res.FailureReason != "internal" {
+		t.Fatalf("reason %q", res.FailureReason)
+	}
+	if len(res.Diagnostics) > maxStoredDiagnostics+1 {
+		t.Fatalf("%d diagnostics kept", len(res.Diagnostics))
+	}
+	if len(b) > 2<<20 {
+		t.Fatalf("%d bytes of diagnostics", len(b))
+	}
+	for _, d := range res.Diagnostics {
+		if !diagCodeRe.MatchString(d.Code) || (d.Severity != "error" && d.Severity != "warning" && d.Severity != "info") {
+			t.Fatalf("diagnostic %q/%q kept", d.Code, d.Severity)
+		}
+		var rg struct {
+			Start struct{ Line, Col, Offset int } `json:"start"`
+			End   struct{ Line, Col, Offset int } `json:"end"`
+		}
+		if err := json.Unmarshal(d.Range, &rg); err != nil || rg.Start.Line < 1 || strings.Contains(string(d.Range), "evil") {
+			t.Fatalf("range %s", d.Range)
+		}
+		if len(d.Message) > maxDiagnosticText || len(d.Hint) > maxDiagnosticText || len(d.File) > 512 {
+			t.Fatalf("message %d hint %d file %d bytes", len(d.Message), len(d.Hint), len(d.File))
+		}
+	}
+	if !hasCode(res.Diagnostics, "WV5013") {
+		t.Error("no WV5013 summary for the dropped diagnostics")
+	}
+}
