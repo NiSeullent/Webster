@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '@/lib/session';
+import { ShareSheetProvider } from '@/player/ShareSheet';
 import { useTokens } from '@/ui';
 
 function RootStack() {
@@ -56,7 +57,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <RootStack />
+        <ShareSheetProvider>
+          <RootStack />
+        </ShareSheetProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );

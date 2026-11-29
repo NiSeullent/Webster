@@ -280,7 +280,7 @@ test('Open Graph: per-page tags, generated card image, canonical id URL', async 
   expect(aasa.headers()['content-type']).toBe('application/json');
   expect(JSON.stringify(await aasa.json())).toContain('"/s/*"');
   const al = await request.get('/.well-known/assetlinks.json');
-  expect((await al.json())[0].target.package_name).toBe('app.webster.android');
+  expect((await al.json())[0].target.package_name).toBe('app.webster.mobile');
 });
 
 test('private site: 404 for others, bundle not fetchable; the owner still sees it with private caching', async ({ page, context, request }) => {

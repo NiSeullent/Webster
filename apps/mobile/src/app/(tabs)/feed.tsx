@@ -1,22 +1,19 @@
-import { List, QueryState, Screen } from '@/ui';
-import { useApiQuery } from '@/lib/hooks';
-import { SiteRow } from '@/features/SiteRow';
+import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { SitePlayerSlot } from '@/player/SitePlayerSlot';
 
-/** Feed (getFeed). Agent 08b replaces the slot with the Feed Mode viewport player. */
+const SITE_ID = /^sit_[0-9A-HJKMNP-TV-Z]{26}$/;
+
+/** Feed tab: the Feed Mode player (getFeed; `?start=<siteId>` from "Open in WEBSTER feed"). */
 export default function FeedScreen() {
-  const feed = useApiQuery('getFeed', { query: { limit: 20 } });
-  const items = feed.data?.items ?? [];
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const seed = start && SITE_ID.test(start) ? start : null;
   return (
-    <Screen title="Feed">
-      <QueryState loading={feed.loading} error={feed.error} onRetry={feed.reload} feature="The feed" empty={items.length === 0} emptyTitle="Nothing in your feed yet" emptyIcon="feed">
-        {items[0] ? <SitePlayerSlot mode="feed" siteId={items[0].site.id} site={null} feed={{ requestId: feed.data!.feed_request_id, items, nextCursor: feed.data!.next_cursor }} /> : null}
-        <List>
-          {items.map((it) => (
-            <SiteRow key={`${it.site.id}-${it.position}`} site={it.site} />
-          ))}
-        </List>
-      </QueryState>
-    </Screen>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <View style={{ flex: 1 }}>
+        <SitePlayerSlot key={seed ?? 'feed'} mode="feed" siteId={seed ?? ''} site={null} startSiteId={seed} />
+      </View>
+    </SafeAreaView>
   );
 }
