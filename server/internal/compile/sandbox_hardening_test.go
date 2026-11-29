@@ -124,7 +124,7 @@ func TestSandboxCannotTouchOtherProcesses(t *testing.T) {
 					t.Errorf("%s was allowed: %v", k, rep[k])
 				}
 			}
-			if rep["lowerSelf"] != "5" {
+			if rep["lowerSelf"] != "19" {
 				t.Errorf("lowering its own priority failed: %v", rep["lowerSelf"])
 			}
 			if n := nice(t, os.Getpid()); n != server0 {

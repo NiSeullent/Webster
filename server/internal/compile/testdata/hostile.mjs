@@ -103,7 +103,7 @@ if (mode === 'probe') {
       return os.getPriority(0);
     }),
     lowerSelf: attempt(() => {
-      os.setPriority(0, 5);
+      os.setPriority(0, 19); // lowering is always allowed, whatever the starting niceness
       return os.getPriority(0);
     }),
     readParentEnviron: attempt(() => fs.readFileSync(`/proc/${process.ppid}/environ`).length),
