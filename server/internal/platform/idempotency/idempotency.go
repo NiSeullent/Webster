@@ -92,7 +92,13 @@ func (s *Store) Middleware() httpx.OpMiddleware {
 					Scan(&hash, &status, &code, &body, &expired)
 				var stored []byte
 				if body != nil {
-					stored = []byte(*body)
+					// The response is stored as a JSON string (jsonb would reorder object keys); see below.
+					var raw string
+					if err := json.Unmarshal([]byte(*body), &raw); err == nil {
+						stored = []byte(raw)
+					} else {
+						stored = []byte(*body)
+					}
 				}
 				if err != nil && !db.IsNoRows(err) {
 					httpx.WriteError(w, r, err)
@@ -140,7 +146,10 @@ func (s *Store) Middleware() httpx.OpMiddleware {
 				if !json.Valid(rec.buf.Bytes()) {
 					return // non-JSON response (redirect body, file): not replayable; row is deleted
 				}
-				stored = json.RawMessage(rec.buf.Bytes())
+				// Keep the exact bytes: a jsonb string value round-trips unchanged, a jsonb object would not.
+				// (pgx sends []byte to jsonb verbatim, so pass the quoted JSON string literal).
+				quoted, _ := json.Marshal(rec.buf.String())
+				stored = quoted
 			}
 			if st >= 500 {
 				return

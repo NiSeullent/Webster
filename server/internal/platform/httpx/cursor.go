@@ -40,9 +40,13 @@ func EncodeCursor(endpoint string, payload any) string {
 	p, _ := json.Marshal(payload)
 	b, _ := json.Marshal(cursorEnv{E: endpoint, T: time.Now().Unix(), P: p})
 	body := base64.RawURLEncoding.EncodeToString(b)
+	return body + "." + macOf(body)
+}
+
+func macOf(body string) string {
 	m := hmac.New(sha256.New, cursorKey)
 	m.Write([]byte(body))
-	return body + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:16])
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:16])
 }
 
 // DecodeCursor verifies and decodes a cursor produced by EncodeCursor for the same endpoint.
@@ -51,11 +55,7 @@ func DecodeCursor(endpoint, cursor string, payload any) error {
 	if !ok {
 		return ErrInvalidCursor()
 	}
-	m := hmac.New(sha256.New, cursorKey)
-	m.Write([]byte(body))
-	want := m.Sum(nil)[:16]
-	got, err := base64.RawURLEncoding.DecodeString(sig)
-	if err != nil || !hmac.Equal(got, want) {
+	if !hmac.Equal([]byte(sig), []byte(macOf(body))) {
 		return ErrInvalidCursor()
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(body)

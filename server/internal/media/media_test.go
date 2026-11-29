@@ -82,7 +82,7 @@ func TestUploadSniffProbeAndStrip(t *testing.T) {
 	if !strings.HasPrefix(su["url"].(string), "http") || su["expires_at"] == nil {
 		t.Fatalf("signed url: %v", su)
 	}
-	u.Get("/v1/media/" + id + "/content?w=8").ExpectError(http.StatusBadRequest, "validation_failed")
+	u.Get("/v1/media/"+id+"/content?w=8").ExpectError(http.StatusBadRequest, "validation_failed")
 
 	// Declared type is ignored; unknown bytes are rejected.
 	u.Upload("/v1/media", map[string]string{"purpose": "site"}, "x.png", []byte("#!/bin/sh\necho pwned\n")).
@@ -141,8 +141,8 @@ func TestAccessScopes(t *testing.T) {
 	env.Client().Get("/v1/media/" + pub).Expect(http.StatusOK)
 	stranger.Get("/v1/media/" + pub).Expect(http.StatusOK)
 	// Private (unattached) assets are owner-only and never publicly addressable.
-	env.Client().Get("/v1/media/" + priv).ExpectError(http.StatusNotFound, "not_found")
-	stranger.Get("/v1/media/" + priv + "/content").ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/media/"+priv).ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/media/"+priv+"/content").ExpectError(http.StatusNotFound, "not_found")
 	got := owner.Get("/v1/media/" + priv).Expect(http.StatusOK).Map()
 	if !strings.Contains(got["url"].(string), "X-Amz-Signature") {
 		t.Fatalf("non-public URL must be signed: %v", got["url"])
@@ -160,7 +160,7 @@ func TestAccessScopes(t *testing.T) {
 	env.Exec(`INSERT INTO sites (id, owner_id, kind, title, slug, visibility) VALUES ($1, $2, 'page', 'S', 's', 'public')`, sid, owner.ID)
 	sa := owner.Upload("/v1/media", map[string]string{"purpose": "site", "site_id": sid, "path": "img/a.png"}, "a.png", pngBytes(3, 3)).
 		Expect(http.StatusCreated).Str("id")
-	stranger.Get("/v1/media/" + sa).ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/media/"+sa).ExpectError(http.StatusNotFound, "not_found")
 	owner.Get("/v1/media/" + sa).Expect(http.StatusOK)
 
 	// Update: owner only (403 for viewers who can see it), path conflict 409.
@@ -173,9 +173,9 @@ func TestAccessScopes(t *testing.T) {
 	owner.Patch("/v1/media/"+pub, map[string]any{"path": "a.png"}).ExpectError(http.StatusBadRequest, "validation_failed")
 
 	// Delete: soft delete, then not found; GC removes object and row after 7 days.
-	stranger.Delete("/v1/media/" + pub).ExpectError(http.StatusForbidden, "forbidden")
+	stranger.Delete("/v1/media/"+pub).ExpectError(http.StatusForbidden, "forbidden")
 	owner.Delete("/v1/media/" + pub).Expect(http.StatusNoContent)
-	owner.Get("/v1/media/" + pub).ExpectError(http.StatusNotFound, "not_found")
+	owner.Get("/v1/media/"+pub).ExpectError(http.StatusNotFound, "not_found")
 	env.Exec(`UPDATE assets SET deleted_at = now() - interval '8 days' WHERE id = $1`, pub)
 	if err := env.App.Scheduler.RunJob(context.Background(), "media.asset_gc"); err != nil {
 		t.Fatal(err)

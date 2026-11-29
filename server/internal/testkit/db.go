@@ -190,6 +190,29 @@ func dropStale(ctx context.Context, admin *pgx.Conn) {
 	}
 }
 
+// EmptyDatabase creates an empty database (no migrations) and returns its URL; it is dropped at cleanup. Used by
+// migration-runner tests (server-modules.md §8.3).
+func EmptyDatabase(t interface {
+	Helper()
+	Fatal(...any)
+	Cleanup(func())
+}) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	admin, err := pgx.Connect(ctx, adminURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	name := fmt.Sprintf("webster_%s_t_empty_%s_%s", agentNS(), strconv.FormatInt(time.Now().Unix(), 36), randHex(3))
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+quoteIdent(name)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dropDB(name) })
+	return dbURL(name)
+}
+
 func dropDB(name string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

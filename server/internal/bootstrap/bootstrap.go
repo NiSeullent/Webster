@@ -59,7 +59,7 @@ func Register(d *kernel.Deps) {
 	}})
 	d.Hooks.AddEraser(pdata.EraserFunc{N: "business.commerce", F: func(ctx context.Context, userID string) error {
 		// data-model.md §8 step 3.
-		if _, err := d.DB.Pool.Exec(ctx, `UPDATE orders SET buyer_snapshot = '{"name":"(탈퇴한 사용자)"}'::jsonb,
+		if _, err := d.DB.Pool.Exec(ctx, `UPDATE orders SET buyer_snapshot = '{"name":"(탈퇴한 사용자)"}'::jsonb, buyer_note = NULL,
 			shipping = shipping - 'name' - 'phone' - 'email' - 'address' - 'address1' - 'address2' - 'postal_code'
 			WHERE buyer_id = $1`, userID); err != nil {
 			return err

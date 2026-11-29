@@ -38,6 +38,7 @@ import (
 	"webster/server/internal/platform/bus"
 	"webster/server/internal/platform/config"
 	"webster/server/internal/platform/logx"
+	"webster/server/internal/platform/types"
 	"webster/server/internal/users"
 )
 
@@ -338,6 +339,11 @@ func (e *Env) NewUser(opts ...UserOptions) *User {
 	u := &User{ID: id, Handle: o.Handle, Email: o.Email, Password: o.Password, Token: tok, SessionID: sid}
 	u.Client = e.Client().WithToken(tok)
 	return u
+}
+
+// Viewer returns the policy viewer of the user (roles are not loaded; use Roles in UserOptions + this for staff).
+func (u *User) Viewer() types.Viewer {
+	return types.Viewer{UserID: u.ID, SessionID: u.SessionID, Status: "active"}
 }
 
 // Admin returns a new user with the admin role.

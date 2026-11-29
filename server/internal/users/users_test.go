@@ -63,15 +63,15 @@ func TestProfilesAndRelationships(t *testing.T) {
 	}
 	// Blocked in either direction ⇒ 404, by id and by handle.
 	env.Exec(`INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)`, owner.ID, viewer.ID)
-	viewer.Get("/v1/users/" + owner.ID).ExpectError(http.StatusNotFound, "not_found")
-	viewer.Get("/v1/handles/" + owner.Handle).ExpectError(http.StatusNotFound, "not_found")
+	viewer.Get("/v1/users/"+owner.ID).ExpectError(http.StatusNotFound, "not_found")
+	viewer.Get("/v1/handles/"+owner.Handle).ExpectError(http.StatusNotFound, "not_found")
 	rel = owner.Get("/v1/users/" + viewer.ID).Expect(http.StatusOK).Map()["relationship"].(map[string]any)
 	if rel["blocking"] != true || rel["can_dm"] != false {
 		t.Fatalf("blocker's view: %v", rel)
 	}
 	// Inactive owners are not found.
 	env.Exec(`UPDATE users SET status = 'pending_deletion' WHERE id = $1`, owner.ID)
-	anon.Get("/v1/users/" + owner.ID).ExpectError(http.StatusNotFound, "not_found")
+	anon.Get("/v1/users/"+owner.ID).ExpectError(http.StatusNotFound, "not_found")
 	owner.Get("/v1/users/" + owner.ID).Expect(http.StatusOK)
 	anon.Get("/v1/users/usr_01J9Z8Q4X3K7M2N5P6R8S9T0VW").ExpectError(http.StatusNotFound, "not_found")
 	anon.Get("/v1/users/not-an-id").ExpectError(http.StatusBadRequest, "validation_failed")
@@ -122,7 +122,7 @@ func TestAvatar(t *testing.T) {
 		t.Fatalf("public profile media: %v", pub)
 	}
 	u.Delete("/v1/me/avatar").Expect(http.StatusNoContent)
-	if env.Client().Get("/v1/users/"+u.ID).Map()["avatar"] != nil {
+	if env.Client().Get("/v1/users/" + u.ID).Map()["avatar"] != nil {
 		t.Fatal("avatar not removed")
 	}
 }
@@ -179,7 +179,7 @@ func TestDevices(t *testing.T) {
 	if n := env.QueryInt(`SELECT count(*) FROM devices WHERE user_id = $1`, u.ID); n != 0 {
 		t.Fatal("token still owned by the first user")
 	}
-	u.Delete("/v1/me/devices/" + d["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
+	u.Delete("/v1/me/devices/"+d["id"].(string)).ExpectError(http.StatusNotFound, "not_found")
 	other.Delete("/v1/me/devices/" + d["id"].(string)).Expect(http.StatusNoContent)
 	u.Post("/v1/me/devices", map[string]any{"platform": "symbian", "push_provider": "apns"}).ExpectError(http.StatusBadRequest, "validation_failed")
 }
