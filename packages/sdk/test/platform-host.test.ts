@@ -497,6 +497,49 @@ describe('openUrl / share / copy / toast / assetUrl', () => {
     expect(no.calls.some((c) => c[0] === 'openExternal')).toBe(false);
   });
 
+  it('openUrl never drives the host app out of the content surfaces (A10, ADR-0835)', async () => {
+    // A site may link to other sites, stories, profiles and public browse pages, but not navigate the viewer's app
+    // into account, settings, Studio, messaging, auth or other service pages.
+    const h = makeHost();
+    for (const u of [
+      'webster:/settings/account',
+      'webster:/settings/privacy',
+      'webster:/studio',
+      `webster:/studio/${SITE}`,
+      'webster:/messages/new?to=usr_x&body=hi',
+      'webster:/login?next=/settings',
+      'webster:/register',
+      'webster:/logout',
+      'webster:/l?u=https://evil.example/',
+      'webster:/orders',
+      'webster:/cart',
+      'webster:/marketplace/sell',
+      'webster:/stories/new',
+      'webster:/api/v1/users/me',
+      'webster:/embed/s/x',
+      'https://webster.test/settings/account',
+      'https://webster.test/studio',
+      'webster:/s/../settings',
+      'webster:/s/%2e%2e/settings',
+      'webster://evil.example/settings',
+    ]) {
+      expect(await h.host.openUrl(u, { external: false }), u).toMatchObject({ ok: false, code: 'blocked' });
+    }
+    expect(h.calls.filter((c) => c[0] === 'navigate' || c[0] === 'openExternal')).toEqual([]);
+    for (const [u, target] of [
+      [`webster:/s/${SITE}`, { kind: 'site', siteId: SITE }],
+      ['webster:/explore', { kind: 'path', path: '/explore' }],
+      ['webster:/explore/tags/design', { kind: 'path', path: '/explore/tags/design' }],
+      ['webster:/feed', { kind: 'path', path: '/feed' }],
+      ['webster:/h/jane.doe', { kind: 'path', path: '/h/jane.doe' }],
+      [`webster:/u/${fakeId('usr_', 2)}/followers`, { kind: 'path', path: `/u/${fakeId('usr_', 2)}/followers` }],
+    ] as const) {
+      const n = makeHost();
+      expect(await n.host.openUrl(u, { external: false }), u).toEqual({ ok: true, data: { opened: true } });
+      expect(n.calls.find((c) => c[0] === 'navigate')?.[1], u).toEqual(target);
+    }
+  });
+
   it('share resolves canonical URLs and truncates title/text', async () => {
     const h = makeHost({ site: { pageId: 'page1' } });
     await h.host.share({ kind: 'site' }, { title: 't'.repeat(200), text: 'x'.repeat(300) });
