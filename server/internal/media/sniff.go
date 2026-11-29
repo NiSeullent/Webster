@@ -1,8 +1,6 @@
 package media
 
 import (
-	"bytes"
-	"encoding/binary"
 	"image"
 	"image/gif"
 	"image/jpeg"
@@ -76,8 +74,6 @@ var purposeScope = map[string]string{
 	"guestbook": "private",
 }
 
-const maxPixels = 100_000_000 // decompression-bomb guard
-
 // probeImage returns the dimensions of a raster image.
 func probeImage(mime string, r io.Reader) (w, h int, ok bool) {
 	var cfg image.Config
@@ -92,7 +88,11 @@ func probeImage(mime string, r io.Reader) (w, h int, ok bool) {
 	case "image/webp":
 		cfg, err = webp.DecodeConfig(r)
 	case "image/avif":
-		return avifDims(r)
+		b, err := io.ReadAll(io.LimitReader(r, int64(kindLimit["image"])))
+		if err != nil {
+			return 0, 0, false
+		}
+		return avifSize(b)
 	default:
 		return 0, 0, false
 	}
@@ -102,81 +102,3 @@ func probeImage(mime string, r io.Reader) (w, h int, ok bool) {
 	return cfg.Width, cfg.Height, true
 }
 
-// avifDims reads the `ispe` property box (ISO/IEC 23008-12) for the image size.
-func avifDims(r io.Reader) (int, int, bool) {
-	b, err := io.ReadAll(io.LimitReader(r, 1<<20))
-	if err != nil {
-		return 0, 0, false
-	}
-	i := bytes.Index(b, []byte("ispe"))
-	if i < 0 || len(b) < i+16 {
-		return 0, 0, false
-	}
-	w := int(binary.BigEndian.Uint32(b[i+8 : i+12]))
-	h := int(binary.BigEndian.Uint32(b[i+12 : i+16]))
-	return w, h, w > 0 && h > 0
-}
-
-// sanitizeImage re-encodes JPEG and PNG (dropping EXIF/GPS and every other metadata chunk) and strips EXIF/XMP
-// chunks from WebP. GIF and AVIF are stored unchanged (no metadata re-encoder; see docs/status/A04.md).
-func sanitizeImage(mime string, data []byte) ([]byte, error) {
-	switch mime {
-	case "image/jpeg":
-		img, err := jpeg.Decode(bytes.NewReader(data))
-		if err != nil {
-			return nil, err
-		}
-		var out bytes.Buffer
-		if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 90}); err != nil {
-			return nil, err
-		}
-		return out.Bytes(), nil
-	case "image/png":
-		img, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			return nil, err
-		}
-		var out bytes.Buffer
-		enc := png.Encoder{CompressionLevel: png.DefaultCompression}
-		if err := enc.Encode(&out, img); err != nil {
-			return nil, err
-		}
-		return out.Bytes(), nil
-	case "image/webp":
-		return stripWebPMetadata(data), nil
-	}
-	return data, nil
-}
-
-// stripWebPMetadata removes EXIF and XMP chunks from a RIFF/WebP container and clears the VP8X flags for them.
-func stripWebPMetadata(data []byte) []byte {
-	if len(data) < 12 {
-		return data
-	}
-	out := make([]byte, 0, len(data))
-	out = append(out, data[:12]...)
-	for i := 12; i+8 <= len(data); {
-		id := string(data[i : i+4])
-		size := int(binary.LittleEndian.Uint32(data[i+4 : i+8]))
-		end := i + 8 + size + size%2
-		if end > len(data) {
-			end = len(data)
-		}
-		chunk := data[i:end]
-		switch id {
-		case "EXIF", "XMP ":
-			// drop
-		case "VP8X":
-			c := append([]byte(nil), chunk...)
-			if len(c) > 8 {
-				c[8] &^= 0x08 | 0x04 // EXIF and XMP flags
-			}
-			out = append(out, c...)
-		default:
-			out = append(out, chunk...)
-		}
-		i = end
-	}
-	binary.LittleEndian.PutUint32(out[4:8], uint32(len(out)-8))
-	return out
-}

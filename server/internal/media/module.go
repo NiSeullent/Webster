@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/singleflight"
 
 	"webster/server/internal/kernel"
 	"webster/server/internal/platform/bus"
@@ -44,6 +45,8 @@ type Module struct {
 	sites SiteResolver
 	mu    sync.RWMutex
 	usage []UsageChecker
+	// flight deduplicates concurrent renders of the same variant.
+	flight singleflight.Group
 }
 
 var (
@@ -196,7 +199,7 @@ func (m *Module) URL(ctx context.Context, a Asset) (string, time.Time, error) {
 		}
 		return m.d.Config.PublicURL + "/v1/media/" + a.ID + "/content", time.Time{}, nil
 	}
-	u, err := m.d.Storage.SignedGetURL(ctx, a.StorageKey, SignedTTL, storage.SignOpts{ContentType: a.Mime})
+	u, err := m.d.Storage.SignedGetURL(ctx, a.StorageKey, SignedTTL, objectSignOpts(a, a.Mime))
 	return u, time.Now().Add(SignedTTL).UTC(), err
 }
 
@@ -498,30 +501,30 @@ func (m *Module) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var width, height *int
+	var placeholder *string
 	if mt.Kind == "image" {
-		wd, ht, ok := probeImage(mt.Mime, bytes.NewReader(data))
-		if !ok {
-			httpx.WriteError(w, r, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type",
-				"The image could not be decoded."))
-			return
-		}
-		if wd > 20000 || ht > 20000 || wd*ht > maxPixels {
+		img, err := processImage(ctx, mt.Mime, data)
+		switch {
+		case errors.Is(err, errTooLarge):
 			httpx.WriteError(w, r, httpx.ErrUnprocessable("not_supported", "The image dimensions are too large."))
 			return
-		}
-		width, height = &wd, &ht
-		clean, err := sanitizeImage(mt.Mime, data)
-		if err != nil {
+		case errors.Is(err, errUndecodable), errors.Is(err, errMetadata):
 			httpx.WriteError(w, r, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type",
 				"The image could not be decoded."))
 			return
+		case err != nil:
+			httpx.WriteError(w, r, err)
+			return
 		}
-		data = clean
+		data, width, height = img.data, &img.width, &img.height
+		if img.placeholder != "" {
+			placeholder = &img.placeholder
+		}
 	}
 	sum := sha256.Sum256(data)
 	a := Asset{ID: ids.New(ids.Asset), OwnerID: v.UserID, Scope: scope, Purpose: f.purpose, SiteID: siteID,
 		Kind: mt.Kind, Mime: mt.Mime, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), Width: width,
-		Height: height, Status: "ready"}
+		Height: height, Placeholder: placeholder, Status: "ready"}
 	if f.hasPath {
 		a.Path = &f.path
 	}
@@ -547,9 +550,9 @@ func (m *Module) upload(w http.ResponseWriter, r *http.Request) {
 			return httpx.ErrUnavailable("Object storage is unavailable.").WithCause(err)
 		}
 		row := tx.QueryRow(ctx, `INSERT INTO assets (id, owner_id, scope, purpose, site_id, path, kind, mime, bytes, sha256,
-			storage_key, width, height, alt, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+			storage_key, width, height, alt, placeholder, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 			RETURNING created_at`, a.ID, a.OwnerID, a.Scope, a.Purpose, a.SiteID, a.Path, a.Kind, a.Mime, a.Bytes, a.SHA256,
-			a.StorageKey, a.Width, a.Height, a.Alt, a.Status)
+			a.StorageKey, a.Width, a.Height, a.Alt, a.Placeholder, a.Status)
 		if err := row.Scan(&a.CreatedAt); err != nil {
 			_ = m.d.Storage.Delete(context.WithoutCancel(ctx), a.StorageKey)
 			if db.IsUnique(err, "assets_site_path") {
@@ -717,17 +720,34 @@ func (m *Module) getContent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.ErrNotFound())
 		return
 	}
-	// Transformation parameters (w, h, fit, format, dpr) are validated by the router; resizing is delegated to an
-	// image proxy in front of the media origin and not performed by the API (docs/status/A04.md).
+	// Transformation parameters (w, h, fit, format, dpr) are validated by the router and mapped to a stored
+	// variant (variants.go); video, audio, fonts, AVIF and animated GIFs are delivered as the original.
+	key, mime := a.StorageKey, a.Mime
+	if spec, ok := planVariant(r.URL.Query(), a); ok {
+		vkey, original, err := m.ensureVariant(ctx, a, spec)
+		switch {
+		case err == nil && !original:
+			key, mime = vkey, ""
+			if spec.Format != "auto" {
+				mime = "image/" + spec.Format
+			}
+		case err == nil:
+		case errors.Is(err, errUndecodable), errors.Is(err, errTooLarge):
+			m.log.WarnContext(ctx, "media: variant not renderable; serving the original", "asset_id", a.ID, "err", err)
+		default:
+			httpx.WriteError(w, r, httpx.ErrUnavailable("").WithCause(err))
+			return
+		}
+	}
 	ttl := SignedTTL
 	if a.Scope == "public" {
 		ttl = publicTTL
 	}
 	var u string
 	if a.Scope == "public" && m.d.Config.MediaCDNURL != "" {
-		u = m.d.Config.MediaCDNURL + "/" + a.StorageKey
+		u = m.d.Config.MediaCDNURL + "/" + key
 	} else {
-		u, err = m.d.Storage.SignedGetURL(ctx, a.StorageKey, ttl, storage.SignOpts{ContentType: a.Mime})
+		u, err = m.d.Storage.SignedGetURL(ctx, key, ttl, objectSignOpts(a, mime))
 		if err != nil {
 			httpx.WriteError(w, r, httpx.ErrUnavailable("").WithCause(err))
 			return
@@ -808,6 +828,9 @@ func (m *Module) gc(ctx context.Context) error {
 	rows.Close()
 	for _, it := range items {
 		if err := m.d.Storage.Delete(ctx, it.key); err != nil {
+			return err
+		}
+		if _, err := m.d.Storage.DeletePrefix(ctx, it.key+".v/"); err != nil {
 			return err
 		}
 		if _, err := m.d.DB.Pool.Exec(ctx, `DELETE FROM assets WHERE id = $1`, it.id); err != nil {
