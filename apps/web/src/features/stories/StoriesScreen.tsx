@@ -58,7 +58,7 @@ export function StoriesScreen() {
                 icon="story"
                 title={`Posted ${timeAgo(st.created_at)}`}
                 subtitle={st.expired ? 'Expired · only you can see it' : `Expires in ${timeAgo(st.expires_at).replace('now', 'a moment')}`}
-                trailing={
+                actions={
                   <span style={{ display: 'flex', gap: 8 }}>
                     <Button size="sm" onClick={(ev) => { ev.preventDefault(); setViewers(st.id); }}>
                       {compact(st.view_count ?? 0)} views

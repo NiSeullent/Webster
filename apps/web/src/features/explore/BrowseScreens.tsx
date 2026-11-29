@@ -7,6 +7,7 @@ import { PageHeader, Screen } from '@/shell/PageHeader';
 import { SiteCardItem, SiteGrid } from '../common/items';
 import { compact } from '../common/format';
 import { EngageBar } from '../engage/EngageBar';
+import { siteCount } from './ExploreScreen';
 
 /** Sites with a tag (getTag, listTagSites with sort top|recent). */
 export function TagScreen({ tag }: { tag: string }) {
@@ -15,7 +16,7 @@ export function TagScreen({ tag }: { tag: string }) {
   const sites = useCursorList('listTagSites', { path: { tag }, query: { sort } });
   return (
     <Screen>
-      <PageHeader title={`#${info.data?.name ?? tag}`} subtitle={info.data ? `${compact(info.data.site_count)} sites` : undefined} backHref="/explore" />
+      <PageHeader title={`#${info.data?.name ?? tag}`} subtitle={info.data ? siteCount(info.data.site_count) : undefined} backHref="/explore" />
       <SegmentedControl
         label="Sort sites"
         value={sort}
@@ -48,7 +49,7 @@ export function CategoryScreen({ category }: { category: string }) {
   const title = cat ? (lang === 'ko' ? cat.label.ko : cat.label.en) : category;
   return (
     <Screen>
-      <PageHeader title={title} subtitle={cat ? `${compact(cat.site_count)} sites` : undefined} backHref="/explore" />
+      <PageHeader title={title} subtitle={cat ? siteCount(cat.site_count) : undefined} backHref="/explore" />
       <QueryState loading={sites.loading} error={sites.error} onRetry={sites.reload} feature="Categories" empty={sites.items.length === 0} emptyState={{ icon: 'grid', title: 'No sites in this category yet' }}>
         <SiteGrid>
           {sites.items.map((site) => (

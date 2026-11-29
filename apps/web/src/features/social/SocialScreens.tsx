@@ -36,7 +36,7 @@ export function FollowListScreen({ userId, kind }: { userId: string; kind: ListK
               key={it.user.id}
               user={it.user}
               subtitle={`@${it.user.handle} · since ${timeAgo(it.since)}`}
-              trailing={it.relationship && !it.relationship.self && viewer ? <FollowToggle size="sm" userId={it.user.id} following={it.relationship.following} /> : undefined}
+              actions={it.relationship && !it.relationship.self && viewer ? <FollowToggle size="sm" userId={it.user.id} following={it.relationship.following} /> : undefined}
             />
           ))}
         </List>
@@ -103,7 +103,7 @@ function Requests({ direction }: { direction: 'incoming' | 'outgoing' }) {
                 key={r.id}
                 user={other}
                 subtitle={r.message ?? `@${other.handle} · ${timeAgo(r.created_at)}`}
-                trailing={<RequestActions req={r} direction={direction} onDone={() => requests.setItems((xs) => xs.filter((x) => x.id !== r.id))} />}
+                actions={<RequestActions req={r} direction={direction} onDone={() => requests.setItems((xs) => xs.filter((x) => x.id !== r.id))} />}
               />
             );
           })}

@@ -103,7 +103,7 @@ export function CreateStoryScreen() {
                 icon="story"
                 title={p.title}
                 subtitle={`${p.visibility} · edited ${timeAgo(p.updated_at)}`}
-                trailing={
+                actions={
                   <Button size="sm" loading={busy === p.id} disabled={busy !== null} onClick={() => void post(p.id, p.id)}>
                     Post
                   </Button>

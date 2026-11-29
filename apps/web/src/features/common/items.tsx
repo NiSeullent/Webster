@@ -7,7 +7,7 @@ import { Avatar, Badge, Icon, ListRow } from '@/ui';
 import { compact, timeAgo } from './format';
 import s from './items.module.css';
 
-export function UserRow({ user, subtitle, trailing }: { user: Schema<'UserSummary'>; subtitle?: ReactNode; trailing?: ReactNode }) {
+export function UserRow({ user, subtitle, trailing, actions }: { user: Schema<'UserSummary'>; subtitle?: ReactNode; trailing?: ReactNode; actions?: ReactNode }) {
   return (
     <ListRow
       href={`/u/${user.id}`}
@@ -20,6 +20,7 @@ export function UserRow({ user, subtitle, trailing }: { user: Schema<'UserSummar
       }
       subtitle={subtitle ?? `@${user.handle}`}
       trailing={trailing}
+      actions={actions}
       chevron={false}
     />
   );

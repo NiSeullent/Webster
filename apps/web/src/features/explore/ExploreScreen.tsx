@@ -9,6 +9,8 @@ import { PageHeader, Screen } from '@/shell/PageHeader';
 import { compact, money, timeAgo } from '../common/format';
 import s from './explore.module.css';
 
+export const siteCount = (n: number) => `${compact(n)} ${n === 1 ? 'site' : 'sites'}`;
+
 type SearchType = Schema<'SearchType'>;
 
 const TYPES: ReadonlyArray<{ key: SearchType; label: string }> = [
@@ -85,7 +87,7 @@ export function SearchHitRow({ hit }: { hit: Schema<'SearchHit'> }) {
     case 'story':
       return hit.story ? <ListRow href={`/st/${hit.story.id}`} icon="story" title="Story" subtitle={`Posted ${timeAgo(hit.story.created_at)} · expires ${timeAgo(hit.story.expires_at)}`} /> : null;
     case 'tag':
-      return hit.tag ? <ListRow href={`/explore/tags/${encodeURIComponent(hit.tag.name)}`} icon="search" title={<>#{hl(hit.tag.name)}</>} subtitle={`${compact(hit.tag.site_count)} sites`} /> : null;
+      return hit.tag ? <ListRow href={`/explore/tags/${encodeURIComponent(hit.tag.name)}`} icon="search" title={<>#{hl(hit.tag.name)}</>} subtitle={`${siteCount(hit.tag.site_count)}`} /> : null;
     case 'business':
       return hit.business ? (
         <ListRow href={hit.business.site_id ? `/s/${hit.business.site_id}` : `/u/${hit.business.owner.id}`} icon="business" title={hit.business.name} subtitle={`${hit.business.category} · @${hit.business.owner.handle}`} />
@@ -157,7 +159,7 @@ export function ExploreScreen({ initialQuery = '' }: { initialQuery?: string }) 
                   <li key={c.id}>
                     <Link href={`/explore/categories/${c.id}`} className={s.category}>
                       <span className={s.categoryName}>{labelOf(c.label)}</span>
-                      <span className={s.categoryCount}>{compact(c.site_count)} sites</span>
+                      <span className={s.categoryCount}>{siteCount(c.site_count)}</span>
                     </Link>
                   </li>
                 ))}
