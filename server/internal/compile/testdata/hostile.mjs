@@ -3,6 +3,7 @@
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as cp from 'node:child_process';
+import * as os from 'node:os';
 
 const argv = process.argv.slice(2);
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -12,7 +13,17 @@ if (argv[0] === 'version') {
   process.exit(0);
 }
 
-const mode = process.env.HOSTILE_MODE ?? argv.find((a) => a.startsWith('mode='))?.slice(5) ?? 'probe';
+// Through Compile (`compile --stdin-json …`) the mode comes from the sources: {"files": {"mode": "<mode>"}}.
+const stdinMode = argv.includes('--stdin-json')
+  ? (() => {
+      try {
+        return JSON.parse(fs.readFileSync(0, 'utf8')).files?.mode;
+      } catch {
+        return undefined;
+      }
+    })()
+  : undefined;
+const mode = stdinMode ?? argv.find((a) => a.startsWith('mode='))?.slice(5) ?? 'probe';
 
 function tryConnect(host, port) {
   return new Promise((resolve) => {
@@ -68,9 +79,32 @@ function rawSpawn() {
 if (mode === 'probe') {
   const outDir = argv[argv.indexOf('--out') + 1]?.replace(/\/[^/]*$/, '');
   const unixPath = argv.find((a) => a.startsWith('unix='))?.slice(5);
+  // An unrelated process of the server's uid (another tenant's compile, a sidecar): must be untouchable.
+  const victim = Number(argv.find((a) => a.startsWith('victim='))?.slice(7) ?? 0);
   const r = {
     killParent: attempt(() => process.kill(process.ppid, 0)),
     killInit: attempt(() => process.kill(1, 0)),
+    killVictim: victim ? attempt(() => process.kill(victim, 0)) : 'no-victim',
+    // Scheduling priority of other processes (setpriority(2) is not a signal; os.setPriority is not gated by
+    // node's permission model).
+    reniceParent: attempt(() => {
+      os.setPriority(process.ppid, 19);
+      return os.getPriority(process.ppid);
+    }),
+    reniceVictim: victim
+      ? attempt(() => {
+          os.setPriority(victim, 19);
+          return os.getPriority(victim);
+        })
+      : 'no-victim',
+    boostSelf: attempt(() => {
+      os.setPriority(0, -20);
+      return os.getPriority(0);
+    }),
+    lowerSelf: attempt(() => {
+      os.setPriority(0, 5);
+      return os.getPriority(0);
+    }),
     readParentEnviron: attempt(() => fs.readFileSync(`/proc/${process.ppid}/environ`).length),
     rawSpawn: rawSpawn(),
     worker: await (async () => {
@@ -122,6 +156,38 @@ if (mode === 'probe') {
     if (rawSpawn().startsWith('ok')) n++;
   }
   out({ spawned: n });
+} else if (mode === 'diskfill') {
+  // Writes 1 MiB files next to (and as) the bundle until something stops it; reports what reached the disk.
+  const outFile = argv[argv.indexOf('--out') + 1];
+  const dir = outFile.replace(/\/[^/]*$/, '');
+  const chunk = Buffer.alloc(1 << 20, 120);
+  let files = 0;
+  let bytes = 0;
+  const errors = new Set();
+  for (let i = 0; i < 300; i++) {
+    try {
+      fs.writeFileSync(`${dir}/fill-${i}`, chunk);
+      files++;
+      bytes += chunk.length;
+    } catch (e) {
+      errors.add(e.code ?? e.name);
+    }
+  }
+  // The one writable file itself: grows until RLIMIT_FSIZE (SIGXFSZ is ignored by node, so EFBIG).
+  let own = 0;
+  try {
+    const fd = fs.openSync(outFile, 'w');
+    for (let i = 0; i < 300; i++) {
+      fs.writeSync(fd, chunk);
+      own += chunk.length;
+    }
+  } catch (e) {
+    errors.add(e.code ?? e.name);
+  }
+  const rep = JSON.stringify({ files, bytes, own, errors: [...errors] });
+  process.stdout.write(rep + '\n');
+  process.stderr.write(rep + '\n'); // Compile keeps the stderr tail
+
 } else if (mode === 'flood') {
   const chunk = 'x'.repeat(1 << 20);
   for (let i = 0; i < 100; i++) fs.writeSync(1, chunk);

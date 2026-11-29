@@ -34,6 +34,9 @@ import (
 // workers; --jitless keeps V8 inside the address-space limit (V8 reserves >512 MiB of virtual memory for JIT code
 // otherwise) and removes writable-executable pages.
 
+// bundleFileSlack is how far the bundle file may grow beyond MaxBundleBytes (RLIMIT_FSIZE).
+const bundleFileSlack = 1 << 20
+
 // SandboxConfig configures the sandbox.
 type SandboxConfig struct {
 	Node         string        // node executable (PATH lookup when not absolute)
@@ -46,6 +49,7 @@ type SandboxConfig struct {
 	HeapMB       int           // --max-old-space-size, default 384
 	noSeccomp    bool          // tests: behave like a host without seccomp support
 	noNamespaces bool          // tests: behave like a non-root server in Docker (no network namespaces)
+	keepRoot     bool          // tests: behave like a root server that could not drop privileges
 	// Isolation is IsolationRequire (default) or IsolationBestEffort (WEBSTER_COMPILE_ISOLATION, ADR-0832).
 	Isolation string
 	Log       *slog.Logger

@@ -13,6 +13,11 @@ var sandboxArch = seccompArch{
 
 	rtSigqueueinfo:   138,
 	rtTgsigqueueinfo: 240,
+	setpriority:      140,
+	ioprioSet:        30,
+	// prlimit64, sched_setaffinity, sched_setscheduler, sched_setparam, sched_setattr, migrate_pages, move_pages,
+	// get_robust_list
+	ownPid: []int{261, 122, 119, 118, 274, 238, 239, 100},
 	// io_uring_setup, io_uring_enter, io_uring_register, clone3
 	enosys: []int{425, 426, 427, 435},
 	denied: []int{

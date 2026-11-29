@@ -6,5 +6,9 @@ type seccompArch struct {
 	auditArch, x32Bit                    uint32
 	seccomp, socket, clone, kill, tgkill int
 	rtSigqueueinfo, rtTgsigqueueinfo     int
-	enosys, denied                       []int
+	setpriority, ioprioSet               int
+	// ownPid lists syscalls whose first argument is a pid and that change (or inspect the internals of) that process:
+	// allowed only for 0 (the caller) or the sandbox's own pid.
+	ownPid         []int
+	enosys, denied []int
 }

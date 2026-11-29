@@ -25,6 +25,11 @@ import (
 //   - signals to other processes: kill/tgkill/rt_*sigqueueinfo only for the sandbox's own pid / process group
 //     (in the unprivileged mode the compiler runs with the server's uid and could otherwise kill the server);
 //     tkill and pidfd_send_signal are denied.
+//   - changing other processes without a signal: setpriority only for PRIO_PROCESS of the caller (0 or its own pid;
+//     not PRIO_PGRP/PRIO_USER, which would renice every process of the uid), ioprio_set likewise, and prlimit64,
+//     sched_setaffinity/setscheduler/setparam/setattr, migrate_pages, move_pages, get_robust_list only with pid 0 or
+//     its own pid (EPERM otherwise). With the server's uid the compiler could otherwise renice or re-limit the server
+//     and other tenants' compiles.
 //   - debugging/introspection of other processes and kernel attack surface: ptrace, process_vm_readv/writev,
 //     pidfd_getfd, kcmp, perf_event_open, bpf, userfaultfd, keyctl family, unshare/setns, mount family, chroot,
 //     module loading, kexec, reboot, open_by_handle_at.
@@ -73,7 +78,9 @@ const (
 	seccompFilterFlagTsync = 1
 	prSetNoNewPrivs        = 38
 
-	cloneThread = 0x00010000
+	cloneThread      = 0x00010000
+	prioProcess      = 0 // PRIO_PROCESS
+	ioprioWhoProcess = 1 // IOPRIO_WHO_PROCESS
 
 	offNr   = 0
 	offArch = 4
@@ -165,6 +172,11 @@ func sandboxFilter(self int) ([]sockFilter, error) {
 	b.jump(bpfJeqK, uint32(a.tgkill), "selfarg0", "")
 	b.jump(bpfJeqK, uint32(a.rtSigqueueinfo), "selfarg0", "")
 	b.jump(bpfJeqK, uint32(a.rtTgsigqueueinfo), "selfarg0", "")
+	for _, nr := range a.ownPid {
+		b.jump(bpfJeqK, uint32(nr), "ownarg0", "")
+	}
+	b.jump(bpfJeqK, uint32(a.setpriority), "setprio", "")
+	b.jump(bpfJeqK, uint32(a.ioprioSet), "ioprio", "")
 	b.stmt(bpfRetK, seccompRetAllow)
 
 	// clone: threads only.
@@ -182,6 +194,25 @@ func sandboxFilter(self int) ([]sockFilter, error) {
 	// tgkill(tgid, …), rt_sigqueueinfo(tgid, …), rt_tgsigqueueinfo(tgid, …): own thread group only.
 	b.label("selfarg0")
 	b.stmt(bpfLdWAbs, offArg0)
+	b.jump(bpfJeqK, uint32(self), "allow", "eperm")
+
+	// prlimit64(pid, …), sched_set*(pid, …), …: the caller (0) or the sandbox's own pid.
+	b.label("ownarg0")
+	b.stmt(bpfLdWAbs, offArg0)
+	b.jump(bpfJeqK, 0, "allow", "")
+	b.jump(bpfJeqK, uint32(self), "allow", "eperm")
+
+	// setpriority(which, who, prio): which = PRIO_PROCESS (0) and who = 0 or self.
+	b.label("setprio")
+	b.stmt(bpfLdWAbs, offArg0)
+	b.jump(bpfJeqK, prioProcess, "ownarg1", "eperm")
+	// ioprio_set(which, who, ioprio): which = IOPRIO_WHO_PROCESS (1) and who = 0 or self.
+	b.label("ioprio")
+	b.stmt(bpfLdWAbs, offArg0)
+	b.jump(bpfJeqK, ioprioWhoProcess, "ownarg1", "eperm")
+	b.label("ownarg1")
+	b.stmt(bpfLdWAbs, offArg1)
+	b.jump(bpfJeqK, 0, "allow", "")
 	b.jump(bpfJeqK, uint32(self), "allow", "eperm")
 
 	b.label("allow")
