@@ -2,6 +2,7 @@ package business
 
 import (
 	"context"
+	"strings"
 
 	"webster/server/internal/explore"
 	"webster/server/internal/platform/httpx"
@@ -24,6 +25,39 @@ var _ explore.DocSource = docSource{}
 func (m *Module) registerDocSources(src explore.Sources) {
 	for _, t := range []string{"business", "product", "service"} {
 		src.AddDocSource(t, docSource{m: m, docType: t})
+	}
+	if m.d.Search != nil {
+		// Postgres fallbacks (ILIKE on the trigram-indexed names) while Meilisearch is unavailable.
+		m.d.Search.RegisterFallback("business", m.fallback(`SELECT id FROM businesses WHERE status <> 'closed'
+			AND (name ILIKE $1 OR category ILIKE $1) ORDER BY similarity(name, $2) DESC, id LIMIT $3 OFFSET $4`))
+		m.d.Search.RegisterFallback("product", m.fallback(`SELECT p.id FROM products p JOIN businesses b ON b.id = p.business_id
+			WHERE p.status = 'active' AND b.status <> 'closed' AND p.title ILIKE $1
+			ORDER BY similarity(p.title, $2) DESC, p.id LIMIT $3 OFFSET $4`))
+		m.d.Search.RegisterFallback("service", m.fallback(`SELECT s.id FROM services s JOIN businesses b ON b.id = s.business_id
+			WHERE s.status = 'active' AND b.status <> 'closed' AND s.title ILIKE $1
+			ORDER BY similarity(s.title, $2) DESC, s.id LIMIT $3 OFFSET $4`))
+	}
+}
+
+// fallback answers a query from Postgres; Render re-checks every hit (visibility, status) as for Meilisearch hits.
+func (m *Module) fallback(sql string) search.FallbackSource {
+	return func(ctx context.Context, q search.Query) (search.Result, error) {
+		pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(q.Text)) + "%"
+		rows, err := m.d.DB.Pool.Query(ctx, sql, pattern, strings.ToLower(q.Text), q.Limit, q.Offset)
+		if err != nil {
+			return search.Result{}, err
+		}
+		defer rows.Close()
+		res := search.Result{Fallback: true}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return res, err
+			}
+			res.Hits = append(res.Hits, search.Hit{ID: id, Doc: map[string]any{"id": id}})
+		}
+		res.Total = len(res.Hits)
+		return res, rows.Err()
 	}
 }
 

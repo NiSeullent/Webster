@@ -8,6 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Chromium is pre-installed (/opt/pw-browsers/chromium); never run `playwright install` here.
  */
 const WEB = process.env.WEB_PORT ?? '13008';
+const API = process.env.API_PORT ?? '18008';
 const chromium = { executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium' };
 
 export default defineConfig({
@@ -34,7 +35,8 @@ export default defineConfig({
   webServer: [
     {
       command: 'bash tests/real/start-api.sh',
-      url: 'http://localhost:18008/readyz',
+      url: `http://localhost:${API}/readyz`,
+      env: { API_PORT: API, WEB_PORT: WEB },
       reuseExistingServer: false,
       stdout: 'pipe',
       stderr: 'pipe',
@@ -43,7 +45,7 @@ export default defineConfig({
     {
       command: `npx next start --port ${WEB}`,
       url: `http://localhost:${WEB}/login`,
-      env: { WEBSTER_API_ORIGIN: 'http://localhost:18008', WEBSTER_PUBLIC_ORIGIN: `http://localhost:${WEB}`, NEXT_TELEMETRY_DISABLED: '1' },
+      env: { WEBSTER_API_ORIGIN: `http://localhost:${API}`, WEBSTER_PUBLIC_ORIGIN: `http://localhost:${WEB}`, NEXT_TELEMETRY_DISABLED: '1' },
       reuseExistingServer: false,
       stdout: 'pipe',
       timeout: 60_000,

@@ -14,6 +14,8 @@ mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.join(import.meta.dirname, '..', '..', '..', '..');
 const JSQR = readFileSync(path.join(ROOT, 'packages/runtime/node_modules/jsqr/dist/jsQR.js'), 'utf8');
 
+const WEB = `http://localhost:${process.env.WEB_PORT ?? '13008'}`;
+const RE_WEB = WEB.replace(/[.:/]/g, (c) => `\\${c}`);
 const CURRENT = '[data-wv-surface][data-wv-role="current"]';
 const CURRENT_SCROLLER = `${CURRENT} [data-wv-scroller]`;
 
@@ -211,7 +213,7 @@ test('share sheet: copy link creates a short link, /c/<code> resolves, QR decode
   await sheet.getByTestId('share-copy').click();
   await expect(sheet.getByTestId('share-url')).toContainText('/c/');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toMatch(/^http:\/\/localhost:13008\/c\/[0-9A-Za-z]{7,12}$/);
+  expect(copied).toMatch(new RegExp(`^${RE_WEB}/c/[0-9A-Za-z]{7,12}$`));
   await shot(page, 'share-sheet');
 
   // QR code: rendered server-side (SVG, no external references) and decodable back to a short link.
@@ -231,7 +233,7 @@ test('share sheet: copy link creates a short link, /c/<code> resolves, QR decode
     const d = g.getImageData(0, 0, 480, 480);
     return (window as unknown as { jsQR: (a: Uint8ClampedArray, w: number, h: number) => { data: string } | null }).jsQR(d.data, 480, 480)?.data ?? null;
   });
-  expect(decoded).toMatch(/^http:\/\/localhost:13008\/c\/[0-9A-Za-z]{7,12}$/);
+  expect(decoded).toMatch(new RegExp(`^${RE_WEB}/c/[0-9A-Za-z]{7,12}$`));
   await page.keyboard.press('Escape');
 
   // The copied short link resolves (and counts a click) to the immutable id URL.
@@ -265,11 +267,11 @@ test('Open Graph: per-page tags, generated card image, canonical id URL', async 
   const html = await (await request.get(`/s/${id}/photos`)).text();
   const meta = (p: string) => html.match(new RegExp(`<meta (?:property|name)="${p}" content="([^"]*)"`))?.[1];
   expect(meta('og:title')).toBe('Photos · Sunset Journal');
-  expect(meta('og:url')).toBe(`http://localhost:13008/s/${id}/photos`);
+  expect(meta('og:url')).toBe(`${WEB}/s/${id}/photos`);
   expect(meta('og:type')).toBe('website');
   expect(meta('twitter:card')).toBe('summary_large_image');
   expect(meta('theme-color') ?? '').toMatch(/^#[0-9A-F]{6}$|^$/);
-  expect(html).toContain(`<link rel="canonical" href="http://localhost:13008/s/${id}/photos"/>`);
+  expect(html).toContain(`<link rel="canonical" href="${WEB}/s/${id}/photos"/>`);
   const image = meta('og:image')!;
   expect(image).toContain('/v1/og/image?path=');
   const png = await request.get(image);

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"webster/server/internal/platform/config"
 	"webster/server/internal/testkit"
 )
 
@@ -56,9 +57,15 @@ func TestExploreBusinessDocs(t *testing.T) {
 			t.Fatalf("product summary: %v", p)
 		}
 	}
-	biz := searchHits(viewer, "Clay", "businesses")
-	if b := biz[0]["business"].(map[string]any); b["name"] != "Clay & Co." || b["owner"].(map[string]any)["id"] != s.owner.ID {
-		t.Fatalf("business summary: %v", b)
+	// (Other tests of this package share the database and may index similarly named shops: pick ours by id.)
+	var mine map[string]any
+	for _, h := range searchHits(viewer, "Clay", "businesses") {
+		if b, _ := h["business"].(map[string]any); b != nil && b["id"] == s.businessID {
+			mine = b
+		}
+	}
+	if mine == nil || mine["name"] != "Clay & Co." || mine["owner"].(map[string]any)["id"] != s.owner.ID {
+		t.Fatalf("business summary: %v", mine)
 	}
 	if !hitIDs(searchHits(viewer, "Wheel", "all"), "service")[s.service] {
 		t.Fatal("service missing from the all tab")
@@ -66,7 +73,7 @@ func TestExploreBusinessDocs(t *testing.T) {
 
 	// The owner blocks a user: nothing of the shop is found by them.
 	s.owner.Put("/v1/blocks/"+blocked.ID, nil).Expect(http.StatusNoContent)
-	if len(hitIDs(searchHits(blocked, "Clay", "businesses"), "business")) != 0 || hitIDs(searchHits(blocked, "Moon", "products"), "product")[s.p1] {
+	if hitIDs(searchHits(blocked, "Clay", "businesses"), "business")[s.businessID] || hitIDs(searchHits(blocked, "Moon", "products"), "product")[s.p1] {
 		t.Fatal("blocked user still finds the shop")
 	}
 
@@ -75,8 +82,26 @@ func TestExploreBusinessDocs(t *testing.T) {
 	env.Eventually(func() bool { return !hitIDs(searchHits(viewer, "Tea cup", "products"), "product")[s.p2] }, 20*time.Second, "archived product gone")
 	s.owner.Put("/v1/me/business", map[string]any{"name": "Clay & Co.", "category": "ceramics", "status": "closed"}).Expect(http.StatusOK)
 	env.Eventually(func() bool {
-		return len(hitIDs(searchHits(viewer, "Clay", "businesses"), "business")) == 0 &&
+		return !hitIDs(searchHits(viewer, "Clay", "businesses"), "business")[s.businessID] &&
 			!hitIDs(searchHits(viewer, "Moon", "products"), "product")[s.p1] &&
 			!hitIDs(searchHits(viewer, "Wheel", "services"), "service")[s.service]
 	}, 20*time.Second, "closed business hidden")
+}
+
+// TestExploreBusinessFallback: with Meilisearch unreachable, the business tabs answer from Postgres (the `all` tab
+// keeps working for every type) with the same read-time checks.
+func TestExploreBusinessFallback(t *testing.T) {
+	env := testkit.Start(t, testkit.Options{Configure: func(c *config.Config) { c.MeiliURL = "http://127.0.0.1:1" }})
+	s := newShop(t, env)
+	viewer := env.NewUser()
+	if !hitIDs(searchHits(viewer, "Clay", "businesses"), "business")[s.businessID] {
+		t.Fatal("fallback business hit missing")
+	}
+	if !hitIDs(searchHits(viewer, "Moon", "products"), "product")[s.p1] || !hitIDs(searchHits(viewer, "Wheel", "all"), "service")[s.service] {
+		t.Fatal("fallback product/service hits missing")
+	}
+	s.owner.Put("/v1/blocks/"+viewer.ID, nil).Expect(http.StatusNoContent)
+	if hitIDs(searchHits(viewer, "Clay", "businesses"), "business")[s.businessID] {
+		t.Fatal("blocked viewer finds the business through the fallback")
+	}
 }
