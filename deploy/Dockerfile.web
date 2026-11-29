@@ -10,7 +10,9 @@
 # `apps/web/server.js` from the standalone output. Configuration (apps/web/src/lib/config.ts):
 #   WEBSTER_API_ORIGIN     Go API origin. Next resolves the browser's same-origin `/v1/*` and `/.well-known/*`
 #                          rewrites at BUILD time, so it is a build argument (compose: http://server:8080) and the
-#                          runtime value (server components, SSR of /s /st /@ /c) defaults to the same.
+#                          runtime value (server components, SSR of /s /st /@ /c) defaults to the same. turbo 2 runs
+#                          tasks in strict env mode: turbo.json lists it under `@webster/web#build`.env so that it
+#                          reaches `next build`, and the build stage fails when routes-manifest.json does not carry it.
 #   WEBSTER_PUBLIC_ORIGIN  public origin users browse (share URLs, CSP, Origin of server-side writes). Runtime.
 #   WEBSTER_MEDIA_ORIGINS  extra CSP img/media origins (the object-storage origin, WEBSTER_S3_PUBLIC_URL). Runtime.
 # The Dockerfile-specific ignore file is deploy/Dockerfile.web.dockerignore (host node_modules/.next stay out).
@@ -36,7 +38,9 @@ ENV WEBSTER_API_ORIGIN=${WEBSTER_API_ORIGIN} WEBSTER_PUBLIC_ORIGIN=${WEBSTER_PUB
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
     pnpm turbo run build --filter=@webster/web... --concurrency=2 \
- && test -f apps/web/.next/standalone/apps/web/server.js
+ && test -f apps/web/.next/standalone/apps/web/server.js \
+ && { grep -qF "\"${WEBSTER_API_ORIGIN%/}/v1/:path*\"" apps/web/.next/routes-manifest.json \
+      || { echo "Dockerfile.web: the /v1 rewrite does not point to WEBSTER_API_ORIGIN=${WEBSTER_API_ORIGIN} (turbo.json must pass it to @webster/web#build)" >&2; exit 1; }; }
 
 FROM node:${NODE_VERSION}-alpine AS runtime
 RUN --mount=type=secret,id=extra_ca,required=false \

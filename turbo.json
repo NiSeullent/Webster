@@ -11,6 +11,19 @@
         "!.next/cache/**"
       ]
     },
+    "@webster/web#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "env": [
+        "WEBSTER_API_ORIGIN",
+        "WEBSTER_PUBLIC_ORIGIN"
+      ]
+    },
     "typecheck": {
       "dependsOn": [
         "^build"

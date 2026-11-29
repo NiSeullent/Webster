@@ -49,7 +49,13 @@ The two images are built from the repository root:
   `node apps/web/server.js` as an unprivileged user. The browser reaches the API same-origin: Next.js resolves the
   `/v1/*` and `/.well-known/*` rewrites at build time from the build argument `WEBSTER_API_ORIGIN` (compose:
   `http://server:8080`, the API on the internal network); `WEBSTER_PUBLIC_ORIGIN` and `WEBSTER_MEDIA_ORIGINS` are read
-  at run time (compose sets them from `WEBSTER_PUBLIC_URL` and `WEBSTER_S3_PUBLIC_URL`).
+  at run time (compose sets them from `WEBSTER_PUBLIC_URL` and `WEBSTER_S3_PUBLIC_URL`). The build runs through turbo,
+  whose strict env mode drops undeclared variables, so `turbo.json` declares `WEBSTER_API_ORIGIN` and
+  `WEBSTER_PUBLIC_ORIGIN` on `@webster/web#build`, and the image build fails if `.next/routes-manifest.json` does not
+  rewrite `/v1/*` to the given origin. The web container therefore proxies `/v1/*` and `/.well-known/*` itself: a
+  deployment can send all traffic to `web:3000`; the bundled Caddyfile sends `/v1`, `/healthz`, `/readyz` and
+  `/.well-known` straight to `server` and everything else to `web`. Build with a different API origin
+  (`--build-arg WEBSTER_API_ORIGIN=http://api.internal:8080`) when the API is not reachable as `server:8080`.
 
 Each Dockerfile has its own ignore file (`deploy/Dockerfile.*.dockerignore`), so host `node_modules`, `.next` and build
 outputs never enter an image.
