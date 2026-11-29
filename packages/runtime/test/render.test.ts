@@ -215,7 +215,7 @@ describe('error policy and limits (E-8, R-5.6, §4.4, R-9.4)', () => {
   it('deeply nested user components are contained (render depth guard)', () => {
     const components: WirDocument['components'] = {};
     for (let i = 0; i < 300; i++) {
-      components[`C${i}`] = { name: `C${i}`, params: [], events: [], slots: [], state: [], actions: [], body: i === 299 ? [txt(L.str('leaf'))] : [{ n: 'use', component: `C${i + 1}`, props: {} }] };
+      components[`C${i}`] = { name: `C${i}`, params: [], events: [], slots: [], state: [], actions: [], body: (i === 299 ? [txt(L.str('leaf'))] : [{ n: 'use', component: `C${i + 1}`, props: {} }]) as never };
     }
     const d = doc({ components, pages: [page('home', [sec([{ n: 'use', component: 'C0', props: {} }]), sec([txt(L.str('ok'))])])] });
     const { rt } = makeRuntime(d);
