@@ -12,7 +12,7 @@
   `packages/wview-lang/stdlib/**` (`scripts/gen-stdlib.mjs`, run by `build`). `stdlib/base.wdesign` is the normative
   `base` theme (design.md §5) and is always part of a project; `extends base`/default design resolve to it.
 - Other packages add modules at integration time without touching compiler code:
-  `registerStdlib('@webster/themes/sunset', source)` or `registerStdlibModules({ path: source | { source, kind } })`.
+  `registerStdlib('@webster/design/themes/sunset', source)` or `registerStdlibModules({ path: source | { source, kind } })`.
   The file kind comes from the argument, the path extension or the first declaration. Imports of `@webster/...` paths
   resolve only against this registry (never the network); unknown packages are `WV3016`.
 - `registerFonts(families)` extends the font catalog used by `WV4035`.

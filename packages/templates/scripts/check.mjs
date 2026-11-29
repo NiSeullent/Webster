@@ -5,10 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProject, registerStdlibModules } from '@webster/wview-lang';
-import { THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
+import { THEME_STDLIB } from '@webster/design';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const map = { ...THEME_STDLIB, ...THEME_STDLIB_DESIGN_PATHS };
+const map = THEME_STDLIB;
 for (const f of readdirSync(join(root, 'templates'))) map[`@webster/templates/${f.replace(/\.wtemplate$/, '')}`] = { source: readFileSync(join(root, 'templates', f), 'utf8'), kind: 'wtemplate' };
 for (const f of readdirSync(join(root, 'lib'))) map[`@webster/ui/${f.replace(/\.wcomp$/, '')}`] = { source: readFileSync(join(root, 'lib', f), 'utf8'), kind: 'wcomp' };
 registerStdlibModules(map);

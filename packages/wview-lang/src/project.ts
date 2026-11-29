@@ -64,9 +64,30 @@ function dirOf(p: string): string {
   return i < 0 ? '' : p.slice(0, i);
 }
 
+/**
+ * Deprecated package path aliases (language.md M-2, ADR-0800). `@webster/themes/<name>` was the theme path before the
+ * library moved to its M-2 namespace `@webster/design/themes/<name>`; it still resolves to the same module, with a
+ * `WV6004` warning (V-6). It MAY be removed in the next language major.
+ */
+export const DEPRECATED_PACKAGE_ALIASES: readonly { readonly from: string; readonly to: string; readonly since: string; readonly removal: string }[] = [
+  { from: '@webster/themes/', to: '@webster/design/themes/', since: '1.0', removal: '2.0' },
+];
+
 /** Resolve an import string relative to the importing module (M-1). */
-export function resolveImportPath(from: string, spec: string): { path?: string; error?: string; stdlib?: boolean } {
-  if (spec.startsWith('@webster/')) return { path: spec, stdlib: true };
+export function resolveImportPath(
+  from: string,
+  spec: string,
+): { path?: string; error?: string; stdlib?: boolean; deprecated?: { readonly alias: string; readonly canonical: string; readonly since: string; readonly removal: string } } {
+  if (spec.startsWith('@webster/')) {
+    for (const a of DEPRECATED_PACKAGE_ALIASES) {
+      if (!spec.startsWith(a.from) || spec.length === a.from.length) continue;
+      const canonical = a.to + spec.slice(a.from.length);
+      // A module registered only under the old path (an out-of-tree registrar) still resolves there.
+      const path = getStdlib(canonical) || !getStdlib(spec) ? canonical : spec;
+      return { path, stdlib: true, deprecated: { alias: a.from, canonical, since: a.since, removal: a.removal } };
+    }
+    return { path: spec, stdlib: true };
+  }
   if (spec.includes('\\')) return { error: 'backslashes are not allowed in import paths' };
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(spec)) return { error: 'URLs cannot be imported' };
   if (spec.startsWith('/')) return { error: 'absolute paths are not allowed; use a relative path' };
@@ -229,6 +250,12 @@ export function loadProject(files: Record<string, SourceInput>, entry: string, d
       if (r.error || !r.path) {
         diags.add('WV3016', path, imp.path.span, `cannot resolve import \`${spec}\`: ${r.error ?? 'invalid path'}`);
         continue;
+      }
+      if (r.deprecated) {
+        const d = r.deprecated;
+        diags.add('WV6004', path, imp.path.span, `\`${d.alias}…\` is deprecated since ${d.since} and will be removed in ${d.removal}`, {
+          hint: `import from "${d.canonical}" instead`,
+        });
       }
       const target = r.stdlib ? (getStdlib(r.path) ? load(r.path, true, false) : undefined) : sources.has(r.path) ? load(r.path, false, false) : undefined;
       if (!target) {

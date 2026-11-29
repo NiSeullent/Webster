@@ -12,7 +12,7 @@ import {
   Member,
 } from "@webster/ui/content"
 import { ProfileActions } from "@webster/ui/social"
-import design Noir from "@webster/themes/noir"
+import design Noir from "@webster/design/themes/noir"
 
 type Review = { text: string, by: string }
 

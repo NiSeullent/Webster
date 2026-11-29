@@ -1,6 +1,6 @@
 webster 1.0
 
-import design Paper from "@webster/themes/paper"
+import design Paper from "@webster/design/themes/paper"
 
 site {
   title: "My site"

@@ -1,5 +1,6 @@
 // design.md §16 (1): `base` resolves to exactly the values of §5 for all four mode keys.
-// The expected values below are transcribed from design.md §5 independently of base/base.wdesign.
+// The expected values below are transcribed from design.md §5 independently of base.wdesign (which the compiler owns:
+// packages/wview-lang/stdlib/base.wdesign; resolvedBase() is the compiler's output, see compiler-parity.test.ts).
 import { describe, expect, it } from 'vitest';
 import { baseWirDesign, evaluateContrast, resolvedBase, tableFor } from '../src/site.js';
 
@@ -87,7 +88,9 @@ describe('base (design.md §5)', () => {
     for (const k of Object.keys(dark)) if (!k.startsWith('color.') && !k.startsWith('shadow.')) expect(dark[k]).toEqual(base.wir.tokens[k]);
   });
 
-  it('highContrast layers are the §5.1.3 aliases over the active scheme (+ focusRing 3px)', () => {
+  // §5.1.3 is "aliases only": the ≥ 3 px focus ring in highContrast is a renderer obligation (runtime design.ts),
+  // not a token of the layer. (The former duplicate base.wdesign of this package added `size { focusRing: 3px }`.)
+  it('highContrast layers are the §5.1.3 aliases over the active scheme', () => {
     const hc = base.wir.modes.highContrast!;
     const on = { $t: 'color', hex: '#17171AFF' };
     expect(hc).toEqual({
@@ -97,7 +100,6 @@ describe('base (design.md §5)', () => {
       'color.muted': on,
       'color.outline': on,
       'color.surfaceAlt': { $t: 'color', hex: '#FFFFFFFF' },
-      'size.focusRing': px(3),
     });
     const dhc = base.tables['dark+highContrast']!;
     for (const k of ['muted', 'link', 'onSurfaceAlt', 'onSurfaceRaised', 'outline', 'divider', 'focus']) {
@@ -116,9 +118,10 @@ describe('base (design.md §5)', () => {
   });
 
   it('fonts lists the first families of type.* with the weights used', () => {
+    // Order of first appearance, as in the design.md §8.2 example (the compiler's order).
     expect(base.wir.fonts).toEqual([
-      { family: 'JetBrains Mono', source: 'catalog', weights: [400], italic: false },
       { family: 'Pretendard', source: 'catalog', weights: [400, 600, 700, 800], italic: false },
+      { family: 'JetBrains Mono', source: 'catalog', weights: [400], italic: false },
     ]);
   });
 

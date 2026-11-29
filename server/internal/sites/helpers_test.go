@@ -69,7 +69,7 @@ func publish(u *testkit.User, siteID, versionID string) *testkit.Response {
 
 const pageSrc = `webster 1.0
 
-import design Ocean from "@webster/themes/ocean"
+import design Ocean from "@webster/design/themes/ocean"
 
 site {
   title: "T"

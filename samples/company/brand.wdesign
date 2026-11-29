@@ -1,6 +1,6 @@
 webster 1.0
 
-import design Corporate from "@webster/themes/corporate"
+import design Corporate from "@webster/design/themes/corporate"
 
 // Hanbit Robotics brand: the Corporate theme with the company's signal orange as accent.
 design Hanbit extends Corporate {

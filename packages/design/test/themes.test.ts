@@ -1,9 +1,8 @@
 // Theme library: structure, resolution, contrast in every mode key (design.md §7), stdlib map.
 //
-// Note on verification depth: these tests parse and resolve every theme with this package's reference
-// resolver (src/wdesign). Full compilation by the Webster View compiler (packages/wview-lang, A01) is verified
-// at integration, once the compiler registers THEME_STDLIB; the structural check below only asserts the
-// grammar shape of design.md §4.1 / language.md §3.3 on the raw text.
+// Resolution is the compiler's (packages/wview-lang): resolveTheme returns the compiler's output generated at build
+// time, and compiler-parity.test.ts re-compiles every theme and compares. The structural check below only asserts
+// the grammar shape of design.md §4.1 / language.md §3.3 on the raw text.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +16,6 @@ import {
   contrastPairs,
   contrastRatio,
   isContentPair,
-  parseDesignFile,
   registerThemes,
   resolveTheme,
 } from './helpers.js';
@@ -64,13 +62,14 @@ describe('theme library', () => {
     for (const f of files) expect(THEME_SOURCES_FOR_TEST[f.replace('.wdesign', '')]).toBe(readFileSync(join(root, 'themes', f), 'utf8'));
   });
 
-  it('stdlib maps: "@webster/themes/<name>" (and "@webster/design/themes/<name>") → source', () => {
-    expect(Object.keys(THEME_STDLIB).sort()).toEqual(THEMES.map((t) => `@webster/themes/${t.id}`).sort());
-    expect(Object.keys(THEME_STDLIB_DESIGN_PATHS).sort()).toEqual(THEMES.map((t) => `@webster/design/themes/${t.id}`).sort());
+  it('stdlib map: canonical "@webster/design/themes/<name>" → source (language.md M-2, ADR-0800)', () => {
+    expect(Object.keys(THEME_STDLIB).sort()).toEqual(THEMES.map((t) => `@webster/design/themes/${t.id}`).sort());
+    expect(THEME_STDLIB_DESIGN_PATHS).toBe(THEME_STDLIB);
     const reg: [string, string][] = [];
     registerThemes((p, s) => reg.push([p, s]));
-    expect(reg).toHaveLength(THEMES.length * 2);
-    expect(new Map(reg).get('@webster/themes/sunset')).toBe(THEME_STDLIB['@webster/themes/sunset']);
+    expect(reg).toHaveLength(THEMES.length);
+    expect(reg.every(([p]) => p.startsWith('@webster/design/themes/'))).toBe(true);
+    expect(new Map(reg).get('@webster/design/themes/sunset')).toBe(THEME_SOURCES_FOR_TEST['sunset']);
   });
 
   const distinctPrimaries = new Set<string>();
@@ -78,16 +77,14 @@ describe('theme library', () => {
 
   for (const t of THEMES) {
     describe(t.id, () => {
-      const src = THEME_STDLIB[`@webster/themes/${t.id}`]!;
-
-      it('passes the structural grammar check and parses', () => {
-        expect(structuralCheck(src)).toEqual([]);
-        const f = parseDesignFile(src);
-        expect(f.designs.map((d) => d.name)).toEqual([t.design]);
-        expect(f.designs[0]!.extends).toBe('base');
-      });
+      const src = THEME_STDLIB[`@webster/design/themes/${t.id}`]!;
 
       const r = resolveTheme(t.id);
+
+      it('passes the structural grammar check and declares the registered design', () => {
+        expect(structuralCheck(src)).toEqual([]);
+        expect(r.wir.name).toBe(t.design);
+      });
 
       it('resolves with no diagnostics at all (no errors, warnings or infos)', () => {
         expect(r.diagnostics.map((d) => `${d.code} ${d.message}`)).toEqual([]);

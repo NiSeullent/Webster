@@ -11,7 +11,7 @@ import {
   GuestbookCard,
   FollowCard,
 } from "@webster/ui/social"
-import design Pop from "@webster/themes/pop"
+import design Pop from "@webster/design/themes/pop"
 
 site {
   title: "Social blocks"

@@ -133,7 +133,7 @@ func TestLocalProviderEditsExistingSites(t *testing.T) {
 	// design and rename
 	r := gen(t, "use the neon design", "", base, 1)
 	mustValid(t, chk, base, r)
-	if !strings.Contains(*r.Files["main.wview"], `import design Neon from "@webster/themes/neon"`) || !strings.Contains(*r.Files["main.wview"], "design: Neon") {
+	if !strings.Contains(*r.Files["main.wview"], `import design Neon from "@webster/design/themes/neon"`) || !strings.Contains(*r.Files["main.wview"], "design: Neon") {
 		t.Errorf("theme not switched:\n%s", *r.Files["main.wview"])
 	}
 	r = gen(t, `rename the site to "Mina's corner {beta}"`, "", base, 1)
@@ -348,7 +348,7 @@ func TestSystemPromptExampleCompiles(t *testing.T) {
 		t.Fatal("the system prompt example must compile")
 	}
 	sp := SystemPrompt()
-	for _, want := range []string{"Webster View", "<file path=", "Section [layout]", "FollowButton", "@webster/themes/sunset"} {
+	for _, want := range []string{"Webster View", "<file path=", "Section [layout]", "FollowButton", "@webster/design/themes/sunset"} {
 		if !strings.Contains(sp, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}

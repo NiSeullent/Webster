@@ -1,6 +1,6 @@
 # ADR 0451 — `@webster/design`: reference resolver, pinned base, theme library paths, token naming
 
-- Status: Accepted
+- Status: Accepted; decisions 1–4 and 8 amended by ADR-0800 (the compiler owns resolution and base; canonical theme path `@webster/design/themes/<name>`)
 - Date: 2026-11-29
 - Owner: A03 (design/viewport)
 - Affects: `packages/design`; A01 (compiler stdlib, design resolution), A02 (renderers), A07 (Studio)

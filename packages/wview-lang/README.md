@@ -98,7 +98,7 @@ All take `(analysis, file, offset)` with UTF-16 offsets and return spans plus sp
 ## Official libraries and design
 
 - `@webster/base` (`stdlib/base.wdesign`) is the normative base theme (design.md §5) and is always available.
-- `registerStdlib(path, source, kind?)` / `registerStdlibModules(map)` add `@webster/themes/…`, `@webster/templates/…`,
+- `registerStdlib(path, source, kind?)` / `registerStdlibModules(map)` add `@webster/design/themes/…`, `@webster/templates/…`,
   `@webster/ui/…` modules at integration time; `listStdlib()`, `unregisterStdlib()`.
 - `registerFonts(families)` extends the font catalog (WV4035).
 - `resolveDesign(...)`, `contrastRatio`, `luminance`, `composite`, `typeRole` are exported for tooling (Studio design

@@ -1,6 +1,6 @@
 webster 1.0
 
-import design Sunset from "@webster/themes/sunset"
+import design Sunset from "@webster/design/themes/sunset"
 
 site {
   title: "Sample profile"

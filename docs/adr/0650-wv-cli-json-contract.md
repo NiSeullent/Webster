@@ -68,7 +68,7 @@ limits (500 files, 5 MiB) as usage errors.
 
 ### 5. Standard library
 
-Every command registers the ten `@webster/design` themes under `@webster/themes/<name>` and
+Every command registers the ten `@webster/design` themes under `@webster/design/themes/<name>` and
 `@webster/design/themes/<name>` before analysing source (`registerOfficialStdlib`). `@webster/base` is built in.
 
 ### 6. Single-file build

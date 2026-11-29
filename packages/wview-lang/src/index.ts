@@ -24,7 +24,7 @@ export { analyzeProject, compileProject, COMPILER_NAME, COMPILER_VERSION, SUPPOR
 export type { Analysis, CompileInput, CompileOptions, CompileResult, CompileStats, ProjectInput, ModuleInfo, AssetBinding } from './compile.js';
 export { PLATFORM_ACTION_SPECS } from './platform.js';
 export type { SemanticIndex, SymbolInfo, SymbolKind, RefEntry, ScopeSnapshot, ArgContext, HoverEntry } from './symbols.js';
-export { normalizePath, resolveImportPath } from './project.js';
+export { DEPRECATED_PACKAGE_ALIASES, normalizePath, resolveImportPath } from './project.js';
 export { getDiagnostics, getHover, getCompletions, getDefinition, getReferences, getDocumentSymbols, getSignatureHelp, rename } from './service.js';
 export type { Location, Hover, CompletionItem, CompletionKind, SignatureHelp, SignatureInformation, DocumentSymbol, TextEdit, RenameResult } from './service.js';
 export {

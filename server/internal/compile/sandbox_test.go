@@ -46,7 +46,7 @@ func hostile(t *testing.T) string {
 
 const okSource = `webster 1.0
 
-import design Ocean from "@webster/themes/ocean"
+import design Ocean from "@webster/design/themes/ocean"
 
 site {
   title: "Sandbox"

@@ -224,7 +224,7 @@ func createSite(topic, prompt string) (string, string) {
 		title = "My site"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "webster 1.0\n\nimport design %s from \"@webster/themes/%s\"\n\nsite {\n  title: %s\n  description: %s\n  kind: %s\n  design: %s\n}\n\n",
+	fmt.Fprintf(&b, "webster 1.0\n\nimport design %s from \"@webster/design/themes/%s\"\n\nsite {\n  title: %s\n  description: %s\n  kind: %s\n  design: %s\n}\n\n",
 		design, themeID, wvString(title), wvString(clip("A WEBSTER site about "+topic, 200)), kind, design)
 	fmt.Fprintf(&b, `page home "Home" {
   Section(fill: viewport, padding: $space.lg) {
@@ -487,7 +487,7 @@ func setTheme(src, id string) (string, string, error) {
 	if design == "" {
 		return "", "", ErrNotUnderstood{Hint: "Unknown theme. Available: sunset, ink, neon, forest, paper, pop, corporate, pastel, noir, ocean."}
 	}
-	imp := fmt.Sprintf("import design %s from \"@webster/themes/%s\"\n", design, id)
+	imp := fmt.Sprintf("import design %s from \"@webster/design/themes/%s\"\n", design, id)
 	out := src
 	if loc := reDesignImport.FindStringIndex(out); loc != nil {
 		out = out[:loc[0]] + imp + reDesignImport.ReplaceAllString(out[loc[1]:], "")

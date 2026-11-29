@@ -15,7 +15,7 @@ import {
   GuestbookCard,
   EngageBar,
 } from "@webster/ui/social"
-import design Sunset from "@webster/themes/sunset"
+import design Sunset from "@webster/design/themes/sunset"
 
 // Personal — a warm personal profile: who I am, what I'm into, a short timeline and the guestbook.
 template Personal(

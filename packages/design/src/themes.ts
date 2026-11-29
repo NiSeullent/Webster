@@ -6,12 +6,14 @@
  *   import { THEME_STDLIB } from '@webster/design/themes';
  *   for (const [path, source] of Object.entries(THEME_STDLIB)) registerStdlib(path, source);
  *
- * A site then writes `import design Sunset from "@webster/themes/sunset"`.
- * language.md M-2 names designs under `@webster/design/…`; `THEME_STDLIB_DESIGN_PATHS` carries the same
- * sources under `@webster/design/themes/<name>` for a compiler that follows M-2 literally.
+ * A site then writes `import design Sunset from "@webster/design/themes/sunset"` (language.md M-2, ADR-0800).
+ * The pre-M-2 path `@webster/themes/<name>` is a deprecated alias that the compiler itself maps to the canonical
+ * path (warning WV6004); it is not registered separately.
  */
+import type { ColorModeLock } from '@webster/wir';
 import { THEME_SOURCES } from './generated/sources.js';
-import { resolveDesignSources, type ResolveOptions, type ResolvedDesign } from './wdesign/index.js';
+import { THEME_DESIGNS } from './generated/theme-designs.js';
+import { resolvedFromWir, type ResolvedDesign } from './site.js';
 
 export interface ThemeInfo {
   /** File / import name, e.g. `sunset`. */
@@ -38,14 +40,26 @@ export const THEMES: readonly ThemeInfo[] = [
   { id: 'ocean', design: 'Ocean', title: 'Ocean', description: 'Deep sea blues, surf teal and sand.', tags: ['fresh', 'travel', 'surf', 'cafe'], primaryScheme: 'light' },
 ];
 
-export const THEME_PATH_PREFIX = '@webster/themes/';
-export const THEME_DESIGN_PATH_PREFIX = '@webster/design/themes/';
+/** Canonical theme import prefix (language.md M-2): `@webster/design/themes/<name>`. */
+export const THEME_PATH_PREFIX = '@webster/design/themes/';
+/** Same as THEME_PATH_PREFIX (kept for existing importers). */
+export const THEME_DESIGN_PATH_PREFIX = THEME_PATH_PREFIX;
+/**
+ * @deprecated The pre-M-2 prefix `@webster/themes/`. Still accepted in sources: the compiler resolves it to
+ * THEME_PATH_PREFIX with a WV6004 warning (ADR-0800). Never register modules under it.
+ */
+export const DEPRECATED_THEME_PATH_PREFIX = '@webster/themes/';
 
-/** Stdlib map `{ "@webster/themes/<name>": source }` for the compiler's `registerStdlib(path, source)`. */
+/** Stdlib map `{ "@webster/design/themes/<name>": source }` for the compiler's `registerStdlib(path, source)`. */
 export const THEME_STDLIB: Readonly<Record<string, string>> = themeStdlib(THEME_PATH_PREFIX);
 
-/** The same sources under `@webster/design/themes/<name>` (language.md M-2 package namespace). */
-export const THEME_STDLIB_DESIGN_PATHS: Readonly<Record<string, string>> = themeStdlib(THEME_DESIGN_PATH_PREFIX);
+/** @deprecated Identical to THEME_STDLIB (both are keyed by the canonical `@webster/design/themes/<name>`). */
+export const THEME_STDLIB_DESIGN_PATHS: Readonly<Record<string, string>> = THEME_STDLIB;
+
+/** The canonical import path of a theme, e.g. `@webster/design/themes/sunset`. */
+export function themeImportPath(id: string): string {
+  return `${THEME_PATH_PREFIX}${id}`;
+}
 
 export function themeStdlib(prefix: string = THEME_PATH_PREFIX): Record<string, string> {
   const out: Record<string, string> = {};
@@ -57,8 +71,8 @@ export function themeStdlib(prefix: string = THEME_PATH_PREFIX): Record<string, 
   return out;
 }
 
-/** Registers every theme with a compiler stdlib hook (both path namespaces unless `prefixes` is given). */
-export function registerThemes(registerStdlib: (path: string, source: string) => void, prefixes: readonly string[] = [THEME_PATH_PREFIX, THEME_DESIGN_PATH_PREFIX]): void {
+/** Registers every theme with a compiler stdlib hook (under the canonical prefix unless `prefixes` is given). */
+export function registerThemes(registerStdlib: (path: string, source: string) => void, prefixes: readonly string[] = [THEME_PATH_PREFIX]): void {
   for (const p of prefixes) for (const [path, src] of Object.entries(themeStdlib(p))) registerStdlib(path, src);
 }
 
@@ -66,17 +80,27 @@ export function themeSource(id: string): string | undefined {
   return THEME_SOURCES[id];
 }
 
+export interface ThemeResolveOptions {
+  /** The site's `colorMode` lock (design.md D-8.4); only `wir.colorMode` depends on it. Default `auto`. */
+  readonly colorMode?: ColorModeLock;
+}
+
 const cache = new Map<string, ResolvedDesign>();
 
-/** Resolves a library theme with the reference resolver (design.md §8). */
-export function resolveTheme(id: string, opts: ResolveOptions = {}): ResolvedDesign {
-  const info = THEMES.find((t) => t.id === id);
-  if (!info) throw new Error(`unknown theme ${id}`);
-  const ck = `${id}|${opts.colorMode ?? 'auto'}`;
-  const cacheable = Object.keys(opts).every((k) => k === 'colorMode');
-  const hit = cacheable ? cache.get(ck) : undefined;
-  if (hit) return hit;
-  const res = resolveDesignSources({ [`${THEME_PATH_PREFIX}${id}`]: THEME_SOURCES[id]! }, info.design, opts);
-  if (cacheable) cache.set(ck, res);
-  return res;
+/**
+ * A library theme as resolved by the compiler (the single design resolver, @webster/wview-lang): exactly the WIR
+ * `design` section a site with `design: <Theme>` compiles to. Generated at build time (scripts/gen-sources.mjs);
+ * test/compiler-parity.test.ts pins it to a fresh compile of every theme.
+ */
+export function resolveTheme(id: string, opts: ThemeResolveOptions = {}): ResolvedDesign {
+  const compiled = THEME_DESIGNS[id];
+  if (!compiled || !THEMES.some((t) => t.id === id)) throw new Error(`unknown theme ${id}`);
+  const colorMode = opts.colorMode ?? 'auto';
+  const ck = `${id}|${colorMode}`;
+  let hit = cache.get(ck);
+  if (!hit) {
+    hit = resolvedFromWir({ ...compiled.design, colorMode }, compiled.diagnostics);
+    cache.set(ck, hit);
+  }
+  return hit;
 }

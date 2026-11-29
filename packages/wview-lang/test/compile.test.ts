@@ -79,12 +79,12 @@ describe('stdlib registry', () => {
       '@webster/templates/hello',
       'webster 1.0\n\ntemplate Hello(name: string) {\n  site { kind: profile }\n  page home "Home" { Section(fill: viewport) { Heading(level: 1) { "Hello {name}" } } }\n}\n',
     );
-    registerStdlib('@webster/themes/night', 'webster 1.0\n\ndesign Night {\n  color { primary: #4C6FFF }\n  mode dark { color { primary: #9DB0FF } }\n}\n');
+    registerStdlib('@webster/design/themes/night', 'webster 1.0\n\ndesign Night {\n  color { primary: #4C6FFF }\n  mode dark { color { primary: #9DB0FF } }\n}\n');
     expect(listStdlib()).toContain('@webster/templates/hello');
     const r = compileProject({
       files: {
         'main.wview':
-          'webster 1.0\n\nimport template Hello from "@webster/templates/hello"\nimport design Night from "@webster/themes/night"\n\nsite {\n  title: "Hi"\n  template: Hello(name: "Jane")\n  design: Night\n}\n',
+          'webster 1.0\n\nimport template Hello from "@webster/templates/hello"\nimport design Night from "@webster/design/themes/night"\n\nsite {\n  title: "Hi"\n  template: Hello(name: "Jane")\n  design: Night\n}\n',
       },
       entry: 'main.wview',
     });
@@ -94,8 +94,29 @@ describe('stdlib registry', () => {
     expect(r.wir!.design.chain).toEqual(['base', 'Night']);
     expect(r.wir!.consts.map((c) => c.name)).toEqual(['webster::templates::hello::name']);
     unregisterStdlib('@webster/templates/hello');
-    unregisterStdlib('@webster/themes/night');
+    unregisterStdlib('@webster/design/themes/night');
     expect(() => registerStdlib('nope', '')).toThrow();
+  });
+
+  it('@webster/themes/<name> is a deprecated alias of @webster/design/themes/<name> (M-2, V-6: WV6004)', () => {
+    registerStdlib('@webster/design/themes/night', 'webster 1.0\n\ndesign Night {\n  color { primary: #4C6FFF }\n  mode dark { color { primary: #9DB0FF } }\n}\n');
+    const site = (from: string) =>
+      compileProject({
+        files: { 'main.wview': `webster 1.0\n\nimport design Night from "${from}"\n\nsite {\n  title: "Hi"\n  design: Night\n}\n\npage home { Section(fill: viewport) { Text { "x" } } }\n` },
+        entry: 'main.wview',
+      });
+    const canonical = site('@webster/design/themes/night');
+    const alias = site('@webster/themes/night');
+    expect(canonical.diagnostics.filter((d) => d.code === 'WV6004')).toEqual([]);
+    const dep = alias.diagnostics.filter((d) => d.code === 'WV6004');
+    expect(dep).toHaveLength(1);
+    expect(dep[0]!.severity).toBe('warning');
+    expect(dep[0]!.message).toBe('`@webster/themes/…` is deprecated since 1.0 and will be removed in 2.0');
+    expect(dep[0]!.hint).toBe('import from "@webster/design/themes/night" instead');
+    expect(alias.ok).toBe(true);
+    expect(alias.wir!.design).toEqual(canonical.wir!.design); // the same module, not a second copy
+    expect(site('@webster/themes/nope').diagnostics.map((d) => d.code)).toContain('WV3016');
+    unregisterStdlib('@webster/design/themes/night');
   });
 });
 

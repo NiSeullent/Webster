@@ -55,8 +55,12 @@ Normative rules:
 - **D-2.4** Service chrome MUST NOT restyle site content. The host may change how a site is presented only through the
   accessibility adaptations of §14.2.
 - **D-2.5** `packages/design` MUST export the two systems from separate entry points
-  (`@webster/design/site`, which contains `base`, the resolver, contrast utilities and the font catalog, and
-  `@webster/design/service`). Renderers of site content MUST import only `@webster/design/site`.
+  (`@webster/design/site`, which contains the resolved `base`, mode-table utilities, contrast utilities and the font
+  catalog, and `@webster/design/service`). Renderers of site content MUST import only `@webster/design/site`.
+- **D-2.6** Design *resolution* (§4, §7, §8) has exactly one implementation: the compiler (`packages/wview-lang`),
+  which also owns the `base` source (`packages/wview-lang/stdlib/base.wdesign`). `packages/design` owns the theme
+  library sources (`themes/*.wdesign`, imported as `@webster/design/themes/<name>`, language.md M-2) and ships the
+  compiler's resolved output for `base` and every theme, pinned equal to a fresh compile by its tests (ADR-0800).
 
 ---
 
@@ -322,7 +326,7 @@ Renderers clamp any radius to half of the element's shorter side.
 |---|---|---|
 | `hairline` | 1px | dividers |
 | `border` | 1px | outlines |
-| `focusRing` | 2px | focus ring width (3px in highContrast, §5.1.3) |
+| `focusRing` | 2px | focus ring width (renderers draw ≥ 3px when the key contains highContrast, §5.1.3; not a token override) |
 | `iconSm` / `iconMd` / `iconLg` | 16px / 20px / 24px | icons |
 | `avatarXs` / `avatarSm` / `avatarMd` / `avatarLg` / `avatarXl` | 24 / 32 / 48 / 72 / 112 px | `Avatar(size: xs…xl)` |
 | `touch` | 44px | minimum hit target (renderers enforce via hit slop) |

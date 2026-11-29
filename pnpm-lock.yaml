@@ -322,6 +322,9 @@ importers:
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.7
+      '@webster/wview-lang':
+        specifier: workspace:*
+        version: link:../wview-lang
       typescript:
         specifier: ^5.8.0
         version: 5.9.3

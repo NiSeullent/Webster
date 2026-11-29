@@ -175,7 +175,7 @@ describe('Studio: one project, one AST, three modes', () => {
     expect(currentTheme(s.file('main.wview')!.ast)).toBe('sunset');
     expect(setDesign(s, 'main.wview', 'noir').ok).toBe(true);
     expect(currentTheme(s.file('main.wview')!.ast)).toBe('noir');
-    expect(s.file('main.wview')!.source).toContain('import design Noir from "@webster/themes/noir"');
+    expect(s.file('main.wview')!.source).toContain('import design Noir from "@webster/design/themes/noir"');
     expect(siteFields(s.file('main.wview')!.ast).design).toBe('Noir');
     expect(deleteNode(s, 'main.wview', text.nodeId).ok).toBe(true);
     expect(s.file('main.wview')!.source).not.toContain('Hello \\{world');

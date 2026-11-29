@@ -8,7 +8,7 @@
  *
  * A site then writes `import template Shop from "@webster/templates/shop"` or
  * `import { ProductGrid } from "@webster/ui/commerce"`. Templates import the themes of `@webster/design`
- * (`@webster/themes/<id>`), so register those too (the `wv` CLI registers both).
+ * (`@webster/design/themes/<id>`), so register those too (the `wv` CLI registers both libraries).
  *
  * No Node built-ins: the package runs in browsers, Hermes and Node.
  */

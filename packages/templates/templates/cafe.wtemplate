@@ -10,7 +10,7 @@ import {
 } from "@webster/ui/commerce"
 import { SectionTitle, ContactCard, ContactForm } from "@webster/ui/content"
 import { ProfileActions, EngageBar } from "@webster/ui/social"
-import design Ocean from "@webster/themes/ocean"
+import design Ocean from "@webster/design/themes/ocean"
 
 // Cafe — a restaurant or café: today's hero, the menu, hours and location, table reservations (services from the
 // business catalog, `fill services = […]`) and a contact form.

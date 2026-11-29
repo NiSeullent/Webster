@@ -9,7 +9,7 @@ import {
   ContactCard,
 } from "@webster/ui/content"
 import { EngageBar } from "@webster/ui/social"
-import design Ink from "@webster/themes/ink"
+import design Ink from "@webster/design/themes/ink"
 
 // Invitation — an event or invitation: date with a live countdown, the programme, the venue, an RSVP form
 // (form id `rsvp`; replies arrive in Studio) and FAQ.

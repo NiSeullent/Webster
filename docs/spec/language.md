@@ -484,7 +484,10 @@ types MUST be constant strings.
 - **M-2 Packages.** Paths starting with `@webster/` name official libraries bundled with the compiler
   (`@webster/design/…` designs, `@webster/templates/…` templates, `@webster/ui/…` components). They are versioned
   with the compiler, never fetched from the network. Unknown package paths are `WV3016`. Third-party packages do
-  not exist in 1.0.
+  not exist in 1.0. The official theme library is `@webster/design/themes/<name>` (`import design Sunset from
+  "@webster/design/themes/sunset"`). The earlier path `@webster/themes/<name>` is a **deprecated alias** (V-6): it
+  resolves to the same module and reports `WV6004` (warning, hint: the canonical path); it MAY be removed in 2.0
+  (ADR-0800).
 - **M-3 Kinds.** `import { … }` MUST target a `.wcomp` file (or a `@webster/ui/…` package) and may import components,
   type aliases and constants; `import design X` MUST target a `.wdesign` file and name a design declared there;
   `import template T` MUST target a `.wtemplate` file and name a template declared there. A kind mismatch is `WV3045`,

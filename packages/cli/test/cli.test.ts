@@ -43,7 +43,7 @@ const BUILD_ID = 'bld_01J9Z8Q4N6V7W8X9Y0Z1A2B3C5';
 
 const OK_SRC = `webster 1.0
 
-import design Ocean from "@webster/themes/ocean"
+import design Ocean from "@webster/design/themes/ocean"
 
 site {
   title: "Test"
