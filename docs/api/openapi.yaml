@@ -8005,6 +8005,7 @@ components:
       - not_supported
       - unavailable
       - internal
+      - not_implemented
       description: Canonical error codes (docs/spec/server-modules.md §4). Clients MUST treat unknown codes as the generic
         error of the HTTP status class.
     ValidationIssue:
