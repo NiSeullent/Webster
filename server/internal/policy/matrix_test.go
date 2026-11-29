@@ -633,7 +633,10 @@ func TestMatrixProfile(t *testing.T) {
 			got, _ := e.CanViewProfile(ctx, v, owner)
 			exp, ok := row[kind]
 			if !ok {
-				exp = ProfileNone // blocked either way
+				exp = ProfileNone // blocked by the owner
+				if kind == "blocking" {
+					exp = ProfileSummary // the blocker sees the summary (to unblock), never the details
+				}
 			}
 			if got != exp {
 				t.Fatalf("profile %s/%s: %d want %d", setting, kind, got, exp)

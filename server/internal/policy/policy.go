@@ -381,13 +381,16 @@ func whoCan(setting string, rel Relation, anonymous bool) bool {
 // Profiles
 // ---------------------------------------------------------------------------------------------------------------
 
-// CanViewProfile implements the profile row of data-model.md §5.5.
+// CanViewProfile implements the profile row of data-model.md §5.5. Being blocked by the owner, or an inactive
+// owner, yields ProfileNone (404). A viewer who blocks the owner gets the summary only, so the profile can show
+// `relationship.blocking` and offer "unblock" (OpenAPI Relationship.blocking; ADR-0503). All of the blocked user's
+// content remains not found for the blocker.
 func (e *Engine) CanViewProfile(ctx context.Context, v types.Viewer, ownerID string) (ProfileAccess, error) {
 	rel, err := e.Relation(ctx, v.UserID, ownerID)
 	if err != nil {
 		return ProfileNone, err
 	}
-	if rel.Blocked() {
+	if rel.BlockedBy {
 		return ProfileNone, nil
 	}
 	if rel.Self {
@@ -399,6 +402,9 @@ func (e *Engine) CanViewProfile(ctx context.Context, v types.Viewer, ownerID str
 	}
 	if !active(st) {
 		return ProfileNone, nil
+	}
+	if rel.Blocking {
+		return ProfileSummary, nil
 	}
 	p, err := e.privacyOf(ctx, ownerID)
 	if err != nil {
