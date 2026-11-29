@@ -149,6 +149,8 @@ func TestVerifyWIRAcceptsRealProjects(t *testing.T) {
 	dirs, _ := filepath.Glob(filepath.Join(root, "samples/*"))
 	more, _ := filepath.Glob(filepath.Join(root, "server/internal/sites/sitestest/testdata/*"))
 	dirs = append(dirs, more...)
+	more, _ = filepath.Glob(filepath.Join(root, "server/internal/business/seeddata/*"))
+	dirs = append(dirs, more...)
 	for _, d := range dirs {
 		files := map[string]string{}
 		_ = filepath.Walk(d, func(p string, info os.FileInfo, err error) error {
