@@ -60,7 +60,9 @@ type Config struct {
 	RateLimitScale float64 // multiplies every limit (tests use large values); 0 disables limiting
 	UserQuotaBytes int64
 	CompileWorkers int
-	WVBinary       string // path of the `wv` CLI used by the compile sandbox (A07)
+	WVBinary       string // path of the `wv` CLI used by the compile sandbox (A07); legacy, see WVCLI
+	WVCLI          string // WEBSTER_WV_CLI: self-contained packages/cli/dist/wv.mjs run as `node <WVCLI>` (A07, ADR-0651)
+	NodeBinary     string // WEBSTER_NODE_BIN: node executable for the compile sandbox (A07)
 	ExportTTL      time.Duration
 	DeletionGrace  time.Duration
 	SeedPassword   string
@@ -145,6 +147,8 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	c.UserQuotaBytes = int64(e.int("WEBSTER_USER_QUOTA_BYTES", 2<<30))
 	c.CompileWorkers = e.int("WEBSTER_COMPILE_WORKERS", 0)
 	c.WVBinary = e.str("WEBSTER_WV_BIN", "wv")
+	c.WVCLI = e.str("WEBSTER_WV_CLI", "")
+	c.NodeBinary = e.str("WEBSTER_NODE_BIN", "node")
 	c.ExportTTL = e.dur("WEBSTER_EXPORT_TTL", 7*24*time.Hour)
 	c.DeletionGrace = e.dur("WEBSTER_DELETION_GRACE", 14*24*time.Hour)
 	c.SeedPassword = e.str("WEBSTER_SEED_PASSWORD", "")
