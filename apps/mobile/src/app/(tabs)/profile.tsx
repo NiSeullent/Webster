@@ -8,6 +8,9 @@ export default function MyProfileScreen() {
   return (
     <Screen>
       {viewer ? <ProfileView userId={viewer.id} /> : null}
+      <Button title="Business" icon="business" onPress={() => router.push('/business')} />
+      <Button title="Cart & orders" icon="business" onPress={() => router.push('/orders')} />
+      <Button title="Marketplace" icon="marketplace" onPress={() => router.push('/marketplace')} />
       <Button title="Settings" icon="settings" onPress={() => router.push('/settings')} />
     </Screen>
   );
