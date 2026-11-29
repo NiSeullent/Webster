@@ -552,6 +552,14 @@ func TestVariants(t *testing.T) {
 	if img, _ := jpeg.Decode(bytes.NewReader(body)); img == nil || img.Bounds().Dx() != 160 || img.Bounds().Dy() != 107 {
 		t.Fatalf("contain 160×160: %v", img)
 	}
+	// The Open Graph cover URL (share/og.go: w=1200&h=630&fit=cover) yields exactly the declared og:image size.
+	big := owner.Upload("/v1/media", map[string]string{"purpose": "cover"}, "big.jpg", encJPEG(solid(1600, 1200, color.RGBA{B: 200, A: 255}))).
+		Expect(http.StatusCreated).Str("id")
+	l = owner.Get("/v1/media/" + big + "/content?w=1200&h=630&fit=cover").Expect(http.StatusFound).Header.Get("Location")
+	body, _ = fetchResp(t, l)
+	if img, _ := jpeg.Decode(bytes.NewReader(body)); img == nil || img.Bounds().Dx() != 1200 || img.Bounds().Dy() != 630 {
+		t.Fatalf("og cover 1200×630: %v", img.Bounds())
+	}
 	if l, _ := get(owner, "w=4096"); locationKey(t, l) != locationKey(t, orig) {
 		t.Error("w=4096 of a 1200 px image must deliver the original (no upscaling)")
 	}

@@ -16,12 +16,13 @@ import (
 
 // Image variants for getAssetContent (ADR-0843 §2). The query (w, h, fit, format, dpr; validated by the router) is
 // normalised to a small, bounded set of variants: the pixel width ceil(w·dpr) is rounded up to the D-13.5 bucket
-// list (extended to 4096), an explicit height is kept as an aspect ratio quantised to 0.05 in [0.25, 4], and nothing
+// list (plus 1200 for Open Graph images, extended to 4096), an explicit height is kept as an aspect ratio quantised
+// to 1/40 in [0.25, 4], and nothing
 // is ever upscaled. A variant is rendered once (singleflight per key, decode slots), stored next to the original
 // under `<storage_key>.v/…` (so the owner-prefix erasure and the asset GC remove it) and delivered exactly like the
 // original: through the access check, as a signed URL or the public CDN URL.
 
-var widthBuckets = []int{160, 240, 320, 480, 640, 750, 828, 1080, 1280, 1536, 2048, 3072, 4096}
+var widthBuckets = []int{160, 240, 320, 480, 640, 750, 828, 1080, 1200, 1280, 1536, 2048, 3072, 4096}
 
 func snapBucket(px int) int {
 	for _, b := range widthBuckets {
@@ -81,7 +82,7 @@ func planVariant(q url.Values, a Asset) (variantSpec, bool) {
 	switch {
 	case qw > 0 && qh > 0:
 		ratio := float64(px(qh)) / float64(px(qw))
-		ratio = math.Max(0.25, math.Min(4, math.Round(ratio*20)/20))
+		ratio = math.Max(0.25, math.Min(4, math.Round(ratio*40)/40))
 		bw := snapBucket(px(qw))
 		bh := int(math.Round(float64(bw) * ratio))
 		if fit == "cover" {
