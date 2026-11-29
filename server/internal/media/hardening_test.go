@@ -628,11 +628,11 @@ func TestVariantRenderRacesEraseAndGC(t *testing.T) {
 			if err := w.DeleteAllOwnedBy(context.Background(), owner.ID); err != nil {
 				t.Fatal(err)
 			}
-			if n := len(objectsUnder(t, env, "assets/"+owner.ID+"/")); n != 0 {
+			if n := len(objectsUnder(t, env, "public/"+owner.ID+"/")); n != 0 {
 				t.Fatalf("%d objects right after the erase", n)
 			}
 		})
-		if objs := objectsUnder(t, env, "assets/"+owner.ID+"/"); len(objs) != 0 {
+		if objs := objectsUnder(t, env, "public/"+owner.ID+"/"); len(objs) != 0 {
 			t.Errorf("objects of the erased owner written back: %v", objs)
 		}
 	})

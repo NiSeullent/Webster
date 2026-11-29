@@ -301,13 +301,13 @@ func (m *Module) renderVariant(ctx context.Context, a Asset, s variantSpec) ([]b
 	return out, "image/" + format, nil
 }
 
-// Cache-Control of delivered objects: asset bytes never change for an id (a new upload is a new id), so public
-// objects are immutable for as long as their URL is valid; non-public objects may only be kept privately, at most
-// as long as the signed URL lives.
-const (
-	publicObjectCache  = "public, max-age=604800, immutable"
-	privateObjectCache = "private, max-age=600"
-)
+// Cache-Control of delivered objects. Asset bytes never change for an id, but a public asset can still be taken
+// down (moderation, a suspended or deleting owner, re-scoping): shared caches may keep a public object no longer than
+// the redirect that leads to it (PublicRedirectMaxAge, ADR-0822), and never as `immutable`. Non-public objects may
+// only be kept privately, at most as long as the signed URL lives.
+var publicObjectCache = fmt.Sprintf("public, max-age=%d", int(PublicRedirectMaxAge.Seconds()))
+
+const privateObjectCache = "private, max-age=600"
 
 func objectSignOpts(a Asset, contentType string) storage.SignOpts {
 	cc := privateObjectCache
