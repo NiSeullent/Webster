@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1.7
+# WEBSTER web app image (Next.js App Router, apps/web). Build context: the repository root.
+#
+#   docker build -f deploy/Dockerfile.web -t webster/web:dev .
+#
+# Requirements on apps/web (A08): package name "@webster/web", `next build` as its build script and
+# `output: "standalone"` in next.config.* — the runtime stage starts `apps/web/server.js` from the standalone output.
+# The API is reached at WEBSTER_API_URL (server side) and same-origin /v1 behind the reverse proxy (browser side).
+
+ARG NODE_VERSION=22
+
+FROM node:${NODE_VERSION}-alpine AS deps
+WORKDIR /repo
+RUN corepack enable
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc tsconfig.base.json turbo.json ./
+COPY packages/ packages/
+COPY apps/ apps/
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+
+FROM deps AS build
+ENV NEXT_TELEMETRY_DISABLED=1
+ARG WEBSTER_PUBLIC_URL=http://localhost
+ENV NEXT_PUBLIC_WEBSTER_ORIGIN=${WEBSTER_PUBLIC_URL}
+RUN pnpm turbo run build --filter=@webster/web...
+
+FROM node:${NODE_VERSION}-alpine AS runtime
+RUN apk add --no-cache tini && addgroup -S web && adduser -S -G web -H web
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build --chown=web:web /repo/apps/web/.next/standalone ./
+COPY --from=build --chown=web:web /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=web:web /repo/apps/web/public ./apps/web/public
+USER web
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "apps/web/server.js"]

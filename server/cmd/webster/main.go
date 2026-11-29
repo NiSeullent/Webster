@@ -7,6 +7,7 @@
 //	webster seed             create the demo/admin accounts (docs/ops/seed.md)
 //	webster admin ...        create-admin | grant-role | suspend | unsuspend | set-password
 //	webster jobs run <name>  run one scheduler job now
+//	webster storage export|import <dir>   mirror the bucket to/from a directory (backups)
 //	webster routes           print implemented / unimplemented operationIds
 //	webster version
 //
@@ -52,7 +53,8 @@ func main() {
 }
 
 func usage() error {
-	return errors.New("usage: webster serve | worker | migrate up|status | seed | admin <cmd> | jobs run <name> | routes | version")
+	return errors.New("usage: webster serve | worker | migrate up|status | seed | admin <cmd> | jobs run <name> | " +
+		"storage export|import <dir> | routes | version")
 }
 
 func run(args []string) error {
@@ -75,6 +77,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "migrate":
 		return migrate(ctx, cfg, args[1:])
+	case "storage":
+		return storageCmd(ctx, cfg, args[1:])
 	case "serve":
 		return serve(ctx, cfg, log, true)
 	case "worker":

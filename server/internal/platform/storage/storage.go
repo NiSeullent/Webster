@@ -175,6 +175,33 @@ func (s *S3) RemoveBucket(ctx context.Context) error {
 	return s.client.RemoveBucket(ctx, s.bucket)
 }
 
+// ObjectInfo describes a stored object.
+type ObjectInfo struct {
+	Key         string
+	Size        int64
+	ContentType string
+	ETag        string
+}
+
+// Walk calls fn for every object under prefix (backup tooling).
+func (s *S3) Walk(ctx context.Context, prefix string, fn func(ObjectInfo) error) error {
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true, WithMetadata: true}) {
+		if obj.Err != nil {
+			return obj.Err
+		}
+		ct := obj.ContentType
+		if ct == "" {
+			if st, err := s.client.StatObject(ctx, s.bucket, obj.Key, minio.StatObjectOptions{}); err == nil {
+				ct = st.ContentType
+			}
+		}
+		if err := fn(ObjectInfo{Key: obj.Key, Size: obj.Size, ContentType: ct, ETag: obj.ETag}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SafeKeyPart replaces characters that are awkward in object keys.
 func SafeKeyPart(s string) string {
 	return strings.Map(func(r rune) rune {
