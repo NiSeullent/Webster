@@ -12,8 +12,8 @@
   --studio-syn-op: var(--wui-color-text-secondary, #6b7280);
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-rows: auto auto auto 1fr;
+  display: flex;
+  flex-direction: column;
   background: var(--wui-color-bg);
   color: var(--wui-color-text);
   font: var(--wui-type-body, 14px/1.4 system-ui, sans-serif);
@@ -103,9 +103,12 @@
 }
 
 .workspace {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  overflow: hidden;
   min-width: 0;
 }
 

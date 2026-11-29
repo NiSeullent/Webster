@@ -398,7 +398,7 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
           {warnCount > 0 && <Badge tone="warning">{warnCount} warning{warnCount > 1 ? 's' : ''}</Badge>}
         </span>
       </div>
-      {preview(mode === 'visual', { w: Math.max(200, pane.w - 24), h: Math.max(300, pane.h - 64) })}
+      {preview(mode === 'visual', { w: Math.max(200, pane.w - 48), h: Math.max(300, pane.h - 110) })}
     </div>
   );
 

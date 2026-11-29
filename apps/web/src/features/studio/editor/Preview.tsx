@@ -170,27 +170,27 @@ export function Preview(props: PreviewProps): ReactNode {
       >
         <div ref={rootRef} onClickCapture={onClickCapture} className={s.deviceScreen} style={{ width: frame.w, height: frame.h, transform: `scale(${scale})` }}>
           {runtime && site ? (
-            <ViewportHost
-              key={props.siteId}
-              mode="preview"
-              site={site}
-              initialPageId={pageRef.current && site.pages.some((p) => p.id === pageRef.current) ? pageRef.current : site.pages[0]!.id}
-              handleRef={handle}
-              ariaLabel={`Preview of ${site.title}`}
-              onPageChange={(info) => {
-                if (info.pageId) {
-                  pageRef.current = info.pageId;
-                  props.onPageChange?.(info.pageId);
-                }
-              }}
-              renderPage={(page: PageKeyRef) => (
-                <div data-studio-page={page.pageId} style={{ minHeight: '100%' }}>
-                  <WebsterCanvas instance={runtime} pageKey={page.pageId} style={{ width: frame.w, minHeight: frame.h }}>
+            <WebsterCanvas instance={runtime} pageKey={pageRef.current} style={{ width: frame.w, height: frame.h }}>
+              <ViewportHost
+                key={props.siteId}
+                mode="preview"
+                site={site}
+                initialPageId={pageRef.current && site.pages.some((p) => p.id === pageRef.current) ? pageRef.current : site.pages[0]!.id}
+                handleRef={handle}
+                ariaLabel={`Preview of ${site.title}`}
+                onPageChange={(info) => {
+                  if (info.pageId) {
+                    pageRef.current = info.pageId;
+                    props.onPageChange?.(info.pageId);
+                  }
+                }}
+                renderPage={(page: PageKeyRef) => (
+                  <div data-studio-page={page.pageId}>
                     <WebsterPage instance={runtime} pageKey={page.pageId} inert={!page.current} />
-                  </WebsterCanvas>
-                </div>
-              )}
-            />
+                  </div>
+                )}
+              />
+            </WebsterCanvas>
           ) : (
             <div className={s.previewEmpty}>{result ? 'Fix the errors to see the preview.' : 'Compiling…'}</div>
           )}
