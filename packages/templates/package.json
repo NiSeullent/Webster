@@ -18,7 +18,7 @@
   "scripts": {
     "gen": "node scripts/gen-sources.mjs",
     "check": "node scripts/check.mjs",
-    "build": "node scripts/gen-sources.mjs && tsc -p tsconfig.build.json",
+    "build": "node scripts/build.mjs",
     "test": "vitest run",
     "typecheck": "node scripts/gen-sources.mjs --check && tsc -p tsconfig.json --noEmit"
   },
