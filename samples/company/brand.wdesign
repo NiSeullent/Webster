@@ -1,0 +1,22 @@
+webster 1.0
+
+import design Corporate from "@webster/themes/corporate"
+
+// Hanbit Robotics brand: the Corporate theme with the company's signal orange as accent.
+design Hanbit extends Corporate {
+  color {
+    accent: #C2410C
+    onAccent: #FFFFFF
+    primary: #0B2A4A
+    onPrimary: #FFFFFF
+  }
+
+  mode dark {
+    color {
+      accent: #FB923C
+      onAccent: #2A1206
+      primary: #7DB3E8
+      onPrimary: #06192C
+    }
+  }
+}

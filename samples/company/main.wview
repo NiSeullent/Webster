@@ -1,0 +1,127 @@
+webster 1.0
+
+import design Hanbit from "./brand.wdesign"
+
+import template Company from "@webster/templates/company"
+
+// Sample "company" (enterprise): Hanbit Robotics, built from the official Company template with its own brand
+// design and an extra "Product" page (seeded for juno.choi).
+site {
+  title: "Hanbit Robotics"
+  description: "물류 로봇으로 사람의 일을 가볍게 · Warehouse robots that lighten human work"
+  kind: business
+  design: Hanbit
+  tags: ["company", "robotics", "careers"]
+  template: Company(
+    name: "Hanbit Robotics",
+    mission: "사람의 일을 가볍게 하는 로봇",
+    summary: "중소 물류센터를 위한 자율주행 운반 로봇을 만듭니다. Autonomous carts for small warehouses.",
+    email: "hello@hanbit.example",
+    phone: "031-000-0000",
+    address: "경기 성남시 분당구 판교로 00",
+  )
+}
+
+fill figures = [
+  { value: "120+", label: "물류센터 warehouses" },
+  { value: "38%", label: "걷는 거리 감소" },
+  { value: "64", label: "people" },
+  { value: "2019", label: "founded" },
+]
+
+fill offerings = [
+  {
+    icon: "zap",
+    title: "Hanbit Cart",
+    text: "선반 사이를 스스로 다니는 운반 로봇. 설치는 하루면 끝나요.",
+  },
+  { icon: "map", title: "Fleet OS", text: "로봇 50대까지 한 화면에서 관리하는 웹 콘솔." },
+  { icon: "users", title: "Onsite team", text: "도입 첫 달은 엔지니어가 현장에 상주해요." },
+  {
+    icon: "award",
+    title: "Safety first",
+    text: "KC·CE 인증, 사람을 감지하면 0.3초 안에 정지.",
+  },
+]
+
+fill history = [
+  { date: "2026", title: "Series B · 일본 진출", text: "누적 투자 320억 원, 오사카 첫 고객" },
+  { date: "2024", title: "Fleet OS 2.0", text: "로봇 50대 동시 관제" },
+  { date: "2023", title: "100번째 물류센터", text: "이천 냉장 물류센터 도입" },
+  { date: "2019", title: "창업", text: "판교의 작은 차고에서 시작" },
+]
+
+fill team = [
+  { name: "박서연 Seoyeon Park", role: "CEO", bio: "물류센터 현장 엔지니어 5년." },
+  { name: "Daniel Cho", role: "CTO", bio: "자율주행 연구 15년." },
+  { name: "최준오 Juno Choi", role: "Frontend lead", bio: "Fleet OS 웹 콘솔을 만듭니다." },
+  { name: "Aiko Tanaka", role: "Japan GM" },
+]
+
+fill openings = [
+  {
+    title: "Robotics Software Engineer",
+    team: "Autonomy",
+    place: "Pangyo",
+    kind: "Full-time",
+  },
+  {
+    title: "Field Service Engineer",
+    team: "Operations",
+    place: "Incheon",
+    kind: "Full-time",
+  },
+  {
+    title: "Product Designer",
+    team: "Fleet OS",
+    place: "Pangyo / Hybrid",
+    kind: "Full-time",
+  },
+]
+
+fill socials = [
+  {
+    kind: "linkedin",
+    url: "https://linkedin.com/company/webster",
+    label: "LinkedIn",
+  },
+  { kind: "youtube", url: "https://youtube.com/@webster", label: "YouTube" },
+]
+
+page product "Product" {
+  Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+    Text(variant: label, color: $color.accent) { "PRODUCT" }
+    Heading(level: 2) { "Hanbit Cart H2" }
+    Text(variant: lead, color: $color.muted) {
+      "최대 300kg, 8시간 연속 운행, 15분 고속 충전."
+    }
+    Grid(columns: 2, gap: $space.md) {
+      Card(variant: filled, padding: $space.md) {
+        Stat(value: "300kg", label: "payload")
+      }
+      Card(variant: filled, padding: $space.md) {
+        Stat(value: "8h", label: "runtime")
+      }
+      Card(variant: filled, padding: $space.md) {
+        Stat(value: "1.5m/s", label: "speed")
+      }
+      Card(variant: filled, padding: $space.md) {
+        Stat(value: "15min", label: "fast charge")
+      }
+    }
+    Accordion {
+      AccordionItem(title: "설치는 어떻게 하나요?") {
+        Text { "바닥 공사 없이 QR 마커만 붙이면 됩니다. 평균 하루." }
+      }
+      AccordionItem(title: "기존 WMS와 연동되나요?") {
+        Text { "주요 WMS 8종과 API로 연동돼요." }
+      }
+    }
+    Button(
+      label: "도입 상담 · Talk to sales",
+      variant: primary,
+      full: true,
+      on tap: navigate contact,
+    )
+  }
+}

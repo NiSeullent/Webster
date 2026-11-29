@@ -115,7 +115,7 @@ component OpeningList(openings: list<Opening>, applyPage: string = "") {
       icon: "briefcase",
     )
   } else {
-    List(marker: none, gap: $space.sm) {
+    List(marker: "none", gap: $space.sm) {
       for o in openings key o.title {
         ListItem(icon: "briefcase") {
           Text(weight: bold) { o.title }

@@ -1,0 +1,104 @@
+webster 1.0
+
+import design Dawn from "./run.wdesign"
+
+// Sample "story": a five-page story (kind story, 24 hours) by taeyang.kang — the running club's first 10K.
+// Every page is one full canvas; swipe up to turn the page.
+site {
+  title: "새벽 10K · Our first 10K"
+  description: "러닝 크루 '한강 새벽반'의 첫 10K 레이스"
+  kind: story
+  storyHours: 24
+  design: Dawn
+  tags: ["running", "story", "hanriver"]
+}
+
+type Split = { km: string, pace: string, note: string }
+
+const splits: list<Split> = [
+  { km: "0–2", pace: "5'48\"", note: "다들 신나서 너무 빨랐다" },
+  { km: "2–5", pace: "6'05\"", note: "반포대교 아래 바람" },
+  { km: "5–8", pace: "6'12\"", note: "물 마시고 다시 힘" },
+  { km: "8–10", pace: "5'40\"", note: "마지막은 전력 질주" },
+]
+
+state { cheered: int = 0 }
+
+page start "05:30" {
+  Section(
+    fill: viewport,
+    background: $color.primary,
+    justify: center,
+    gap: $space.lg,
+  ) {
+    Text(variant: label, color: $color.onPrimary) { "STORY · 한강 새벽반" }
+    Heading(level: 1, textStyle: $type.display, color: $color.onPrimary) {
+      "새벽 5시 30분"
+    }
+    Text(variant: lead, color: $color.onPrimary) {
+      "알람이 울리기 전에 눈이 떠졌다. 오늘은 우리 크루의 첫 10K 레이스."
+    }
+    NextHint(label: "출발", color: $color.onPrimary)
+  }
+}
+
+page warmup "Warm-up" {
+  Section(
+    fill: viewport,
+    background: $color.surfaceAlt,
+    justify: center,
+    gap: $space.lg,
+  ) {
+    Text(textStyle: $type.display) { "🏃‍♀️🏃🏃‍♂️" }
+    Heading(level: 2) { "12명이 모였다" }
+    Text(variant: lead) { "여의도 물빛광장. 스트레칭을 하면서 서로의 목표 기록을 털어놓았다." }
+    Progress(value: 0.0, label: "0 km", tone: info, showValue: false)
+  }
+}
+
+page race "The race" {
+  Section(fill: viewport, justify: center, gap: $space.md) {
+    Heading(level: 2) { "구간 기록 · Splits" }
+    Timeline(gap: $space.sm) {
+      for s in splits key s.km {
+        TimelineItem(title: "{s.km} km · {s.pace}", tone: accent) {
+          Text(variant: small, color: $color.muted) { s.note }
+        }
+      }
+    }
+    Progress(value: 1.0, label: "10 km", tone: success, showValue: true)
+  }
+}
+
+page finish "Finish" {
+  Section(
+    fill: viewport,
+    background: $color.secondary,
+    justify: center,
+    gap: $space.lg,
+  ) {
+    Text(textStyle: $type.display, color: $color.onSecondary) { "59:47" }
+    Heading(level: 2, color: $color.onSecondary) { "전원 완주!" }
+    Text(variant: lead, color: $color.onSecondary) {
+      "막내 소라는 첫 10K를 1시간 안에 들어왔다. 결승선에서 다 같이 울었다."
+    }
+    Button(
+      label: cheered > 0 ? "응원 {cheered}번 보냈어요" : "응원하기 👏",
+      variant: secondary,
+      on tap: set cheered = cheered + 1,
+    )
+  }
+}
+
+page ahead "Next" {
+  Section(fill: viewport, justify: center, gap: $space.lg) {
+    Heading(level: 2) { "다음 목표: 하프 마라톤" }
+    Text(color: $color.muted) { "매주 화·목 05:30 여의도. 누구나 함께 달려요." }
+    ReactionBar(target: site)
+    Row(gap: $space.sm) {
+      FollowButton
+      ShareButton(target: story, label: "스토리 공유")
+    }
+    Button(label: "처음부터 · Replay", variant: ghost, on tap: navigate first)
+  }
+}
