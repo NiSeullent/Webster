@@ -130,7 +130,7 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
   );
 }
 
-function BookingSheet({ service, viaSite, onClose }: { service: Schema<'Service'>; viaSite?: string; onClose: () => void }) {
+export function BookingSheet({ service, viaSite, onClose }: { service: Schema<'Service'>; viaSite?: string; onClose: () => void }) {
   const toast = useToast();
   const range = useMemo(() => {
     const from = new Date(Date.now() + 60 * 60 * 1000);
@@ -282,7 +282,16 @@ function CartCard({ cart, onChange }: { cart: Schema<'Cart'>; onChange: (c: Sche
       setConfirm(false);
       toast({ message: r.status === 'completed' ? 'Order placed and paid' : 'Order placed · complete the payment', tone: 'success' });
       if (r.payment.next_action?.type === 'redirect' && r.payment.next_action.url) window.location.assign(r.payment.next_action.url);
+      else if (r.status === 'pending') router.push(`/payments/${r.payment.id}`); // the provider settles it later
       else router.push(`/orders/${r.order.id}`);
+    } else {
+      // Stock or prices may have changed since the list was loaded: show the cart as the server has it now.
+      try {
+        const fresh = await browserApi().call('getCart', { path: { cartId: cart.id } });
+        onChange(fresh.items.length ? fresh : null);
+      } catch {
+        // the error of the checkout is already shown in the sheet
+      }
     }
   }
 
@@ -297,7 +306,7 @@ function CartCard({ cart, onChange }: { cart: Schema<'Cart'>; onChange: (c: Sche
           {cart.items.map((it) => (
             <li key={it.id} className={s.between}>
               <span style={{ minWidth: 0 }}>
-                <span className={s.h3}>{it.product.title}</span>
+                <Link href={`/products/${it.product.id}`} className={s.h3}>{it.product.title}</Link>
                 {it.variant_name ? <span className={s.muted}> · {it.variant_name}</span> : null}
                 <br />
                 <span className={`${s.muted} ${s.small}`}>{money(it.unit_price)} each{!it.available ? ' · not available' : ''}</span>
@@ -380,16 +389,15 @@ export function OrdersScreen() {
             {bookings.items.map((b) => (
               <ListRow
                 key={b.id}
+                href={`/services/${b.service.id}`}
                 icon="story"
                 title={b.service.title}
                 subtitle={`${b.slot_start ? new Date(b.slot_start).toLocaleString() : 'Time to be proposed'}${b.owner_note ? ` · “${b.owner_note}”` : ''}`}
-                trailing={
-                  <span className={s.row}>
-                    <Badge tone={b.status === 'confirmed' ? 'success' : b.status === 'requested' ? 'warning' : 'neutral'}>{b.status}</Badge>
-                    {(b.status === 'requested' || b.status === 'confirmed') && (
-                      <Button size="sm" variant="ghost" onClick={async () => { const r = await cancel.run(b.id); if (r) bookings.setItems((xs) => xs.map((x) => (x.id === b.id ? r : x))); }}>Cancel</Button>
-                    )}
-                  </span>
+                trailing={<Badge tone={b.status === 'confirmed' ? 'success' : b.status === 'requested' ? 'warning' : 'neutral'}>{b.status}</Badge>}
+                actions={
+                  b.status === 'requested' || b.status === 'confirmed' ? (
+                    <Button size="sm" variant="ghost" aria-label={`Cancel booking of ${b.service.title}`} onClick={async () => { const r = await cancel.run(b.id); if (r) bookings.setItems((xs) => xs.map((x) => (x.id === b.id ? r : x))); }}>Cancel</Button>
+                  ) : undefined
                 }
               />
             ))}
@@ -430,7 +438,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
               <ul className={s.stack} style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label="Items">
                 {o.items.map((i, n) => (
                   <li key={n} className={s.between}>
-                    <span>{i.title} × {i.quantity}</span>
+                    <span>{i.product_id ? <Link href={`/products/${i.product_id}`}>{i.title}</Link> : i.title} × {i.quantity}</span>
                     <span className={s.price}>{money(i.line_total)}</span>
                   </li>
                 ))}

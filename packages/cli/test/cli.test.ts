@@ -2,9 +2,11 @@
  * End-to-end tests of the built, self-contained binary (dist/wv.mjs): every test spawns `node wv.mjs …` from a
  * temporary directory outside the workspace, so nothing resolves from node_modules at runtime.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -345,5 +347,64 @@ describe('self-contained build', () => {
     expect(text).not.toMatch(/\bimport\(\s*["'](@webster\/|fflate)/);
     expect(text).not.toMatch(/\brequire\(\s*["'](@webster\/|fflate)/);
     expect(readdirSync(join(work, 'bin'))).toEqual(['wv.mjs']);
+  });
+});
+
+describe('pages (listSitePages)', () => {
+  /** Runs wv asynchronously: the stub API below lives in this process, so spawnSync would block it. */
+  function runAsync(args: string[], env: Record<string, string>): Promise<Run> {
+    return new Promise((done) => {
+      const c = spawn(process.execPath, [wv, ...args], { cwd: work, env: { PATH: process.env.PATH ?? '', ...env } });
+      let out = '';
+      let err = '';
+      c.stdout.on('data', (d: Buffer) => (out += d.toString()));
+      c.stderr.on('data', (d: Buffer) => (err += d.toString()));
+      c.on('close', (code) => done({ code, out, err }));
+    });
+  }
+
+  it('prints the published page index of a site, with the token of `wv login` for that server', async () => {
+    const seen: Array<{ url: string; auth: string | undefined }> = [];
+    const server = createServer((req, res) => {
+      seen.push({ url: req.url ?? '', auth: req.headers.authorization });
+      if (req.method === 'GET' && req.url === `/v1/sites/${SITE_ID}/pages`) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          items: [
+            { id: 'pg_2', key: 'about', slug: 'about', title: 'About', position: 1, hidden: false, url: `http://x/s/${SITE_ID}/about`, moderated: true },
+            { id: 'pg_1', key: 'home', slug: 'home', title: 'Home', position: 0, hidden: false, url: `http://x/s/${SITE_ID}/home` },
+          ],
+        }));
+        return;
+      }
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 'not_found', message: 'Not found.', details: {} } }));
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const cfg = mkdtempSync(join(tmpdir(), 'wv-cfg-'));
+    writeFileSync(join(cfg, 'credentials.json'), JSON.stringify({ server: origin, token: 'wst_test', user: { id: 'usr_1', handle: 'me' }, savedAt: '' }));
+    try {
+      const text = await runAsync(['pages', '--site', SITE_ID, '--server', origin], { WV_CONFIG_DIR: cfg });
+      expect(text.err).toBe('');
+      expect(text.code).toBe(0);
+      expect(text.out.split('\n')[0]).toMatch(/^home\s+Home\s+http:\/\/x\/s\/.+\/home$/);
+      expect(text.out).toMatch(/about\s+About .*\(removed by moderation\)/);
+      expect(seen[0]).toEqual({ url: `/v1/sites/${SITE_ID}/pages`, auth: 'Bearer wst_test' });
+
+      const j = await runAsync(['pages', '--site', SITE_ID, '--server', origin, '--json'], { WV_CONFIG_DIR: cfg });
+      expect(j.code).toBe(0);
+      expect(json<{ ok: boolean; pages: Array<{ slug: string }> }>(j).pages.map((x) => x.slug)).toEqual(['home', 'about']);
+
+      const missing = await runAsync(['pages', '--site', 'sit_01J9Z8Q4N6V7W8X9Y0Z1A2B3C9', '--server', origin], { WV_CONFIG_DIR: cfg });
+      expect(missing.code).toBe(1);
+      expect(missing.err).toMatch(/wv pages: 404 not_found/);
+
+      const noSite = await runAsync(['pages', '--server', origin], { WV_CONFIG_DIR: cfg });
+      expect(noSite.code).toBe(2);
+    } finally {
+      server.close();
+      rmSync(cfg, { recursive: true, force: true });
+    }
   });
 });

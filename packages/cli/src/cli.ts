@@ -81,6 +81,7 @@ Usage:
   wv publish [dir] [--site <sit_…>] [--create] [--title <t>] [--message <m>]
         [--visibility public|unlisted|followers|friends|private] [--confirm] [--json]
                                                            sync files, save a version, publish (asks for confirmation)
+  wv pages [dir] [--site <sit_…>] [--server <url>] [--json] list the published pages of a site (title, slug, URL)
   wv version [--json]
 
 Exit codes: 0 ok, 1 diagnostics with errors (or verification failed), 2 usage, 3 internal error.
@@ -125,6 +126,8 @@ export async function main(argv: readonly string[], io: Io = processIo()): Promi
         return await logout(rest, io);
       case 'publish':
         return await publish(rest, io);
+      case 'pages':
+        return await pages(rest, io);
       default:
         throw new UsageError(`unknown command "${cmd}"`);
     }
@@ -758,6 +761,46 @@ async function publish(argv: readonly string[], io: Io): Promise<ExitCode> {
   } catch (e) {
     if (json) io.out(JSON.stringify({ ok: false, siteId: siteId ?? null, error: describeError(e) }) + '\n');
     else io.err(`wv publish: ${describeError(e)}\n`);
+    return EXIT.diagnostics;
+  }
+}
+
+/**
+ * `wv pages`: the published page index of a site (listSitePages) — what visitors can open after `wv publish`, with
+ * each page's public URL. Signed in (`wv login`) to the same server, the owner also sees the pages that moderation
+ * removed from everyone else (marked). The site is --site, else the project's .webster.json link.
+ */
+async function pages(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, { bool: ['json'], value: ['site', 'server'] });
+  if (helpOnly(p, io)) return EXIT.ok;
+  if (p.positional.length > 1) throw new UsageError('usage: wv pages [dir] [--site <sit_…>]');
+  const { client, describeError, normalizeServer, readCredentials, readLink } = await import('./remote.js');
+  const creds = readCredentials();
+  const link = readLink(p.positional[0] ?? '.');
+  const explicit = str(p, 'server');
+  const server = explicit ? normalizeServer(explicit) : (link?.server ?? creds?.server);
+  if (!server) throw new UsageError('no server: pass --server <url>, or run `wv login` first');
+  const siteId = str(p, 'site') ?? (link && link.server === server ? link.siteId : undefined);
+  if (!siteId) throw new UsageError('no site: pass --site <sit_…> (or run it in a project published with `wv publish`)');
+  const token = creds && creds.server === server ? creds.token : undefined;
+  const json = has(p, 'json');
+  try {
+    const r = await client(server, token).call('listSitePages', { path: { siteId } });
+    const items = [...r.items].sort((a, b) => a.position - b.position);
+    if (json) {
+      io.out(JSON.stringify({ ok: true, siteId, pages: items }) + '\n');
+      return EXIT.ok;
+    }
+    if (items.length === 0) io.out(`${siteId}: no published pages\n`);
+    const w = Math.max(4, ...items.map((x) => x.slug.length));
+    for (const x of items) {
+      const flags = [x.hidden ? 'hidden' : '', x.moderated ? 'removed by moderation' : ''].filter(Boolean).join(', ');
+      io.out(`${x.slug.padEnd(w)}  ${x.title}  ${x.url}${flags ? `  (${flags})` : ''}\n`);
+    }
+    return EXIT.ok;
+  } catch (e) {
+    if (json) io.out(JSON.stringify({ ok: false, siteId, error: describeError(e) }) + '\n');
+    else io.err(`wv pages: ${describeError(e)}\n`);
     return EXIT.diagnostics;
   }
 }
