@@ -16,6 +16,7 @@ import (
 	"webster/server/internal/platform/scheduler"
 	"webster/server/internal/platform/types"
 	"webster/server/internal/policy"
+	"webster/server/internal/share"
 	"webster/server/internal/users"
 )
 
@@ -39,6 +40,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Reader](d.Registry, "guestbook", m)
 	kernel.Provide[Provisioner](d.Registry, "guestbook", m)
 	kernel.Provide[users.GuestbookLookup](d.Registry, "guestbook", m)
+	kernel.Provide[share.SiteGuestbookSource](d.Registry, "guestbook", m) // share.go
 	// Replaces the bootstrap provisioner of the same name: the user guestbook is created with the account.
 	d.Hooks.SetUserProvisioner("guestbook.user", func(ctx context.Context, tx db.Querier, userID string) error {
 		_, err := m.EnsureForUser(ctx, tx, userID)

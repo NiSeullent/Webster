@@ -65,7 +65,7 @@ type Reader interface {
 }
 
 // FollowerSource lists followers (and friends) of a user for "a followed user published a site" notifications.
-// Consumer-side contract (M-1.3) provided by social (A05); internal/bootstrap installs a read-only default.
+// Consumer-side contract (M-1.3) satisfied by social.Graph (A05), which notify looks up in Wire.
 type FollowerSource interface {
 	// FollowerIDs returns up to limit ids of users following userID (or befriended with them) with id > after,
 	// ordered by id.

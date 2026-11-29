@@ -15,6 +15,7 @@ import (
 	"webster/server/internal/platform/httpx"
 	"webster/server/internal/platform/pdata"
 	"webster/server/internal/platform/types"
+	"webster/server/internal/share"
 	"webster/server/internal/sites"
 	"webster/server/internal/users"
 )
@@ -73,6 +74,9 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 	}
 	if m.payments, err = kernel.MustLookup[business.Payments](d.Registry); err != nil {
 		return err
+	}
+	if reg, ok := kernel.Lookup[share.TargetRegistry](d.Registry); ok {
+		reg.AddShareTarget("listing", listingTarget{m})
 	}
 	return nil
 }

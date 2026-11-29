@@ -13,6 +13,7 @@ import (
 	"webster/server/internal/platform/pdata"
 	"webster/server/internal/platform/scheduler"
 	"webster/server/internal/privacy"
+	"webster/server/internal/share"
 	"webster/server/internal/sites"
 	"webster/server/internal/social"
 	"webster/server/internal/users"
@@ -45,6 +46,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Stats](d.Registry, "feed", m)
 	kernel.Provide[Cards](d.Registry, "feed", m)
 	kernel.Provide[Catalog](d.Registry, "feed", m)
+	kernel.Provide[share.SiteCountsSource](d.Registry, "feed", m) // share.go
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "feed", F: m.exportUser})
 	d.Hooks.AddEraser(pdata.EraserFunc{N: "feed.cache", F: m.eraseUser})
 	return m, nil

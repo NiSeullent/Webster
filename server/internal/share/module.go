@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"webster/server/internal/compile"
+	"webster/server/internal/dm"
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
 	"webster/server/internal/platform/bus"
@@ -53,6 +54,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 		meta: newLRU[buildMeta](1024), cards: newLRU[cardImage](256)}
 	kernel.Provide[Links](d.Registry, "share", m)
 	kernel.Provide[TargetRegistry](d.Registry, "share", m)
+	kernel.Provide[dm.ShareTargets](d.Registry, "share", m) // replaces the bootstrap default (dmtargets.go)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "share", F: m.exportUser})
 	return m, nil
 }
