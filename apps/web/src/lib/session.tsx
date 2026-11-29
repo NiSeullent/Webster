@@ -21,6 +21,12 @@ const Ctx = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ initialViewer, children }: { initialViewer: Viewer | null; children: ReactNode }) {
   const [viewer, setViewer] = useState<Viewer | null>(initialViewer);
+  // The provider lives in the root layout: adopt a new server-side viewer after router.refresh() (login / logout).
+  const [seen, setSeen] = useState(initialViewer);
+  if (initialViewer !== seen) {
+    setSeen(initialViewer);
+    setViewer(initialViewer);
+  }
   const router = useRouter();
   const refresh = useCallback(async () => {
     try {
