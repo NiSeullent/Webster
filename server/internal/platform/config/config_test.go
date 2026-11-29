@@ -23,7 +23,8 @@ func TestDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("production defaults: %+v %v", p, err)
 	}
 	for _, bad := range []map[string]string{{"WEBSTER_NAMESPACE": "A-04"}, {"WEBSTER_DB_MAX_CONNS": "many"},
-		{"WEBSTER_TRUSTED_PROXIES": "not-a-cidr"}, {"WEBSTER_ENV": "staging"}, {"WEBSTER_RUN_WORKERS": "perhaps"}} {
+		{"WEBSTER_TRUSTED_PROXIES": "not-a-cidr"}, {"WEBSTER_ENV": "staging"}, {"WEBSTER_RUN_WORKERS": "perhaps"},
+		{"WEBSTER_COMPILE_ISOLATION": "off"}} {
 		if _, err := load(bad); err == nil {
 			t.Fatalf("accepted %v", bad)
 		}

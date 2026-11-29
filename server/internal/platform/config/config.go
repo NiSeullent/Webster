@@ -63,6 +63,9 @@ type Config struct {
 	WVBinary       string // path of the `wv` CLI used by the compile sandbox (A07); legacy, see WVCLI
 	WVCLI          string // WEBSTER_WV_CLI: self-contained packages/cli/dist/wv.mjs run as `node <WVCLI>` (A07, ADR-0651)
 	NodeBinary     string // WEBSTER_NODE_BIN: node executable for the compile sandbox (A07)
+	// CompileIsolation (WEBSTER_COMPILE_ISOLATION): "require" (default) refuses to compile without the seccomp filter
+	// and node's permission model; "best-effort" is an explicit operator override (ADR-0832, docs/ops/compile-sandbox.md).
+	CompileIsolation string
 	// Studio AI Mode (A07b, ADR-0653). AIProvider: "local" (built-in deterministic generator, default) or
 	// "anthropic" (Claude via the Messages API; needs AIAPIKey).
 	AIProvider    string
@@ -163,6 +166,7 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	c.WVBinary = e.str("WEBSTER_WV_BIN", "wv")
 	c.WVCLI = e.str("WEBSTER_WV_CLI", "")
 	c.NodeBinary = e.str("WEBSTER_NODE_BIN", "node")
+	c.CompileIsolation = strings.ToLower(e.str("WEBSTER_COMPILE_ISOLATION", "require"))
 	c.AIProvider = strings.ToLower(e.str("WEBSTER_AI_PROVIDER", "local"))
 	c.AIAPIKey = e.str("WEBSTER_AI_API_KEY", "")
 	c.AIModel = e.str("WEBSTER_AI_MODEL", "claude-opus-5-5")
@@ -184,6 +188,9 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	case "development", "test", "production":
 	default:
 		e.fail("WEBSTER_ENV must be development, test or production")
+	}
+	if c.CompileIsolation != "require" && c.CompileIsolation != "best-effort" {
+		e.fail("WEBSTER_COMPILE_ISOLATION must be require or best-effort")
 	}
 	if c.LogFormat != "json" && c.LogFormat != "text" {
 		e.fail("WEBSTER_LOG_FORMAT must be json or text")

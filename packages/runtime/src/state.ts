@@ -8,7 +8,7 @@
 import { RUNTIME_LIMITS } from '@webster/wir';
 import { EvalFault } from './diagnostics.js';
 import type { StateAccess } from './eval.js';
-import { isList, isRecord, type Value } from './values.js';
+import { isList, isRecord, setField, type Value } from './values.js';
 
 export type StoreKind = 'site' | 'page' | 'comp' | 'ui';
 
@@ -171,7 +171,7 @@ export function updateAtPath(root: Value, path: ReadonlyArray<string | number>, 
   }
   if (!isRecord(root)) throw new PathError('field of a non-record');
   const copy: Record<string, Value> = { ...root };
-  copy[head!] = updateAtPath(Object.prototype.hasOwnProperty.call(root, head!) ? root[head!]! : null, rest, fn);
+  setField(copy, head!, updateAtPath(Object.prototype.hasOwnProperty.call(root, head!) ? root[head!]! : null, rest, fn));
   return copy;
 }
 

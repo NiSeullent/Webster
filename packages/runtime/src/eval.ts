@@ -19,6 +19,7 @@ import {
   isRecord,
   isTagged,
   length,
+  setField,
   strValue,
   valueEquals,
   type Value,
@@ -309,7 +310,7 @@ export function evaluate(e: WirExpr, env: Env, ctx: EvalContext): Value {
     }
     case 'rec': {
       const out: Record<string, Value> = {};
-      for (const [k, x] of Object.entries(e.fields)) out[k] = evaluate(x, env, ctx);
+      for (const [k, x] of Object.entries(e.fields)) setField(out, k, evaluate(x, env, ctx));
       return out;
     }
     case 'str': {

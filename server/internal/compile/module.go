@@ -58,7 +58,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	m := &Module{d: d, log: d.Logger("compile"), SlotWait: 20 * time.Second, inflight: map[string]int{},
 		manCache: map[string]Manifest{}}
 	m.sb = NewSandbox(SandboxConfig{Node: d.Config.NodeBinary, CLI: LocateCLI(d.Config.WVCLI, d.Config.WVBinary),
-		Workers: d.Config.CompileWorkers, Log: m.log})
+		Workers: d.Config.CompileWorkers, Isolation: d.Config.CompileIsolation, Log: m.log})
 	kernel.Provide[Service](d.Registry, "compile", m)
 	kernel.Provide[Reader](d.Registry, "compile", m)
 	kernel.Provide[Purger](d.Registry, "compile", m)
@@ -71,7 +71,17 @@ func (m *Module) Name() string { return "compile" }
 // Wire looks up the sites module.
 func (m *Module) Wire(d *kernel.Deps) (err error) {
 	m.sites, err = kernel.MustLookup[Sites](d.Registry)
-	return err
+	if err != nil {
+		return err
+	}
+	if d.Config.Production() {
+		// Production refuses to start rather than compile untrusted sources in a sandbox that the isolation policy
+		// rejects (ADR-0832); development and tests probe lazily on the first compile.
+		if _, err := m.sb.Info(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close removes the sandbox directory.

@@ -60,7 +60,6 @@ template Gallery(
               height: 72px,
               radius: $radius.md,
               background: w.swatch,
-              label: w.title,
             )
           }
         }

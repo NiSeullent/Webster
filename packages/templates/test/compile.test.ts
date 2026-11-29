@@ -4,6 +4,30 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '@webster/design';
 import { LIBRARIES, LIBRARY_SOURCES, STARTER_SOURCES, TEMPLATES, TEMPLATE_SOURCES, TEMPLATE_STDLIB, catalogSlots, personalizeStarter } from '../src/index.js';
 import { ROOT, compileMain, errors, fixture } from './helpers.js';
+import { COMPONENTS } from '@webster/components';
+
+const REGISTRY = new Map(COMPONENTS.map((c) => [c.name, { props: new Set(c.props.map((p) => p.name)), events: new Set(c.events.map((e) => e.name)) }]));
+
+function registryViolations(wir: unknown): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown, path: string): void => {
+    if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}/${i}`));
+    else if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      if (o.n === 'el' && typeof o.type === 'string') {
+        const spec = REGISTRY.get(o.type);
+        if (!spec) out.push(`${path}: unknown component ${o.type}`);
+        else {
+          for (const k of Object.keys((o.props as object) ?? {})) if (!spec.props.has(k)) out.push(`${path}: ${o.type}.${k}`);
+          for (const k of Object.keys((o.on as object) ?? {})) if (!spec.events.has(k)) out.push(`${path}: ${o.type} on ${k}`);
+        }
+      }
+      for (const [k, x] of Object.entries(o)) walk(x, `${path}/${k}`);
+    }
+  };
+  walk(wir, '');
+  return out;
+}
 
 describe('catalog', () => {
   it('has at least ten templates with distinct themes and three libraries', () => {
@@ -58,6 +82,10 @@ describe('every starter compiles with the real compiler', () => {
       expect(r.wir!.site.kind).toBe(t.kind);
       // The first page starts with a full-canvas Section (vertical-first, WV4201 never fires).
       expect(r.diagnostics.some((d) => d.code === 'WV4201')).toBe(false);
+      // The compiler does not report diagnostics inside stdlib (template) code, so check the output directly: every
+      // system component uses only registry props and events (the runtime drops others; the server's WIR
+      // verification rejects them, ADR-0833). Found by A10: gallery's swatch Box had an unknown `label`.
+      expect(registryViolations(r.wir)).toEqual([]);
     });
   }
 

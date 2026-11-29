@@ -1112,6 +1112,7 @@ Exceeding a limit is an error and stops code generation.
 | WIR limits (wir.md §10: node depth 64, expression depth 64, 200 000 total nodes, 16 MiB uncompressed) | — | WV5010 |
 | User components per project | 500 | WV5011 |
 | Identifier length | 128 code points | WV5012 |
+| Diagnostics per compilation (all files) | 1 000; the rest is summarised by one diagnostic | WV5013 |
 | Static loop unrolling | none — loops are always executed at runtime | — |
 
 Runtime limits (`RUNTIME_LIMITS`; runtime.md §4.4, R-5.6, §6.1): 10 000 statements per handler segment, call/emit
@@ -1126,8 +1127,10 @@ depth 32, lists 10 000 elements, strings 1 MiB, 100 000 evaluation steps per ren
 Every diagnostic is a `Diagnostic` (`packages/wir/src/types.ts`):
 `{ code, severity: "error" | "warning" | "info", message, file, range: { start: {line, col, offset}, end }, hint? }`.
 Messages are English, use backticks for code, contain no source text longer than 80 characters, and never contain
-secrets. The compiler MUST report all errors it can recover from (it SHOULD continue after syntax errors by skipping
-to the next `SEP` or closing delimiter) and MUST sort diagnostics by file, then offset. Codes are stable: a code's
+secrets. The compiler MUST report all errors it can recover from, up to 1 000 diagnostics per compilation; further
+ones are summarised by a single `WV5013` that is an error when at least one dropped diagnostic was an error and a
+warning otherwise, so the outcome never changes (§13; A10 ADR-0834). It SHOULD continue after syntax errors by skipping
+to the next `SEP` or closing delimiter, and MUST sort diagnostics by file, then offset. Codes are stable: a code's
 meaning MUST NOT change within major version 1.
 
 ### 14.2 Registry
@@ -1266,6 +1269,7 @@ version. `{x}` marks message parameters.
 | WV5010 | error | generated WIR exceeds {limit} |
 | WV5011 | error | project has more than 500 components |
 | WV5012 | error | identifier longer than 128 characters |
+| WV5013 | error | too many diagnostics; {count} more not reported (a warning when no error was dropped) |
 | WV6001 | error | language version {version} is not supported (supported major: {major}) |
 | WV6002 | error | language version {version} is newer than this compiler ({supported}); update WEBSTER |
 | WV6003 | info | project mixes language versions {versions}; compiling as {effective} |

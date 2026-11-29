@@ -37,7 +37,7 @@ import { uiLang, type UiLang } from './i18n.js';
 import { PageRenderer, deepEqualRender, type HandlerEntry, type Instance, type RenderStats, type SocialSnapshot } from './render.js';
 import { StateStore, type Transaction } from './state.js';
 import type { UrlPolicyOptions } from './url.js';
-import { canonicalJson, fromJson, utf8Length, type Value, type ValueRecord } from './values.js';
+import { canonicalJson, fromJson, setField, utf8Length, type Value, type ValueRecord } from './values.js';
 
 export const RUNTIME_VERSION = '1.0.0';
 export const SNAPSHOT_MAX_BYTES = 64 * 1024;
@@ -802,7 +802,7 @@ export class WebsterRuntime implements RuntimeInstance {
     if (!this.doc || this.status === 'failed' || this.status === 'disposed') return null;
     const obj = (m: Map<string, Value>): Record<string, Value> => {
       const o: Record<string, Value> = {};
-      for (const [k, v] of m) if (!k.startsWith('\u0000')) o[k] = v;
+      for (const [k, v] of m) if (!k.startsWith('\u0000')) setField(o, k, v);
       return o;
     };
     const pages: Record<string, Value> = {};
@@ -859,7 +859,7 @@ export class WebsterRuntime implements RuntimeInstance {
       if (o.$t === 'asset') return [...this.assets.values()].find((v) => (v as { ref?: string }).ref === o.ref) ?? null;
       if (typeof o.$t === 'string') return fromJson(o);
       const out: Record<string, Value> = {};
-      for (const [k, v] of Object.entries(o)) if (!k.startsWith('$')) out[k] = this.snapshotValue(v, depth + 1);
+      for (const [k, v] of Object.entries(o)) if (!k.startsWith('$')) setField(out, k, this.snapshotValue(v, depth + 1));
       return out;
     }
     return fromJson(x);

@@ -61,7 +61,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	}
 	// Its own sandbox (same CLI, limits and isolation as compile, ADR-0651) so validation never creates builds.
 	m.sb = compile.NewSandbox(compile.SandboxConfig{Node: d.Config.NodeBinary, CLI: compile.LocateCLI(d.Config.WVCLI, d.Config.WVBinary),
-		Workers: 2, Log: m.log})
+		Workers: 2, Isolation: d.Config.CompileIsolation, Log: m.log})
 	m.checker = SandboxChecker{SB: m.sb}
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "ai", F: m.export})
 	return m, nil

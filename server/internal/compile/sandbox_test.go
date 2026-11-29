@@ -3,6 +3,7 @@ package compile
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -183,7 +184,8 @@ func TestSandboxEscapeAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := s.exec(context.Background(), nil, out, []string{s.cli, "compile", "mode=probe", "--out", filepath.Join(out, "bundle.wvb")})
+	bundle := filepath.Join(out, "bundle.wvb")
+	r, err := s.exec(context.Background(), nil, bundle, []string{s.cli, "compile", "mode=probe", "--out", bundle})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,21 +215,217 @@ func TestSandboxEscapeAttempts(t *testing.T) {
 			}
 		}
 		if rep["writeOut"] != "ok" {
-			t.Errorf("output directory not writable: %v", rep["writeOut"])
+			t.Errorf("bundle file not writable: %v", rep["writeOut"])
+		}
+		// Only the bundle file: nothing else in its directory (RLIMIT_FSIZE is per file).
+		if v, _ := rep["writeSibling"].(string); !strings.HasPrefix(v, "error:") {
+			t.Errorf("a second file in the output directory was writable: %v", rep["writeSibling"])
 		}
 	}
 	if v, _ := rep["evalBlocked"].(string); !strings.HasPrefix(v, "error:") {
 		t.Errorf("code generation from strings allowed: %v", rep["evalBlocked"])
 	}
-	if os.Geteuid() == 0 && info.Network == "netns+nobody" {
+	if os.Geteuid() == 0 {
 		if uid, _ := rep["uid"].(float64); uid != 65534 {
-			t.Errorf("sandbox uid %v, want 65534", rep["uid"])
+			t.Errorf("sandbox uid %v, want 65534 (network=%s)", rep["uid"], info.Network)
 		}
 	}
 	if _, err := os.Stat("/tmp/hostile-was-here"); err == nil {
 		_ = os.Remove("/tmp/hostile-was-here")
 		t.Error("hostile process wrote /tmp/hostile-was-here")
 	}
+}
+
+// unixListener serves a filesystem Unix socket that everybody may connect to (like a Postgres or Docker socket with
+// permissive modes). A network namespace does not isolate such sockets.
+func unixListener(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "wvsock-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	_ = os.Chmod(dir, 0o755)
+	p := filepath.Join(dir, "s.sock")
+	l, err := net.Listen("unix", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	_ = os.Chmod(p, 0o777)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = c.Write([]byte("hello"))
+			_ = c.Close()
+		}
+	}()
+	return p
+}
+
+// hostileProbe runs the hostile probe under s with the sandbox's current settings.
+func hostileProbe(t *testing.T, s *Sandbox, extra ...string) map[string]any {
+	t.Helper()
+	out, err := os.MkdirTemp(s.dir, "out-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(out, "bundle.wvb")
+	args := append([]string{s.cli, "compile", "mode=probe", "--out", bundle}, extra...)
+	r, err := s.exec(context.Background(), nil, bundle, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.exitCode != 0 {
+		t.Fatalf("hostile probe exited %d (signal %v): %s", r.exitCode, r.signal, r.stderr)
+	}
+	var rep map[string]any
+	if err := json.Unmarshal(r.stdout, &rep); err != nil {
+		t.Fatalf("report %q: %v", r.stdout, err)
+	}
+	return rep
+}
+
+func denied(rep map[string]any, k string) bool {
+	v, _ := rep[k].(string)
+	return strings.HasPrefix(v, "error:") || v == "timeout"
+}
+
+// TestSandboxNetworkWithoutNamespaces is the Docker non-root case (ADR-0651 deployment note, ADR-0832): no network
+// namespace could be created. Even then, and even with node's permission model unavailable, a hostile compiler must
+// not reach the network (TCP, DNS, filesystem Unix sockets), signal the server or spawn processes. It also checks
+// the strongest mode, because a network namespace does not isolate filesystem Unix sockets.
+func TestSandboxNetworkWithoutNamespaces(t *testing.T) {
+	cli := hostile(t)
+	sock := unixListener(t)
+	// Without the permission model the hostile probe can write /tmp (that layer is what the policy requires).
+	t.Cleanup(func() { _ = os.Remove("/tmp/hostile-was-here") })
+	cases := []struct {
+		name       string
+		netMode    string
+		permission bool
+	}{
+		{"strongest available", "", true},
+		{"no namespaces", "none", true},
+		{"no namespaces, no permission model", "none", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSandbox(t, SandboxConfig{CLI: cli, Isolation: IsolationBestEffort})
+			if _, err := s.Info(); err != nil {
+				t.Fatal(err)
+			}
+			if tc.netMode != "" {
+				s.netMode = tc.netMode // what the probe falls back to where namespaces are unavailable
+			}
+			s.permission = tc.permission
+			rep := hostileProbe(t, s, "unix="+sock)
+			t.Logf("mode=%s permission=%v seccomp=%v report=%v", s.netMode, s.permission, s.seccomp, rep)
+			for _, k := range []string{"postgres", "external", "unix", "dns", "killParent", "killInit", "rawSpawn"} {
+				if !denied(rep, k) {
+					t.Errorf("%s was allowed: %v", k, rep[k])
+				}
+			}
+			if env, _ := rep["env"].([]any); len(env) != 0 {
+				t.Errorf("environment leaked: %v", env)
+			}
+			if uid, _ := rep["uid"].(float64); uid == 0 {
+				t.Errorf("the compiler runs as root (network=%s)", s.netMode)
+			}
+			if tc.permission {
+				for _, k := range []string{"readPasswd", "readParentEnviron", "spawn", "worker"} {
+					if !denied(rep, k) {
+						t.Errorf("%s was allowed: %v", k, rep[k])
+					}
+				}
+			}
+		})
+	}
+	t.Run("fork bomb", func(t *testing.T) {
+		s := newSandbox(t, SandboxConfig{CLI: cli, Isolation: IsolationBestEffort})
+		if _, err := s.Info(); err != nil {
+			t.Fatal(err)
+		}
+		s.netMode, s.permission = "none", false // worst case: only the seccomp filter and rlimits remain
+		out, _ := os.MkdirTemp(s.dir, "out-")
+		r, err := s.exec(context.Background(), nil, filepath.Join(out, "b.wvb"), []string{s.cli, "compile", "mode=forkbomb"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rep struct {
+			Spawned int `json:"spawned"`
+		}
+		if err := json.Unmarshal(r.stdout, &rep); err != nil {
+			t.Fatalf("report %q (stderr %s): %v", r.stdout, r.stderr, err)
+		}
+		if rep.Spawned != 0 {
+			t.Fatalf("the sandbox spawned %d processes", rep.Spawned)
+		}
+	})
+}
+
+// TestSandboxShellLimiterKeepsEnvEmpty: without prlimit the limits are applied by /bin/sh, and busybox ash (the
+// Alpine image) exports SHLVL and PWD to the program it execs; the environment must still be empty.
+func TestSandboxShellLimiterKeepsEnvEmpty(t *testing.T) {
+	s := newSandbox(t, SandboxConfig{CLI: hostile(t)})
+	if _, err := s.Info(); err != nil {
+		t.Fatal(err)
+	}
+	s.limiter = "sh"
+	rep := hostileProbe(t, s)
+	if env, _ := rep["env"].([]any); len(env) != 0 {
+		t.Fatalf("environment leaked through the shell limiter: %v", env)
+	}
+}
+
+// TestSandboxIsolationPolicy: by default (IsolationRequire) the sandbox refuses to compile when it cannot isolate the
+// network and processes; before ADR-0832 it fell back to "no isolation" with a WARN line.
+func TestSandboxIsolationPolicy(t *testing.T) {
+	cli := requireCLI(t)
+	t.Run("docker non-root: seccomp isolates the network", func(t *testing.T) {
+		s := newSandbox(t, SandboxConfig{CLI: cli, noNamespaces: true})
+		info, err := s.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Network != "none" || !info.Seccomp || !info.Permission {
+			t.Fatalf("info %+v", info)
+		}
+		release, _ := s.Acquire(context.Background())
+		defer release()
+		res, err := s.Compile(context.Background(), StdinInput{Files: map[string]string{"main.wview": okSource}})
+		if err != nil || !res.OK {
+			t.Fatalf("compile under the seccomp filter: %v %+v", err, res)
+		}
+	})
+	t.Run("no isolation available: refused", func(t *testing.T) {
+		s := newSandbox(t, SandboxConfig{CLI: cli, noNamespaces: true, noSeccomp: true})
+		_, err := s.Info()
+		if err == nil || !strings.Contains(err.Error(), "refusing to compile") || !strings.Contains(err.Error(), "network isolation") {
+			t.Fatalf("want a refusal, got %v", err)
+		}
+		release, _ := s.Acquire(context.Background())
+		defer release()
+		if _, err := s.Compile(context.Background(), StdinInput{Files: map[string]string{"main.wview": okSource}}); err == nil {
+			t.Fatal("compiled without isolation")
+		}
+	})
+	t.Run("explicit best-effort override", func(t *testing.T) {
+		s := newSandbox(t, SandboxConfig{CLI: cli, noNamespaces: true, noSeccomp: true, Isolation: IsolationBestEffort})
+		info, err := s.Info()
+		if err != nil || info.Network != "none" || info.Seccomp {
+			t.Fatalf("%+v %v", info, err)
+		}
+	})
+	t.Run("filter program", func(t *testing.T) {
+		prog, err := sandboxFilter(4242)
+		if err != nil || len(prog) < 20 || len(prog) > 255 {
+			t.Fatalf("%d instructions, %v", len(prog), err)
+		}
+	})
 }
 
 func TestSandboxLimits(t *testing.T) {
@@ -240,7 +438,7 @@ func TestSandboxLimits(t *testing.T) {
 		}
 		// Point Compile at the hostile mode through the stdin-ignored argv: exec directly with Compile's argv shape.
 		out, _ := os.MkdirTemp(s.dir, "out-")
-		r, err := s.exec(context.Background(), []byte("{}"), out, []string{s.cli, "compile", "mode=" + mode, "--out", filepath.Join(out, "b.wvb")})
+		r, err := s.exec(context.Background(), []byte("{}"), filepath.Join(out, "b.wvb"), []string{s.cli, "compile", "mode=" + mode, "--out", filepath.Join(out, "b.wvb")})
 		if err != nil {
 			t.Fatal(err)
 		}

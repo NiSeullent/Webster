@@ -197,7 +197,7 @@ export function evalWir(e: WirExpr, env: EvalEnv, depth = 0): CVal | undefined {
       return { t: 'list', items };
     }
     case 'rec': {
-      const fields: Record<string, CVal> = {};
+      const fields = Object.create(null) as Record<string, CVal>; // user keys (`constructor`, `__proto__`) are data
       for (const [k, x] of Object.entries(e.fields)) {
         const v = ev(x);
         if (!v) return undefined;

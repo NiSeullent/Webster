@@ -350,6 +350,32 @@ export function routeWebsterPath(pathname: string, search = ''): NavigationTarge
   return { kind: 'path', path: pathname + search };
 }
 
+const WID = '[a-z]{3}_[0-9A-HJKMNP-TV-Z]{26}';
+/**
+ * Public content routes a site may open in-app with `open` (R-7.5): other sites, stories and profiles (routed by
+ * `routeWebsterPath`) plus public browse pages. Everything else on a WEBSTER origin — settings, Studio, messages,
+ * auth, cart/orders, the link shim, the API — is refused (`blocked`), so site code cannot drive the viewer's app out
+ * of the content surfaces (A10, ADR-0835). Query strings are kept only where the page reads them for content.
+ */
+const IN_APP_PATHS: ReadonlyArray<{ re: RegExp; query: boolean }> = [
+  { re: /^\/feed\/?$/, query: true },
+  { re: /^\/explore(?:\/(?:tags|categories)\/[A-Za-z0-9_\-%.]{1,128})?\/?$/, query: true },
+  { re: /^\/h\/[A-Za-z0-9_.]{1,30}(?:\/[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)?\/?$/, query: false },
+  { re: new RegExp(`^/u/usr_[0-9A-HJKMNP-TV-Z]{26}/(?:followers|following|friends|guestbook)/?$`), query: false },
+  { re: new RegExp(`^/b/${WID}/?$`), query: false },
+  { re: new RegExp(`^/marketplace/${WID}/?$`), query: false },
+  { re: /^\/c\/[A-Za-z0-9_-]{1,64}\/?$/, query: false },
+];
+
+/** The in-app navigation target for a WEBSTER URL a site asked to open, or null when it is not a content route. */
+export function inAppTarget(url: URL): NavigationTarget | null {
+  const target = routeWebsterPath(url.pathname, url.search);
+  if (target.kind !== 'path') return target;
+  const route = IN_APP_PATHS.find((r) => r.re.test(url.pathname));
+  if (!route) return null;
+  return { kind: 'path', path: url.pathname + (route.query ? url.search : '') };
+}
+
 const ASSET_BUCKETS = [160, 240, 320, 480, 640, 750, 828, 1080, 1280, 1536, 2048];
 
 class Throttle {
@@ -692,11 +718,11 @@ export function createApiPlatformHost(options: ApiPlatformHostOptions): ApiPlatf
         const c = checkUrl(url, primaryOrigin, websterOrigins);
         if (!c.ok) return fail('blocked');
         if (c.webster) {
-          const target = routeWebsterPath(c.url.pathname, c.url.search);
-          if (target.kind === 'profile' || target.kind === 'site' || target.kind === 'story' || target.kind === 'path') {
-            await ui.navigate(target);
-            return { ok: true, data: { opened: true } };
-          }
+          // WEBSTER URLs never reach the external interstitial: content routes open in-app, anything else is refused.
+          const target = inAppTarget(c.url);
+          if (!target) return fail('blocked');
+          await ui.navigate(target);
+          return { ok: true, data: { opened: true } };
         }
         const host = c.url.protocol === 'http:' || c.url.protocol === 'https:' ? c.url.hostname : '';
         const proceed = await ui.confirmExternalUrl({

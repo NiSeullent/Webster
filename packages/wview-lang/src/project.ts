@@ -147,7 +147,7 @@ function parseModule(path: string, source: string, kind: A.FileKind, isStdlib: b
     if (c && c.gen === stdlibGeneration() && c.source === source) return c.module;
   }
   const r = parse(path, source, { fileKind: kind, allowLowercaseDesign: isStdlib && path === '@webster/base' });
-  if (!isStdlib) for (const d of r.diagnostics) diags.items.push(d);
+  if (!isStdlib) diags.merge(r.diagnostics);
   const m = countAndDepth(r.ast);
   if (m.depth > maxDepth && m.deepest) {
     diags.add('WV5003', path, m.deepest.span, 'nesting deeper than 64');

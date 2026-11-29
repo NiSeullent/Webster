@@ -44,6 +44,12 @@ to the stdout and bundle caps because `ulimit -f` block sizes differ between she
 `ENETUNREACH` for the host's Postgres and the internet, `ERR_ACCESS_DENIED` for `/etc/passwd`, `/proc/1/environ`,
 `/tmp` and `child_process`, `EvalError` for `new Function`, uid 65534.
 
+**Amended by ADR-0832 (A10):** every process now also starts under a seccomp filter (no sockets, no fork, no signals
+to other processes), the probe verifies each layer, and `WEBSTER_COMPILE_ISOLATION=require` (default) refuses to
+compile — and in production to start — without the filter and the permission model. The note below describes the
+original fallback. **Amended by ADR-0833:** §3's "full validateWir pass is not ported" is replaced by the Go
+closed-world check `VerifyWIR` (step 8).
+
 **Deployment note (ADR-0001 §7 #8).** Docker's default seccomp profile forbids `unshare(CLONE_NEWNET)` for
 non-root and `CLONE_NEWUSER` in most setups; the server image runs as non-root, so production either grants
 `CAP_SYS_ADMIN`/a seccomp profile allowing user namespaces, or runs the compile worker in a container started with

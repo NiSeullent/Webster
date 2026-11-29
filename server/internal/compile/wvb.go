@@ -13,10 +13,9 @@ import (
 	"unicode/utf8"
 )
 
-// The server-side .wvb verifier: a Go port of decodeBundle (packages/wir/src/bundle.ts, wir.md §9.3) without the full
-// validateWir pass (the bundle was produced by the compiler inside the sandbox, which runs validateWir before
-// encoding; the checks here make sure what the sandbox handed back is exactly such a bundle and extract the indexes
-// the server needs). The steps and error codes are those of wir.md §9.3, in order.
+// The server-side .wvb verifier: a Go port of decodeBundle (packages/wir/src/bundle.ts, wir.md §9.3). Step 8 is the
+// closed-world WIR check of wirverify.go (ADR-0833) rather than a full port of validateWir: the compiler process is
+// not trusted to have validated its own output. The steps and error codes are those of wir.md §9.3, in order.
 
 // Limits (packages/wir/src/limits.ts WIR_LIMITS; keep in sync).
 const (
@@ -559,6 +558,10 @@ func DecodeBundle(b []byte, o DecodeOptions) (*DecodedBundle, error) {
 	}
 	if len(man.Forms) > 500 {
 		return nil, bundleErr("invalid_wir", "more than 500 forms")
+	}
+	// 8. The closed-world WIR check (ADR-0833): the compiler process is not trusted to have validated its output.
+	if err := VerifyWIR(wir); err != nil {
+		return nil, err
 	}
 	sort.Strings(man.Forms) // already sorted (ASCII ids); defensive for the text[] column
 	out.Manifest = man
