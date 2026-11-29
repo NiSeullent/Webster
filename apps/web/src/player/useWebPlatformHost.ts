@@ -8,7 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef } from 'react';
-import { createApiPlatformHost, type ApiPlatformHost, type ApiPlatformHostOptions, type NavigationTarget, type PlatformHostUi } from '@webster/sdk/platform-host';
+import { createApiPlatformHost, navigationPath, type ApiPlatformHost, type ApiPlatformHostOptions, type NavigationTarget, type PlatformHostUi } from '@webster/sdk/platform-host';
 import { useToast } from '@/ui';
 import { browserApi } from '@/lib/api/browser';
 import { useSession } from '@/lib/session';
@@ -21,17 +21,9 @@ export type WebPlatformHostOptions = Pick<ApiPlatformHostOptions, 'getSiteContex
   origin?: string;
 };
 
+/** In-app path of a navigation target; never protocol-relative (A10 S2, ADR-0831: `navigationPath`). */
 export function pathOf(t: NavigationTarget): string {
-  switch (t.kind) {
-    case 'site':
-      return `/s/${t.siteId}${t.pageSlug ? `/${t.pageSlug}` : ''}`;
-    case 'profile':
-      return `/u/${t.userId}`;
-    case 'story':
-      return `/st/${t.storyId}`;
-    case 'path':
-      return t.path.startsWith('/') ? t.path : '/';
-  }
+  return navigationPath(t);
 }
 
 /** Share target (for short links and DM shares) of a canonical WEBSTER URL. */

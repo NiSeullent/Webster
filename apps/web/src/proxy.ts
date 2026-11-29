@@ -15,7 +15,9 @@ import { HSTS, contentSecurityPolicy, newNonce } from '@/lib/csp';
 
 const SESSION_COOKIE = 'wst';
 
-const PUBLIC_PREFIXES = ['/login', '/register', '/feed', '/explore', '/s/', '/st/', '/h/', '/c/', '/l', '/embed/', '/u/', '/b/', '/marketplace'];
+// `/.well-known/*` (app-association files, rewritten to the API), `/favicon.ico` and `/robots.txt` pass through the
+// proxy for the CSP but are never sent to /login.
+const PUBLIC_PREFIXES = ['/.well-known/', '/favicon.ico', '/robots.txt', '/login', '/register', '/feed', '/explore', '/s/', '/st/', '/h/', '/c/', '/l', '/embed/', '/u/', '/b/', '/marketplace'];
 
 export function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/@')) return true;
@@ -58,7 +60,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Skip the API proxy, Next internals and static files.
-    '/((?!v1/|\\.well-known/|_next/|favicon\\.ico|robots\\.txt|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|json)$).*)',
+    // Skip only what is never an HTML document: the API proxy (its own CSP) and Next's static chunks / image optimiser.
+    // Never exclude by extension or by a broader prefix: the app has no public/ files, so `/explore/tags/x.png`, `/x.json`
+    // or `/_next/other` are dynamic routes or the root-layout 404 page and need the CSP like any document (ADR-0831).
+    '/((?!v1/|_next/static/|_next/image).*)',
   ],
 };

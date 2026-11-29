@@ -5,6 +5,7 @@ import {
   checkUrl,
   createApiPlatformHost,
   mapApiErrorCode,
+  navigationPath,
   registrableDomain,
   routeWebsterPath,
   type ApiPlatformHostOptions,
@@ -502,6 +503,48 @@ describe('openUrl / share / copy / toast / assetUrl', () => {
     for (const u of [' javascript:alert(1)', 'java\tscript:alert(1)', 'javascript\n:alert(1)', '\u0000javascript:alert(1)', 'vbscript:x', 'data:,x', 'file:///etc/passwd']) {
       expect(checkUrl(u, 'https://webster.test').ok, JSON.stringify(u)).toBe(false);
     }
+  });
+
+  it('URL policy (A10 S2 review): a WEBSTER URL whose path normalises to //host never yields a protocol-relative path', async () => {
+    // Dot segments and backslashes are normalised only when the path is resolved, after the raw `//` check:
+    // `webster:/.\/evil.example/x` → https://webster.test//evil.example/x, whose pathname used as a relative URL
+    // (`<Link href>`, `router.push`) is protocol-relative to evil.example.
+    const tricks = [
+      'webster:/.\\/evil.example/x',
+      'webster:/a/..\\/evil.example/x',
+      'webster:/./%2F/evil.example',
+      'webster:/.//evil.example/x',
+      'webster:/a/..//evil.example/x',
+      'https://webster.test//evil.example/x',
+      'https://webster.test/.\\/evil.example/x',
+      'https://webster.test/\\\\evil.example/x',
+      'http://webster.test:8080//evil.example',
+    ];
+    for (const u of tricks) {
+      const c = checkUrl(u, 'https://webster.test', ['http://webster.test:8080']);
+      if (c.ok && c.webster) {
+        expect(c.url.origin, u).toMatch(/^https?:\/\/webster\.test/);
+        expect(c.url.pathname, u).not.toMatch(/^\/[/\\]/);
+        expect(new URL(c.url.pathname + c.url.search, 'https://webster.test').origin, u).toBe('https://webster.test');
+      }
+      const h = makeHost();
+      await h.host.openUrl(u, { external: false });
+      for (const [kind, arg] of h.calls) {
+        if (kind !== 'navigate') continue;
+        const t = arg as { kind: string; path?: string };
+        if (t.kind === 'path') expect(new URL(t.path!, 'https://webster.test').origin, `${u} → ${t.path}`).toBe('https://webster.test');
+      }
+    }
+    // the path router and the app-side path builder never emit a protocol-relative path either
+    for (const p of ['//evil.example/x', '/\\evil.example', '///evil.example', '\\\\evil.example']) {
+      const t = routeWebsterPath(p);
+      expect(t.kind).toBe('path');
+      expect(new URL((t as { path: string }).path, 'https://webster.test').origin, p).toBe('https://webster.test');
+      expect(new URL(navigationPath({ kind: 'path', path: p }), 'https://webster.test').origin, p).toBe('https://webster.test');
+    }
+    expect(navigationPath({ kind: 'path', path: '/explore?q=1' })).toBe('/explore?q=1');
+    expect(navigationPath({ kind: 'path', path: 'explore' })).toBe('/');
+    expect(navigationPath({ kind: 'site', siteId: SITE, pageSlug: 'about' })).toBe(`/s/${SITE}/about`);
   });
 
   it('openUrl: blocked schemes, in-app routing for WEBSTER URLs, interstitial for the rest', async () => {

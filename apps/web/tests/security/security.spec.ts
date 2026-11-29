@@ -113,6 +113,54 @@ test.describe('Content-Security-Policy', () => {
     expect(nonces.size, 'a fresh nonce per response').toBe(5);
   });
 
+  test('every HTML document has the CSP, whatever its path looks like (no extension or prefix bypass)', async ({ request }) => {
+    // A10 S2 review: the proxy matcher used to skip any path ending in .png/.json/…, so a dynamic route (200) or the
+    // root layout of a 404 under such a path was served without a CSP. Every response that is an HTML document must
+    // carry the nonce policy.
+    const site = await seededSite();
+    const paths = [
+      `/s/${site}/x.png`,
+      `/s/${site}/x.json`,
+      `/s/${site}/x.svg`,
+      '/explore/tags/x.png',
+      '/explore/tags/x.txt',
+      '/explore/tags/x.xml',
+      '/feed/a.webp',
+      '/nope.jpg',
+      '/favicon.ico',
+      '/robots.txt',
+      '/_next/nope',
+      '/_next/x.html',
+      '/.well-known/nope',
+      '/.well-known/nope.json',
+    ];
+    let documents = 0;
+    for (const p of paths) {
+      const res = await request.get(p, { maxRedirects: 0 });
+      const h = res.headers();
+      if (!/text\/html/i.test(h['content-type'] ?? '')) continue;
+      documents++;
+      const csp = h['content-security-policy'];
+      expect(csp, `${p} (${res.status()}) is an HTML document without a CSP`).toBeTruthy();
+      const script = directives(csp!).get('script-src') ?? [];
+      expect(script.some((v) => v.startsWith("'nonce-")), p).toBe(true);
+      expect(script, p).not.toContain("'unsafe-inline'");
+      const value = script.find((v) => v.startsWith("'nonce-"))!.slice("'nonce-".length, -1);
+      for (const tag of (await res.text()).match(/<script\b[^>]*>/g) ?? []) expect(tag, `${p}: ${tag}`).toContain(`nonce="${value}"`);
+    }
+    expect(documents, 'the probe paths render HTML documents').toBeGreaterThan(5);
+  });
+
+  test('an injected inline handler does not run on a page under an extension path', async ({ page }) => {
+    const site = await seededSite();
+    for (const p of [`/s/${site}/x.png`, '/explore/tags/x.png']) {
+      await page.goto(p);
+      await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<img src="x:" onerror="window.__pwned=1">'));
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned), p).toBeUndefined();
+    }
+  });
+
   test('the embed route may be framed by any site, nothing else may', async ({ request }) => {
     const site = await seededSite();
     const res = await request.get(`/embed/s/${site}`);
@@ -272,6 +320,22 @@ test.describe('link shim /l', () => {
       const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
       for (const h of hrefs) expect(new URL(h).host, `link ${h}`).toBe(new URL(WEB).host);
       await expect(page.getByText("You’re leaving WEBSTER")).toHaveCount(0);
+    });
+  }
+
+  // A10 S2 review: paths that only become `//host` after dot-segment / backslash normalisation
+  for (const u of ['webster:/.\\/' + EVIL + '/x', 'webster:/a/..\\/' + EVIL + '/x', 'webster:/.//' + EVIL + '/x', `${WEB}//${EVIL}/x`, `${WEB}/.\\/${EVIL}/x`, `${WEB}/a/..//${EVIL}/x`]) {
+    test(`a normalising path ${JSON.stringify(u)} never links or navigates off-site`, async ({ page }) => {
+      await page.goto(`/l?u=${encodeURIComponent(u)}`);
+      await expect(page.getByText('You’re leaving WEBSTER')).toHaveCount(0);
+      const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
+      for (const h of hrefs) expect(new URL(h).host, `link ${h}`).toBe(new URL(WEB).host);
+      const open = page.getByRole('link', { name: 'Open', exact: true });
+      if (await open.count()) {
+        await open.click();
+        await page.waitForLoadState('domcontentloaded');
+        expect(new URL(page.url()).host, 'Open stays on WEBSTER').toBe(new URL(WEB).host);
+      }
     });
   }
 

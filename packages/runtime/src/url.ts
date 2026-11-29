@@ -52,18 +52,26 @@ export function checkUrl(input: string, opts: UrlPolicyOptions): UrlCheck {
     const port = hm[2];
     // Backslashes in the path of a special URL are path separators (WHATWG).
     const qi = tail.search(/[?#]/);
-    const path = (qi < 0 ? tail : tail.slice(0, qi)).replace(/\\/g, '/');
-    tail = path + (qi < 0 ? '' : tail.slice(qi));
+    let path = removeDotSegments((qi < 0 ? tail : tail.slice(0, qi)).replace(/\\/g, '/'));
     const defaultPort = scheme === 'https' ? '443' : '80';
     const portPart = port && port !== defaultPort ? `:${port}` : '';
-    const url = `${scheme}://${host}${portPart}${tail || '/'}`;
     const origin = `${scheme}://${host}${portPart}`;
-    return { ok: true, url, scheme: scheme as AllowedScheme, external: !origins.includes(origin), host };
+    const external = !origins.includes(origin);
+    // An on-site path must never read as protocol-relative (`//host`) when used as a relative link (ADR-0831).
+    if (!external) path = path.replace(/^\/+/, '/');
+    tail = path + (qi < 0 ? '' : tail.slice(qi));
+    const url = `${scheme}://${host}${portPart}${tail || '/'}`;
+    return { ok: true, url, scheme: scheme as AllowedScheme, external, host };
   }
   if (scheme === 'webster') {
     // `webster:/s/sit_…` resolves against the primary WEBSTER origin.
-    const path = rest.replace(/\\/g, '/');
-    if (!path.startsWith('/') || path.startsWith('//')) return { ok: false, reason: 'malformed' };
+    const raw = rest.replace(/\\/g, '/');
+    if (!raw.startsWith('/') || raw.startsWith('//')) return { ok: false, reason: 'malformed' };
+    // Resolve dot segments before the check: `/.//host` and `/a/..//host` normalise to `//host` (ADR-0831).
+    const qi = raw.search(/[?#]/);
+    const pathOnly = removeDotSegments(qi < 0 ? raw : raw.slice(0, qi));
+    if (pathOnly.startsWith('//')) return { ok: false, reason: 'malformed' };
+    const path = pathOnly + (qi < 0 ? '' : raw.slice(qi));
     const primary = origins[0];
     if (!primary) return { ok: true, url: `webster:${path}`, scheme, external: false };
     return { ok: true, url: `${primary}${path}`, scheme, external: false };
@@ -75,6 +83,26 @@ export function checkUrl(input: string, opts: UrlPolicyOptions): UrlCheck {
   // tel:
   if (!/^\+?[0-9A-Za-z().\-;=,*#%]+$/.test(rest)) return { ok: false, reason: 'malformed' };
   return { ok: true, url: `tel:${rest}`, scheme, external: true };
+}
+
+const SINGLE_DOT = /^(?:\.|%2e)$/i;
+const DOUBLE_DOT = /^(?:\.|%2e){2}$/i;
+
+/** WHATWG dot-segment removal for an absolute path (`.`, `..` and their `%2e` spellings), as browsers apply it. */
+function removeDotSegments(path: string): string {
+  if (!path.startsWith('/')) return path;
+  const segs = path.slice(1).split('/');
+  const out: string[] = [];
+  segs.forEach((seg, i) => {
+    const last = i === segs.length - 1;
+    if (DOUBLE_DOT.test(seg)) {
+      out.pop();
+      if (last) out.push('');
+    } else if (SINGLE_DOT.test(seg)) {
+      if (last) out.push('');
+    } else out.push(seg);
+  });
+  return `/${out.join('/')}`;
 }
 
 /** `share url e`: only https URLs (R-7.4, language.md §7.3). */

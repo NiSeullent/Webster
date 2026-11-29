@@ -314,6 +314,9 @@ export type UrlCheck =
   | { ok: true; url: URL; webster: boolean }
   | { ok: false; reason: string };
 
+/** A (serialised) pathname that a browser would read as protocol-relative. */
+const LEADING_SLASHES = /^\/[/\\]/;
+
 /** URL policy R-7.4/R-7.5. `webster:` paths resolve against the primary origin. */
 export function checkUrl(raw: string, primaryOrigin: string, websterOrigins: readonly string[] = []): UrlCheck {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2048) return { ok: false, reason: 'length' };
@@ -335,12 +338,15 @@ export function checkUrl(raw: string, primaryOrigin: string, websterOrigins: rea
     } catch {
       return { ok: false, reason: 'unparseable' };
     }
-    if (u.origin !== primary) return { ok: false, reason: 'unparseable' };
+    // A dot segment or backslash can still normalise to `//host` here (`webster:/.\\/host`): refuse it too.
+    if (u.origin !== primary || LEADING_SLASHES.test(u.pathname)) return { ok: false, reason: 'unparseable' };
     return { ok: true, url: u, webster: true };
   }
   if (u.username || u.password) return { ok: false, reason: 'userinfo' };
   const origins = new Set([new URL(primaryOrigin).origin, ...websterOrigins.map((o) => new URL(o).origin)]);
   const webster = (u.protocol === 'https:' || u.protocol === 'http:') && origins.has(u.origin);
+  // `https://<primary>//host` is on-site, but its pathname used as a relative link is protocol-relative: collapse it.
+  if (webster && LEADING_SLASHES.test(u.pathname)) u.pathname = u.pathname.replace(/^[/\\]+/, '/');
   return { ok: true, url: u, webster };
 }
 
@@ -352,7 +358,42 @@ export function routeWebsterPath(pathname: string, search = ''): NavigationTarge
   if (m) return { kind: 'story', storyId: m[1]! };
   m = /^\/u\/(usr_[0-9A-HJKMNP-TV-Z]{26})\/?$/.exec(pathname);
   if (m) return { kind: 'profile', userId: m[1]! };
-  return { kind: 'path', path: pathname + search };
+  return { kind: 'path', path: internalPath(pathname + search) };
+}
+
+const PATH_BASE = 'https://webster.invalid';
+
+/**
+ * A same-origin relative path that is safe to hand to a router or an `<a href>` (A10 S2, ADR-0831): it starts with
+ * exactly one `/`. A path is resolved (dot segments, `\` → `/`) and only then checked, because `/.\/host`,
+ * `/a/..//host` or `//host` would otherwise become protocol-relative (`//host`) and leave the origin. Anything that is
+ * not a path (no leading `/`, control characters, unparseable) becomes `/`.
+ */
+export function internalPath(raw: string): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.length > 2048 || /[\u0000-\u001f\u007f]/.test(raw)) return '/';
+  let u: URL;
+  try {
+    u = new URL(raw.replace(/^[/\\]+/, '/'), PATH_BASE);
+  } catch {
+    return '/';
+  }
+  if (u.origin !== PATH_BASE) return '/';
+  // dot-segment removal can re-create a leading `//` (`/.//host`): collapse it after resolution
+  return u.pathname.replace(/^\/+/, '/') + u.search + u.hash;
+}
+
+/** The in-app path of a navigation target; `path` targets always go through `internalPath`. */
+export function navigationPath(t: NavigationTarget): string {
+  switch (t.kind) {
+    case 'site':
+      return `/s/${t.siteId}${t.pageSlug ? `/${t.pageSlug}` : ''}`;
+    case 'profile':
+      return `/u/${t.userId}`;
+    case 'story':
+      return `/st/${t.storyId}`;
+    case 'path':
+      return internalPath(t.path);
+  }
 }
 
 const ASSET_BUCKETS = [160, 240, 320, 480, 640, 750, 828, 1080, 1280, 1536, 2048];
