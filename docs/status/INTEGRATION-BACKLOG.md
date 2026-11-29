@@ -52,3 +52,7 @@ are Stage C step 2 (security, a11y/layout/perf, media).
 21. Accessibility (axe on every service page and sample site), layout at mobile/tablet/desktop, performance budgets.
 22. Media: image resizing parameters are validated but not applied; no blurhash; GIF/AVIF metadata not stripped.
 23. Docs: root README (quick start), final architecture overview, test result summary, list of unfinished items.
+24. Final conformance merge (A10 W1–W5): when merging W2 (`worktree-wf_b812c803-28f-11`), resolve the add/add conflict
+    on `scripts/check-op-coverage.mjs` with the W1 file (its flags are a superset of W2's). After W2 and W3 are merged,
+    delete `PENDING` in that script and the pending table in docs/api/client-coverage.md, and run the CI step with
+    `--strict` (verified: the merged tree has a caller for all 239 operations but the 8 allow-listed).

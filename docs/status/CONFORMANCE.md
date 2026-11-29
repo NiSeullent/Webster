@@ -158,7 +158,7 @@ Abbreviations: `srv/` = `server/internal/`, `web/` = `apps/web/`, `mob/` = `apps
 | # | Requirement | Status | Evidence | Tests |
 |---|---|---|---|---|
 | 11.1 | A static mock-up is never "done" | done | real stack in every E2E suite | suites full, real, a05, a06, studio, a09, security, a11y |
-| 11.2 | Buttons are connected to real functions | partial | every operation has a client caller or a documented reason (docs/api/client-coverage.md) | `node scripts/check-op-coverage.mjs` (CI); exits 0 once the client workstreams are merged (D7) |
+| 11.2 | Buttons are connected to real functions | partial | every operation has a client caller or a documented reason (docs/api/client-coverage.md) | `node scripts/check-op-coverage.mjs` (CI, exit 0: 185 called, 8 allow-listed, 45 pending on W2/W3 — D7); `apps/web/tests/a05/client-coverage.spec.ts`, cli `pages (listSitePages)` |
 | 11.3 | APIs connected to the real database | done | pgx on Postgres; testkit clones a migrated DB per package | Go tests |
 | 11.4 | Feed, follow, friends, DM, guestbook verified across real accounts | done | cross-account E2E | suites a05, a06, full |
 | 11.5 | Webster View code compiled through the real lexer and parser | done | publish runs the sandboxed compiler | srv/compile, suite full |
@@ -200,6 +200,6 @@ Items that could not be implemented or verified in this environment, recorded in
 | D4 | Screen readers (NVDA, VoiceOver), dark/high-contrast audits | Not available here (A10-Q1 known gaps). |
 | D5 | Feed card `BundleRef` of a site with a moderated page | Clients play sites through `getPublicSite` (which reports the derived bundle without the page); the feed listing's card still carries the published build's integrity. Players never use it for verification today. |
 | D6 | GitHub Actions run | Every changed CI command is executed locally with the same arguments (docker builds additionally need the sandbox's proxy flags here); the hosted workflow itself cannot run in this container. |
-| D7 | Client callers for 51 operations | Added by the web/mobile workstreams of the final stage (account/data screens, admin console at `/admin`, Studio/commerce details); `scripts/check-op-coverage.mjs` exits 0 after they are merged (docs/api/client-coverage.md). |
+| D7 | Client callers for 45 operations | On the W2 (account/data screens, admin console at `/admin`, commerce management) and W3 (Studio, player) branches; `PENDING` in `scripts/check-op-coverage.mjs` names them, the check exits 0 on this branch and on the merged tree (231/239 called + 8 allow-listed). The 6 operations no workstream covered got callers here (docs/api/client-coverage.md). After the merges: delete `PENDING`, CI runs `--strict`. |
 | D8 | Meilisearch documents for marketplace listings | Listings are searched in Postgres by the marketplace module; `webster admin reindex` covers listings once a `listing` document source is registered. |
 | D9 | Timing-sensitive viewport e2e under host load | The "quick flick" case can miss its velocity window on a CPU-starved shared host (passes on rerun); CI runners are not shared. |

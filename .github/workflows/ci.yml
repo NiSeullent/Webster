@@ -139,6 +139,8 @@ jobs:
         run: docker build -f deploy/Dockerfile.server --build-arg VERSION=${{ github.sha }} -t webster/server:ci .
       - name: Build web image
         run: docker build -f deploy/Dockerfile.web -t webster/web:ci .
+      - name: The web image proxies /v1 and /.well-known to the build argument WEBSTER_API_ORIGIN (http://server:8080)
+        run: docker run --rm --entrypoint sh webster/web:ci -c 'grep -qF "\"http://server:8080/v1/:path*\"" apps/web/.next/routes-manifest.json && grep -qF "\"http://server:8080/.well-known/assetlinks.json\"" apps/web/.next/routes-manifest.json'
       - name: Validate production compose file
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config -q
       - name: The web image serves its standalone server
