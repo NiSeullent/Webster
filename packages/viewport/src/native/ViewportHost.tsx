@@ -33,7 +33,7 @@ import { landmarkLabel, screenReaderActions, skipControlLabel, strings, viewport
 import { ViewportController, type Clock, type NextSiteResult, type PageChangeInfo, type PrevSiteResult, type ViewportAdapter } from '../controller.js';
 import { computeEdge, dragOffset, siteKeyOf } from '../engine/engine.js';
 import { isLastLinear, linearPosition, nextMove, prevMove } from '../engine/nav.js';
-import type { EngineEffect, EngineSite, EngineState, SiteKey } from '../engine/types.js';
+import type { EndCardAction, EndCardFollow, EngineEffect, EngineSite, EngineState, SiteKey } from '../engine/types.js';
 import { TouchTracker } from '../input.js';
 import { createScrollRestoreStore, type ScrollRestoreStore, type StorageLike } from '../restore.js';
 
@@ -68,7 +68,9 @@ export interface NativeViewportHostProps {
   readonly onSignal?: (signal: ViewportSignal) => void;
   readonly onPageChange?: (info: PageChangeInfo) => void;
   readonly onOpenInFeed?: (siteId: string) => void;
-  readonly onEndCardAction?: (action: 'follow' | 'share', site: EngineSite) => void;
+  readonly onEndCardAction?: (action: EndCardAction, site: EngineSite) => void;
+  /** End card Follow button state for the current site's owner. Default `follow`. */
+  readonly endCardFollow?: EndCardFollow;
   /** V-8.5: light haptic on arming and on commit (wire to expo-haptics; core RN has no impact haptics). */
   readonly onHaptic?: (kind: 'armed' | 'commit') => void;
   readonly locale?: string;
@@ -465,7 +467,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
           return (
             <Animated.View key={it.id} {...common} accessibilityLabel={it.kind === 'endCard' ? (mode === 'feed' ? L.allCaughtUp : L.endOfSite) : L.loadingNextSite} testID={`wv-${it.kind}`}>
               {it.kind === 'endCard' ? (
-                <NativeEndCard mode={mode} site={state.site} locale={state.locale} onReplay={() => controller.navigate('first', 'a11y')} onOpenInFeed={() => cb.current.onOpenInFeed?.(state.site.siteId)} onAction={(a) => cb.current.onEndCardAction?.(a, state.site)} />
+                <NativeEndCard mode={mode} site={state.site} locale={state.locale} follow={props.endCardFollow ?? 'follow'} onReplay={() => controller.navigate('first', 'a11y')} onOpenInFeed={() => cb.current.onOpenInFeed?.(state.site.siteId)} onAction={(a) => cb.current.onEndCardAction?.(a, state.site)} />
               ) : (
                 <View style={styles.card} accessibilityState={{ busy: true }} />
               )}
@@ -490,10 +492,10 @@ const NativePage = memo(function NativePage(p: { site: EngineSite; pageIndex: nu
   return <>{p.renderPage({ siteId: p.site.siteId, buildId: p.site.buildId, pageId: page.id, pageIndex: p.pageIndex, site: p.site, current: p.current })}</>;
 });
 
-function NativeEndCard(p: { mode: ViewportMode; site: EngineSite; locale: string; onReplay: () => void; onOpenInFeed: () => void; onAction: (a: 'follow' | 'share') => void }): ReactNode {
+export function NativeEndCard(p: { mode: ViewportMode; site: EngineSite; locale: string; follow: EndCardFollow; onReplay: () => void; onOpenInFeed: () => void; onAction: (a: EndCardAction) => void }): ReactNode {
   const L = strings(viewportLocale(p.locale));
-  const Btn = (b: { label: string; onPress: () => void; primary?: boolean }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={b.label} onPress={b.onPress} style={[styles.btn, b.primary ? styles.btnPrimary : null]}>
+  const Btn = (b: { label: string; onPress: () => void; primary?: boolean; pressed?: boolean }) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={b.label} {...(b.pressed !== undefined ? { accessibilityState: { selected: b.pressed } } : {})} onPress={b.onPress} style={[styles.btn, b.primary ? styles.btnPrimary : null]}>
       <Text style={[styles.btnText, b.primary ? styles.btnTextPrimary : null]}>{b.label}</Text>
     </Pressable>
   );
@@ -514,7 +516,9 @@ function NativeEndCard(p: { mode: ViewportMode; site: EngineSite; locale: string
       {p.mode !== 'preview' && p.site.ownerName ? <Text style={styles.muted}>{p.site.ownerName}</Text> : null}
       {p.mode !== 'preview' ? (
         <View style={styles.row}>
-          <Btn label={L.follow} onPress={() => p.onAction('follow')} />
+          {p.follow === 'hidden' ? null : (
+            <Btn label={p.follow === 'following' ? L.following : L.follow} pressed={p.follow === 'following'} onPress={() => p.onAction(p.follow === 'following' ? 'unfollow' : 'follow')} />
+          )}
           <Btn label={L.share} onPress={() => p.onAction('share')} />
         </View>
       ) : null}

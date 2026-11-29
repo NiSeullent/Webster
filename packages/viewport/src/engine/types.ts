@@ -48,6 +48,15 @@ export interface EngineSite {
   readonly pageMotionMs?: number;
 }
 
+/**
+ * End card Follow button state, from the host (it knows the viewer's relation to the owner): `follow` (default),
+ * `following` (pressed; activating it asks the host to unfollow) or `hidden` (the viewer owns the site).
+ */
+export type EndCardFollow = 'follow' | 'following' | 'hidden';
+
+/** End card service actions the host performs. */
+export type EndCardAction = 'follow' | 'unfollow' | 'share';
+
 /** What the viewer sees: a page, or the end card (Standalone/Embed/Preview end of site, Feed end of feed). */
 export type Surface = 'page' | 'endCard';
 

@@ -1,6 +1,7 @@
 export {
   NativeViewportHost,
   NativeViewportHost as ViewportHost,
+  NativeEndCard,
   useViewportGesture,
   type NativeViewportHostProps,
   type NativeViewportHostProps as ViewportHostProps,
@@ -9,4 +10,4 @@ export {
   type ViewportGestureApi,
 } from './ViewportHost.js';
 export type { PageChangeInfo, NextSiteResult, PrevSiteResult } from '../controller.js';
-export type { EngineSite, EnginePage } from '../engine/types.js';
+export type { EngineSite, EnginePage, EndCardAction, EndCardFollow } from '../engine/types.js';

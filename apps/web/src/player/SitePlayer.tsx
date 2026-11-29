@@ -11,7 +11,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
-import { ViewportHost, type PageChangeInfo, type PageKeyRef, type ViewportHandle } from '@webster/viewport/web';
+import { ViewportHost, type EndCardAction, type EndCardFollow, type PageChangeInfo, type PageKeyRef, type ViewportHandle } from '@webster/viewport/web';
 import type { PlatformActionName } from '@webster/wir';
 import { Button, useToast } from '@/ui';
 import { useSession } from '@/lib/session';
@@ -165,14 +165,21 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
     [mode, router, env.origin],
   );
 
+  // End card Follow button: the viewer's relation to the owner (PublicSite.viewer), updated by the action's result.
+  const [following, setFollowing] = useState(site.viewer?.following_owner ?? false);
+  useEffect(() => setFollowing(site.viewer?.following_owner ?? false), [site.id, site.viewer?.following_owner]);
+  const endCardFollow: EndCardFollow = site.viewer?.is_owner ? 'hidden' : following ? 'following' : 'follow';
   const onEndCardAction = useCallback(
-    (action: 'follow' | 'share') => {
+    (action: EndCardAction) => {
       if (!session) return;
       if (action === 'share') void session.host.share({ kind: 'site' });
       else
-        void session.host.invoke('webster.follow', {}, { userGesture: true, site: session.context() }).then((r) => {
-          if (r.ok) toast({ message: `Following ${site.owner.display_name}`, tone: 'success' });
-          else if (r.code !== 'unauthenticated' && r.code !== 'cancelled') toast({ message: r.message, tone: 'danger' });
+        void session.host.invoke(action === 'unfollow' ? 'webster.unfollow' : 'webster.follow', {}, { userGesture: true, site: session.context() }).then((r) => {
+          if (r.ok) {
+            const now = r.data?.following ?? action === 'follow';
+            setFollowing(now);
+            toast({ message: now ? `Following ${site.owner.display_name}` : `Unfollowed ${site.owner.display_name}`, tone: 'success' });
+          } else if (r.code !== 'unauthenticated' && r.code !== 'cancelled') toast({ message: r.message, tone: 'danger' });
         });
     },
     [session, toast, site.owner.display_name],
@@ -217,6 +224,7 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
             onSignal={(sig) => uploader?.push(sig)}
             onOpenInFeed={openInFeed}
             onEndCardAction={onEndCardAction}
+            endCardFollow={endCardFollow}
             className={s.viewport}
             ariaLabel={site.title}
           />

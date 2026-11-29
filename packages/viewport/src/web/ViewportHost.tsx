@@ -27,7 +27,7 @@ import { edgeIndicatorLabel, landmarkLabel, skipControlLabel, strings, viewportL
 import { ViewportController, type Clock, type NextSiteResult, type PageChangeInfo, type PrevSiteResult, type ViewportAdapter } from '../controller.js';
 import { computeEdge, dragOffset, normaliseWheelDelta, siteKeyOf } from '../engine/engine.js';
 import { isLastLinear, lastLinear, linearPosition, nextLinearAfter } from '../engine/nav.js';
-import type { EngineEffect, EngineSite, EngineState, SiteKey } from '../engine/types.js';
+import type { EndCardAction, EndCardFollow, EngineEffect, EngineSite, EngineState, SiteKey } from '../engine/types.js';
 import { TouchTracker, WheelGate, keyScrollDelta, pagingKeyFrom } from '../input.js';
 import { createScrollRestoreStore, type ScrollRestoreStore } from '../restore.js';
 import {
@@ -71,6 +71,8 @@ export interface EndCardContext {
   readonly mode: ViewportMode;
   readonly site: EngineSite;
   readonly locale: string;
+  /** Follow button state (`endCardFollow`). */
+  readonly follow: EndCardFollow;
   replay(): void;
   openInFeed(): void;
   back(): void;
@@ -118,8 +120,10 @@ export interface ViewportHostProps {
   readonly onPageChange?: (info: PageChangeInfo) => void;
   /** End card "Open in WEBSTER feed" (Standalone) / "Open in WEBSTER" (Embed). */
   readonly onOpenInFeed?: (siteId: string) => void;
-  /** End card Follow / Share (service UI; the host performs the action). */
-  readonly onEndCardAction?: (action: 'follow' | 'share', site: EngineSite) => void;
+  /** End card Follow / Unfollow / Share (service UI; the host performs the action and updates `endCardFollow`). */
+  readonly onEndCardAction?: (action: EndCardAction, site: EngineSite) => void;
+  /** End card Follow button state for the current site's owner. Default `follow`. */
+  readonly endCardFollow?: EndCardFollow;
   /** Custom end card (service UI). */
   readonly renderEndCard?: (ctx: EndCardContext) => ReactNode;
 
@@ -819,6 +823,7 @@ export function ViewportHost(props: ViewportHostProps): ReactNode {
     mode,
     site: s.site,
     locale: s.locale,
+    follow: props.endCardFollow ?? 'follow',
     replay: () => controller.navigate('first', 'a11y'),
     openInFeed: () => cb.current.onOpenInFeed?.(s.site.siteId),
     back: () => controller.navigate('prev', 'a11y'),
@@ -959,7 +964,7 @@ function PageSurface(p: PageSurfaceProps): ReactNode {
   );
 }
 
-function DefaultEndCard({ ctx, onAction }: { ctx: EndCardContext; onAction: (a: 'follow' | 'share') => void }): ReactNode {
+export function DefaultEndCard({ ctx, onAction }: { ctx: EndCardContext; onAction: (a: EndCardAction) => void }): ReactNode {
   const L = strings(viewportLocale(ctx.locale));
   if (ctx.mode === 'feed') {
     return (
@@ -985,9 +990,11 @@ function DefaultEndCard({ ctx, onAction }: { ctx: EndCardContext; onAction: (a: 
       <h2>{ctx.site.title}</h2>
       {ctx.site.ownerName ? <p>{ctx.site.ownerName}</p> : null}
       <div className="wv-actions">
-        <button type="button" className="wv-btn" onClick={() => onAction('follow')}>
-          {L.follow}
-        </button>
+        {ctx.follow === 'hidden' ? null : (
+          <button type="button" className="wv-btn" data-wv-follow={ctx.follow} aria-pressed={ctx.follow === 'following'} onClick={() => onAction(ctx.follow === 'following' ? 'unfollow' : 'follow')}>
+            {ctx.follow === 'following' ? L.following : L.follow}
+          </button>
+        )}
         <button type="button" className="wv-btn" onClick={() => onAction('share')}>
           {L.share}
         </button>
