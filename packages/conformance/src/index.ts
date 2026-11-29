@@ -125,10 +125,12 @@ export function loadCases(dir: string = DEFAULT_CASES_DIR): ConformanceCase[] {
     if (!statSync(gdir).isDirectory()) continue;
     for (const name of readdirSync(gdir).sort()) {
       const cdir = join(gdir, name);
-      if (!statSync(cdir).isDirectory() || !existsSync(join(cdir, 'input'))) continue;
+      if (!statSync(cdir).isDirectory()) continue;
+      // A case is a directory with input/ or a case.json (fully synthesized cases have no input files; git keeps no empty dirs).
+      if (!existsSync(join(cdir, 'input')) && !existsSync(join(cdir, 'case.json'))) continue;
       const spec: CaseSpec = existsSync(join(cdir, 'case.json')) ? JSON.parse(readFileSync(join(cdir, 'case.json'), 'utf8')) : {};
       const files: Record<string, string | Uint8Array> = {};
-      for (const [p, t] of Object.entries(readTree(join(cdir, 'input')))) {
+      for (const [p, t] of Object.entries(existsSync(join(cdir, 'input')) ? readTree(join(cdir, 'input')) : {})) {
         if (p.endsWith('.b64')) files[p.slice(0, -4)] = Uint8Array.from(Buffer.from(t.trim(), 'base64'));
         else files[p] = t;
       }
