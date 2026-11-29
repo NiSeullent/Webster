@@ -1,0 +1,60 @@
+{
+  "name": "@webster/sdk",
+  "version": "0.1.0",
+  "description": "Typed WEBSTER API client (generated from docs/api/openapi.yaml), realtime client and API-backed PlatformHost",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./realtime": {
+      "types": "./dist/realtime.d.ts",
+      "import": "./dist/realtime.js"
+    },
+    "./platform-host": {
+      "types": "./dist/platform-host.d.ts",
+      "import": "./dist/platform-host.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/wir": "workspace:*"
+  },
+  "peerDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.8.0"
+  },
+  "peerDependenciesMeta": {
+    "ajv": { "optional": true },
+    "ajv-formats": { "optional": true },
+    "yaml": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.18.1",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "ws": "^8.18.3",
+    "yaml": "^2.8.1"
+  }
+}
