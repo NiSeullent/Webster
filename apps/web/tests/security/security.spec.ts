@@ -128,9 +128,11 @@ test.describe('Content-Security-Policy', () => {
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await page.evaluate(() => {
       document.body.insertAdjacentHTML('beforeend', '<img id="xss-img" src="data:," onerror="window.__pwned=1">');
-      const s = document.createElement('script');
-      s.textContent = 'window.__pwned2 = 1';
-      document.body.appendChild(s);
+      // string-to-code is refused (no 'unsafe-eval'). Note: a <script> element created by an already trusted
+      // script is allowed by 'strict-dynamic' by design; injected *markup* never yields a running script.
+      // (a string timer is compiled later in the page's own realm, where the CSP applies; DevTools evaluation itself
+      // is exempt)
+      (window.setTimeout as unknown as (code: string, ms: number) => number)('window.__pwned2 = 1', 0);
       const a = document.createElement('a');
       a.href = 'javascript:window.__pwned3=1';
       a.id = 'xss-a';
