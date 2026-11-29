@@ -72,13 +72,13 @@ func (m *Module) Wire(d *kernel.Deps) error {
 func (m *Module) Routes(r *httpx.Router) {
 	r.Handle("getPrivacySettings", m.getSettings)
 	r.Handle("updatePrivacySettings", m.updateSettings)
-	r.Handle("requestDataExport", m.requestExport, httpx.WithoutIdempotency())
+	r.Handle("requestDataExport", m.requestExport, httpx.WithoutIdempotency(), httpx.AllowPendingDeletion())
 	r.Handle("listDataExports", m.listExports)
 	r.Handle("getDataExport", m.getExport)
 	r.Handle("downloadDataExport", m.downloadExport)
-	r.Handle("requestAccountDeletion", m.requestDeletion, httpx.AllowSuspended(), httpx.WithoutIdempotency())
+	r.Handle("requestAccountDeletion", m.requestDeletion, httpx.AllowSuspended(), httpx.AllowPendingDeletion(), httpx.WithoutIdempotency())
 	r.Handle("getAccountDeletion", m.getDeletion)
-	r.Handle("cancelAccountDeletion", m.cancelDeletion, httpx.AllowSuspended())
+	r.Handle("cancelAccountDeletion", m.cancelDeletion, httpx.AllowSuspended(), httpx.AllowPendingDeletion())
 }
 
 func (m *Module) Consumers() []bus.Consumer {
