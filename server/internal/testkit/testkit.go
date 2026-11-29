@@ -391,6 +391,7 @@ func (e *Env) QueryInt(sql string, args ...any) int {
 // Client issues requests to the in-process server and validates every response against the contract.
 type Client struct {
 	env      *Env
+	t        testing.TB // reports failures here instead of env.T (ForTest)
 	http     *http.Client
 	token    string
 	cookie   string
@@ -408,6 +409,17 @@ func (c *Client) clone() *Client {
 	n := *c
 	n.header = c.header.Clone()
 	return &n
+}
+
+// ForTest returns a copy of the client that reports failures on t instead of the test that started the env, so
+// sub-tests of a shared env fail on their own (a Fatal inside a sub-test must not stop the parent).
+func (c *Client) ForTest(t testing.TB) *Client { n := c.clone(); n.t = t; return n }
+
+func (c *Client) tb() testing.TB {
+	if c.t != nil {
+		return c.t
+	}
+	return c.env.T
 }
 
 // WithToken authenticates with Authorization: Bearer.
@@ -464,7 +476,7 @@ func (c *Client) Delete(path string) *Response          { return c.Do(http.Metho
 
 // Do sends a request.
 func (c *Client) Do(method, path string, body any) *Response {
-	c.env.T.Helper()
+	c.tb().Helper()
 	var rd io.Reader
 	ct := ""
 	switch b := body.(type) {
@@ -476,13 +488,13 @@ func (c *Client) Do(method, path string, body any) *Response {
 	default:
 		j, err := json.Marshal(b)
 		if err != nil {
-			c.env.T.Fatal(err)
+			c.tb().Fatal(err)
 		}
 		rd, ct = bytes.NewReader(j), "application/json"
 	}
 	req, err := http.NewRequest(method, c.env.URL+path, rd)
 	if err != nil {
-		c.env.T.Fatal(err)
+		c.tb().Fatal(err)
 	}
 	if ct != "" {
 		req.Header.Set("Content-Type", ct)
@@ -492,7 +504,7 @@ func (c *Client) Do(method, path string, body any) *Response {
 
 // Upload sends multipart/form-data with one file part named "file".
 func (c *Client) Upload(path string, fields map[string]string, filename string, data []byte) *Response {
-	c.env.T.Helper()
+	c.tb().Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	for k, v := range fields {
@@ -501,21 +513,21 @@ func (c *Client) Upload(path string, fields map[string]string, filename string, 
 	if data != nil {
 		fw, err := mw.CreateFormFile("file", filename)
 		if err != nil {
-			c.env.T.Fatal(err)
+			c.tb().Fatal(err)
 		}
 		_, _ = fw.Write(data)
 	}
 	_ = mw.Close()
 	req, err := http.NewRequest(http.MethodPost, c.env.URL+path, &buf)
 	if err != nil {
-		c.env.T.Fatal(err)
+		c.tb().Fatal(err)
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	return c.send(req)
 }
 
 func (c *Client) send(req *http.Request) *Response {
-	c.env.T.Helper()
+	c.tb().Helper()
 	for k, vs := range c.header {
 		for _, v := range vs {
 			req.Header.Add(k, v)
@@ -529,11 +541,11 @@ func (c *Client) send(req *http.Request) *Response {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		c.env.T.Fatalf("testkit: %s %s: %v", req.Method, req.URL.Path, err)
+		c.tb().Fatalf("testkit: %s %s: %v", req.Method, req.URL.Path, err)
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
-	r := &Response{Status: resp.StatusCode, Header: resp.Header, Body: b, t: c.env.T,
+	r := &Response{Status: resp.StatusCode, Header: resp.Header, Body: b, t: c.tb(),
 		req: req.Method + " " + req.URL.RequestURI()}
 	if c.validate {
 		vreq, _ := http.NewRequest(req.Method, req.URL.String(), nil)
@@ -541,7 +553,7 @@ func (c *Client) send(req *http.Request) *Response {
 		op, err := ValidateResponse(vreq, resp.StatusCode, resp.Header, b)
 		r.OperationID = op
 		if err != nil {
-			c.env.T.Errorf("contract violation: %v", err)
+			c.tb().Errorf("contract violation: %v", err)
 		}
 	}
 	return r

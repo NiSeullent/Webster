@@ -1105,6 +1105,8 @@ func (m *Module) reverseAction(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	// Again after commit: a read between the in-transaction delete and the commit may have re-cached the old flags.
+	m.invalidateFlags(context.WithoutCancel(ctx), out.TargetType, out.TargetID)
 	list := []ActionDTO{out}
 	if err := m.fillModerators(ctx, v, list); err != nil {
 		httpx.WriteError(w, r, err)
@@ -1163,8 +1165,10 @@ func (m *Module) expireActions(ctx context.Context) error {
 		return err
 	}
 	for _, id := range due {
+		var a ActionDTO
 		err := m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
-			_, err := m.reverse(ctx, tx, id, "", "system", "expired")
+			var err error
+			a, err = m.reverse(ctx, tx, id, "", "system", "expired")
 			if httpx.IsCode(err, "conflict") {
 				return nil
 			}
@@ -1173,6 +1177,7 @@ func (m *Module) expireActions(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		m.invalidateFlags(ctx, a.TargetType, a.TargetID) // after commit (see reverseAction)
 	}
 	_, err = m.d.DB.Pool.Exec(ctx, `DELETE FROM content_flags WHERE expires_at IS NOT NULL AND expires_at <= now()`)
 	return err

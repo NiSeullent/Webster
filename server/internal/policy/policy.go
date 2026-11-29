@@ -39,6 +39,12 @@ type Policy interface {
 	CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (Decision, error)
 	CanViewCollection(ctx context.Context, v types.Viewer, c CollectionRef) (Decision, error)
 
+	// CanViewContent is the moderation gate (P-3.1 "flags") of content types that have no Can* of their own
+	// (guestbook entries, messages, …): `removed`/`hidden` ⇒ not found for everyone but the content's owner.
+	CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error)
+	// HiddenContent is the batch form: the ids (of targetType, keyed id → owner) the viewer must not see.
+	HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error)
+
 	CanTransact(ctx context.Context, v types.Viewer, sellerID string) (Decision, error)
 	CanAdmin(ctx context.Context, v types.Viewer, role string) (Decision, error)
 
@@ -308,7 +314,37 @@ func (e *Engine) flagsMany(ctx context.Context, targetType string, ids []string)
 		return map[string]FlagSet{}, nil
 	}
 	if b, ok := fs.(FlagsBatchSource); ok {
-		return b.FlagsForMany(ctx, targetType, uniq(ids))
+		c := cacheOf(ctx)
+		out := map[string]FlagSet{}
+		var need []string
+		for _, id := range uniq(ids) {
+			if c != nil {
+				c.mu.Lock()
+				f, ok := c.flags[[2]string{targetType, id}]
+				c.mu.Unlock()
+				if ok {
+					out[id] = f
+					continue
+				}
+			}
+			need = append(need, id)
+		}
+		if len(need) == 0 {
+			return out, nil
+		}
+		m, err := b.FlagsForMany(ctx, targetType, need)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range need {
+			out[id] = m[id]
+			if c != nil { // absent ids are cached as "no flags" too: later single lookups in the request are free
+				c.mu.Lock()
+				c.flags[[2]string{targetType, id}] = m[id]
+				c.mu.Unlock()
+			}
+		}
+		return out, nil
 	}
 	out := map[string]FlagSet{}
 	for _, id := range uniq(ids) {
@@ -495,6 +531,16 @@ func (e *Engine) viewSite(ctx context.Context, v types.Viewer, s SiteRef, rel Re
 	}
 	if f.Removed || f.Hidden {
 		return Deny(ReasonNotFound), nil
+	}
+	if s.StoryID != "" {
+		sf, err := e.flagsOf(ctx, "story", s.StoryID)
+		if err != nil {
+			return Decision{}, err
+		}
+		if sf.Removed || sf.Hidden {
+			return Deny(ReasonNotFound), nil
+		}
+		f.AgeRestricted = f.AgeRestricted || sf.AgeRestricted
 	}
 	if !audience(s.Visibility, rel.Kind(v.Anonymous())) {
 		return Deny(ReasonNotFound), nil
@@ -933,10 +979,13 @@ func (e *Engine) CanViewGuestbookEntry(ctx context.Context, v types.Viewer, g Gu
 
 // CanViewAsset implements data-model.md §5.6.
 func (e *Engine) CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (Decision, error) {
-	if a.Scope == "public" {
+	if v.UserID != "" && v.UserID == a.OwnerID {
 		return Allow(), nil
 	}
-	if v.UserID != "" && v.UserID == a.OwnerID {
+	if d, err := e.flagGate(ctx, "asset", a.ID); err != nil || !d.Allowed {
+		return d, err
+	}
+	if a.Scope == "public" {
 		return Allow(), nil
 	}
 	switch a.Scope {
@@ -988,7 +1037,52 @@ func (e *Engine) CanViewCollection(ctx context.Context, v types.Viewer, c Collec
 	if !active(st) || !audience(c.Visibility, rel.Kind(v.Anonymous())) {
 		return Deny(ReasonNotFound), nil
 	}
+	return e.flagGate(ctx, "collection", c.ID)
+}
+
+// flagGate denies (not found) a target carrying the `removed` or `hidden` moderation flag. Callers exempt the owner.
+func (e *Engine) flagGate(ctx context.Context, targetType, id string) (Decision, error) {
+	f, err := e.flagsOf(ctx, targetType, id)
+	if err != nil {
+		return Decision{}, err
+	}
+	if f.Removed || f.Hidden {
+		return Deny(ReasonNotFound), nil
+	}
 	return Allow(), nil
+}
+
+// CanViewContent: the owner always (removed content stays visible to its owner with a notice, P-3.1); everyone else
+// is denied while the target carries `removed` or `hidden`.
+func (e *Engine) CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error) {
+	if v.UserID != "" && v.UserID == ownerID {
+		return Allow(), nil
+	}
+	return e.flagGate(ctx, targetType, targetID)
+}
+
+// HiddenContent is the batch form of CanViewContent (one flag query for the page).
+func (e *Engine) HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error) {
+	out := map[string]bool{}
+	var idList []string
+	for id, owner := range owners {
+		if v.UserID == "" || v.UserID != owner {
+			idList = append(idList, id)
+		}
+	}
+	if len(idList) == 0 {
+		return out, nil
+	}
+	fl, err := e.flagsMany(ctx, targetType, idList)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range idList {
+		if f := fl[id]; f.Removed || f.Hidden {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 // CanTransact: authenticated, no block, seller active. Business rules (accepts_orders, stock) are the business

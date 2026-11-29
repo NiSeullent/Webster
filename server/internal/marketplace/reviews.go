@@ -12,6 +12,7 @@ import (
 	"webster/server/internal/platform/httpx"
 	"webster/server/internal/platform/ids"
 	"webster/server/internal/platform/types"
+	"webster/server/internal/policy"
 )
 
 type reviewRow struct {
@@ -116,6 +117,31 @@ func (m *Module) listListingReviews(w http.ResponseWriter, r *http.Request) {
 		x := list[len(list)-1]
 		next = httpx.EncodeCursor("listListingReviews", httpx.TimeKey{T: x.CreatedAt, ID: x.ID})
 	}
+	// Reviews by authors blocked either way or inactive are absent (D-5.2), and so are reviews flagged by moderation
+	// (except for their author).
+	authors := make([]string, 0, len(list))
+	byAuthor := make(map[string]string, len(list))
+	for _, x := range list {
+		authors = append(authors, x.AuthorID)
+		byAuthor[x.ID] = x.AuthorID
+	}
+	vis, err := m.d.Policy.VisibleUserIDs(ctx, v, authors, policy.SurfaceProfile)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	flagged, err := m.d.Policy.HiddenContent(ctx, v, "review", byAuthor)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	keep := list[:0:0]
+	for _, x := range list {
+		if vis[x.AuthorID] && !flagged[x.ID] {
+			keep = append(keep, x)
+		}
+	}
+	list = keep
 	dtos, err := m.reviewDTOs(ctx, v, list)
 	if err != nil {
 		httpx.WriteError(w, r, err)

@@ -115,12 +115,12 @@ func TestPublicSiteAndBundle(t *testing.T) {
 		t.Fatalf("pages: %v", items)
 	}
 
-	// Bundle: verified bytes, immutable public caching, ETag/304.
+	// Bundle: verified bytes, bounded public caching (ADR-0821 §3; it was a year-long `immutable` before), ETag/304.
 	r := env.Client().Get(bundlePath(pub.SiteID, pub.BuildID)).Expect(http.StatusOK)
 	if r.Header.Get("Content-Type") != "application/vnd.webster.wvb" {
 		t.Fatalf("content type %q", r.Header.Get("Content-Type"))
 	}
-	if r.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" {
+	if r.Header.Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("cache-control %q", r.Header.Get("Cache-Control"))
 	}
 	if len(r.Body) < 100 {

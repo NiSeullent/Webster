@@ -355,6 +355,7 @@ func (m *Module) reindexStory(ctx context.Context, id string) error {
 	}
 	ref := s.Ref()
 	ref.StoryExpired = st.Expired(m.d.Clock.Now())
+	ref.StoryID = st.ID
 	ok := st.DeletedAt == nil
 	if ok {
 		if ok, err = m.siteListable(ctx, ref); err != nil {

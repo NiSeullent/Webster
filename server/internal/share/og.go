@@ -139,7 +139,7 @@ func (m *Module) siteCard(ctx context.Context, path, siteID, pageSlug string, st
 	anon := types.Viewer{}
 	vs, err := m.loadViewable(ctx, anon, siteID)
 	if err != nil {
-		if httpx.IsCode(err, "not_found") {
+		if invisible(err) {
 			return m.generic(path), nil
 		}
 		return openGraph{}, err

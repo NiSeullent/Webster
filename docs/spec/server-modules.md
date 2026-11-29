@@ -806,6 +806,10 @@ type Policy interface {
 
     CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (Decision, error)
     CanViewCollection(ctx context.Context, v types.Viewer, c CollectionRef) (Decision, error)
+    // Moderation gate (P-3.1 flags) of contents without a Can* of their own (ADR-0821): removed/hidden ⇒ not found,
+    // except for the owner. HiddenContent is the batch form (id → owner).
+    CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error)
+    HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error)
 
     CanTransact(ctx context.Context, v types.Viewer, sellerID string) (Decision, error) // cart, checkout, booking, inquiry
     CanAdmin(ctx context.Context, v types.Viewer, role string) (Decision, error)          // "moderator" | "admin"

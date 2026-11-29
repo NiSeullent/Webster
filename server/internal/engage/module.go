@@ -165,6 +165,7 @@ func (m *Module) ResolveTarget(ctx context.Context, targetType, id string) (Targ
 		if site, err = m.sites.Get(ctx, s.SiteID); err == nil {
 			t.SiteID, t.Ref = site.ID, site.Ref()
 			t.Ref.StoryExpired = s.Expired(m.d.Clock.Now())
+			t.Ref.StoryID = s.ID
 			return t, nil
 		}
 	case "comment":

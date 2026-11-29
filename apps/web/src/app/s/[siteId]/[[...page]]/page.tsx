@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EmptyState } from '@/ui';
 import { shareMetadata } from '@/lib/og';
@@ -28,6 +29,15 @@ export default async function SitePage({ params, searchParams }: { params: Param
   if (slug === undefined) notFound();
   const loaded = await loadPublicSite(siteId);
   if (loaded.status === 'not_found') notFound();
+  if (loaded.status === 'sign_in') {
+    const next = `/s/${siteId}${slug ? `/${slug}` : ''}`;
+    return (
+      <PublicChrome>
+        <EmptyState icon="lock" title="Sign in to view this site" description="This site is only shown to signed-in viewers."
+          action={<Link href={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link>} />
+      </PublicChrome>
+    );
+  }
   if (loaded.status === 'unavailable') {
     return (
       <PublicChrome>
