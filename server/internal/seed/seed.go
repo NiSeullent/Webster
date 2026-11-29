@@ -13,6 +13,7 @@ import (
 	"webster/server/internal/kernel"
 	"webster/server/internal/moderation"
 	"webster/server/internal/platform/db"
+	"webster/server/internal/social"
 	"webster/server/internal/users"
 )
 
@@ -120,7 +121,12 @@ func Run(ctx context.Context, d *kernel.Deps, modules []kernel.Module, password 
 		sc.Users[a.Handle] = kernel.SeedUser{ID: id, Handle: a.Handle, Email: a.Email, DisplayName: a.DisplayName, Roles: a.Roles}
 		log.Info("seed: account", "handle", a.Handle, "created", created)
 	}
-	if err := seedGraph(ctx, d.DB, sc); err != nil {
+	if w, ok := kernel.Lookup[social.Writer](d.Registry); ok {
+		// The social module owns the graph: its writer keeps counters and emits the social.* events.
+		if err := seedGraphWith(ctx, w, sc); err != nil {
+			return nil, err
+		}
+	} else if err := seedGraph(ctx, d.DB, sc); err != nil {
 		return nil, err
 	}
 	for _, m := range modules {
@@ -134,8 +140,24 @@ func Run(ctx context.Context, d *kernel.Deps, modules []kernel.Module, password 
 	return sc, nil
 }
 
-// seedGraph writes follows and friendships. The social module (A05) owns these tables; seeding writes them directly
-// until A05 ships a social.Writer, then recomputes the denormalised counters from the rows (idempotent).
+// seedGraphWith creates the follows and friendships through social.Writer (idempotent: existing edges are kept).
+func seedGraphWith(ctx context.Context, w social.Writer, sc *kernel.SeedContext) error {
+	id := func(h string) string { return sc.Users[h].ID }
+	for _, f := range Follows {
+		if err := w.Follow(ctx, id(f[0]), id(f[1]), ""); err != nil {
+			return err
+		}
+	}
+	for _, f := range Friendships {
+		if err := w.Befriend(ctx, id(f[0]), id(f[1])); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// seedGraph writes follows and friendships directly (fallback for registries without the social module), then
+// recomputes the denormalised counters from the rows (idempotent).
 func seedGraph(ctx context.Context, d *db.DB, sc *kernel.SeedContext) error {
 	id := func(h string) string { return sc.Users[h].ID }
 	for _, f := range Follows {
