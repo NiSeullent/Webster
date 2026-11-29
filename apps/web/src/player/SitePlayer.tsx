@@ -16,7 +16,7 @@ import type { PlatformActionName } from '@webster/wir';
 import { Button, useToast } from '@/ui';
 import { useSession } from '@/lib/session';
 import { useHostDialogs } from './HostDialogs';
-import { base64ToBytes, pageSlugOf, type PublicSite, type Story } from './model';
+import { base64ToBytes, initialPageKey, pageSlugOf, type PublicSite, type Story } from './model';
 import { PlayerStage, useStage } from './PlayerStage';
 import { browserAppearance, browserTimeZone, claim, createSiteSession, fetchBundle, scheduleDispose, type SessionEnv, type SiteSession } from './session';
 import { createSignalUploader } from './signals';
@@ -178,7 +178,7 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
     [session, toast, site.owner.display_name],
   );
 
-  const current = pageKey ?? initialKey ?? '';
+  const current = pageKey ?? initialKey ?? initialPageKey(site, initialPageSlug);
   let surface: string | null = null;
   if (session && session.rt.status !== 'failed' && current) {
     try {
@@ -225,9 +225,14 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
         <div className={s.errorCard} role="alert">
           <h2>Can’t load this site</h2>
           <p>{loadError === 404 ? 'It may have been removed or made private.' : 'Check your connection and try again.'}</p>
-          <Button variant="primary" onClick={() => setAttempt((a) => a + 1)}>
-            Retry
-          </Button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="primary" onClick={() => setAttempt((a) => a + 1)}>
+              Retry
+            </Button>
+            <Button icon="share" onClick={() => void dialogs.share({ url: site.share_url, title: site.title, target: { type: 'site', id: site.id } })}>
+              Share
+            </Button>
+          </div>
         </div>
       ) : (
         <div className={s.errorCard} aria-busy="true">

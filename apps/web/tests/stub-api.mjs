@@ -23,6 +23,8 @@ const sample = await createSampler();
 const users = new Map();
 /** @type {Map<string, string>} token → user id */
 const sessions = new Map();
+/** shareViaDm request bodies (GET /__stub/shares for the smoke test). */
+const shares = [];
 
 const cookie = (token, maxAge) => `wst=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
 const viewerOf = (req) => (req.token ? users.get(sessions.get(req.token) ?? '') : undefined);
@@ -98,6 +100,27 @@ const stub = await startStubServer({
     getPublicSite(req) {
       if (req.pathParams.siteId !== DEMO_SITE_ID) return { status: 404, body: errorBody('not_found', 'Not found') };
       return { status: 200, body: fixtures.publicSite({ id: DEMO_SITE_ID, title: 'Jane Doe — Product Designer' }) };
+    },
+    listConversations(req) {
+      const u = viewerOf(req);
+      if (!u) return unauthorized();
+      const other = fixtures.userSummary({ id: fakeId('usr_', 7), handle: 'mina', display_name: 'Mina' });
+      const me = fixtures.userSummary({ id: u.me.id, handle: u.me.handle, display_name: u.me.display_name });
+      const member = (user) => sample('ConversationMember', { user, role: 'member', state: 'active', last_read_message_id: null });
+      const conv = sample('Conversation', { id: fakeId('cnv_', 1), kind: 'direct', title: null, avatar: null, members: [member(me), member(other)], member_count: 2, last_message: null });
+      return { status: 200, body: { items: [conv], next_cursor: null } };
+    },
+    shareViaDm(req) {
+      if (!viewerOf(req)) return unauthorized();
+      shares.push(req.body);
+      return { status: 201, body: { messages: [] } };
+    },
+    createShareLink(req) {
+      const code = 'Stub' + String(shares.length + 1000);
+      return {
+        status: 201,
+        body: sample('ShareLink', { code, target_type: req.body.target_type, target_id: req.body.target_id, channel: req.body.channel ?? 'link', short_url: `https://webster.app/c/${code}`, canonical_url: `https://webster.app/s/${req.body.target_id}`, click_count: 0 }),
+      };
     },
     getOpenGraph(req) {
       const path = String(req.query.path);

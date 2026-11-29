@@ -266,6 +266,28 @@ test('share routes: /s with Open Graph, /@handle redirect, /l interstitial, embe
   await page.screenshot({ path: path.join(SHOTS, 'mobile-link-interstitial.png') });
 });
 
+test('share sheet against the contract stub: copy link (short link) and send to a conversation (shareViaDm)', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize(VIEWPORTS.mobile);
+  // Sign in through the same-origin rewrite (the stub sets the httpOnly cookie).
+  const r = await page.request.post('/v1/auth/login', { data: { login: USER.handle, password: USER.password }, headers: { 'x-webster-csrf': '1', origin: 'http://localhost:13008' } });
+  expect(r.status()).toBe(200);
+  await page.goto(`/s/${DEMO_SITE}`);
+  // The stub serves no bundle: the player shows its error card, which still offers Share.
+  await page.getByRole('button', { name: 'Share' }).click();
+  const sheet = page.getByTestId('share-sheet');
+  await expect(sheet).toBeVisible();
+  await sheet.getByTestId('share-copy').click();
+  await expect(sheet.getByTestId('share-url')).toHaveText(/https:\/\/webster\.app\/c\/Stub\d+/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/c\/Stub\d+$/);
+  await sheet.getByTestId('share-dm-open').click();
+  const dm = page.getByTestId('share-dm');
+  await dm.getByRole('button', { name: /Mina/ }).click();
+  await dm.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(sheet).toBeHidden();
+});
+
 test('the stub saw no contract violations', async ({ request }) => {
   const r = await request.get(`${STUB}/__stub/violations`);
   const body = (await r.json()) as { violations: string[]; requests: number };
