@@ -1,0 +1,36 @@
+webster 1.0
+
+import design Ocean from "@webster/themes/ocean"
+
+site {
+  title: "My story"
+  kind: story
+  storyHours: 24
+  design: Ocean
+}
+
+page p1 "One" (transition: auto) {
+  Section(
+    fill: viewport,
+    background: $color.primary,
+    justify: end,
+    padding: $space.lg,
+  ) {
+    Heading(level: 1, color: $color.onPrimary) { "Today" }
+    PageIndicator
+    Button(label: "Next", on tap: navigate next)
+  }
+}
+
+page p2 "Two" (transition: fade) {
+  Section(
+    fill: viewport,
+    background: $color.surface,
+    justify: end,
+    padding: $space.lg,
+  ) {
+    Heading(level: 1, color: $color.onSurface) { "See you" }
+    PageIndicator
+    Button(label: "Again", on tap: navigate first)
+  }
+}

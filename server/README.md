@@ -138,3 +138,41 @@ func (m *Module) Jobs() []scheduler.Job     { return nil }
 - Errors: `{"error":{"code","message","details"}}` with the canonical codes (server-modules.md §4); invisible = 404.
 - JSON is snake_case; timestamps RFC 3339 UTC; ids `<prefix><ULID>` from `ids.New(ids.Site)`.
 - Logs: `d.Logger("module")`; never log bodies, tokens or passwords. Request id and user id are added automatically.
+
+## Publishing sites in tests (A07, `internal/sites/sitestest`)
+
+Sites are published through the **real** API and the real sandboxed compiler — never by inserting rows. Build the
+compiler once: `pnpm --filter @webster/cli build` (writes `packages/cli/dist/wv.mjs`; found automatically upwards from
+the test's working directory, or set `WEBSTER_WV_CLI`). The sandbox needs `node` ≥ 22 and preferably `prlimit`
+(ADR-0651).
+
+```go
+import "webster/server/internal/sites/sitestest"
+
+func TestMain(m *testing.M) { testkit.Main(m) }
+
+func TestFeedShowsPublishedSite(t *testing.T) {
+	env := testkit.Start(t)
+	owner := env.NewUser()
+	// create → put files → save version → publish {confirm: true} → sandboxed release compile
+	siteID, buildID := sitestest.Publish(t, env, owner, map[string]string{"main.wview": src},
+		sitestest.Options{Visibility: "public"})                 // Kind/Title default to the source's site { }
+	p := sitestest.PublishSample(t, env, owner, "business")   // ready-made: profile, portfolio, business, story
+	_ = p.Pages[0]["id"]                                        // pag_… of the first page; also p.VersionID, p.BuildID
+	env.Client().Post("/v1/sites/"+p.SiteID+"/forms/contact/submissions",
+		map[string]any{"build_id": p.BuildID, "fields": map[string]any{"name": "x"}}).Expect(201)
+	_, _ = siteID, buildID
+}
+```
+
+- Lower-level steps: `sitestest.CreateSite`, `PutFiles`, `SaveVersion`, `PublishVersion` (fails the test with the
+  compiler diagnostics on 422), `Sample(name)` (a copy of the files), `SampleNames()`.
+- Samples (no `asset()`, so no uploads needed): `profile` (3 pages, `about` hidden), `portfolio` (main.wview +
+  cards.wcomp, tags), `business` (forms `contact`, `newsletter`; 3 pages), `story` (kind story, 3 pages).
+- Importing `sitestest` registers `application/vnd.webster.wvb` with the contract validator, so tests can call
+  `downloadPreviewBundle` / `getSiteBundle` and keep response validation.
+- Change visibility afterwards with `owner.Patch("/v1/studio/sites/"+id, map[string]any{"visibility": "followers"})`.
+- Other modules read sites through `kernel.MustLookup[sites.Reader]` (`Get`, `Ref`, `Pages`, `PageByID`, `HasForm`,
+  `ListPublishedByOwner`, …) and builds through `compile.Reader` (`Get`, `Manifest`, `OpenBundle`, `BundleURL`).
+  Stories publish with `sites.Publisher.Publish(ctx, tx, viewer, siteID, versionID, opts)` inside their transaction.
+- Set `WEBSTER_TEST_SKIP_SANDBOX=1` only where node is unavailable (it skips the compile package's sandbox tests).

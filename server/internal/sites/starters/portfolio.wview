@@ -1,0 +1,41 @@
+webster 1.0
+
+import design Ink from "@webster/themes/ink"
+
+site {
+  title: "My portfolio"
+  description: "Selected work"
+  kind: portfolio
+  design: Ink
+}
+
+type Project = { title: string, year: int, summary: string }
+
+const projects: list<Project> = [
+  { title: "Wave", year: 2025, summary: "A calm weather app." },
+  { title: "Tide", year: 2024, summary: "Notes that flow." },
+]
+
+page home "Home" {
+  Section(fill: viewport, padding: $space.lg) {
+    Stack(gap: $space.md, justify: center) {
+      Heading(level: 1) { "Selected work" }
+      Text(variant: lead) { "{len(projects)} projects" }
+      ShareButton(target: site)
+    }
+  }
+}
+
+page work "Work" {
+  Section(padding: $space.lg) {
+    Stack(gap: $space.md) {
+      for p in projects key p.title {
+        Card {
+          Heading(level: 2) { p.title }
+          Text(variant: caption) { "{p.year}" }
+          Text { p.summary }
+        }
+      }
+    }
+  }
+}

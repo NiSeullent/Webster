@@ -25,23 +25,30 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go build -ldflags "-s -w -X webster/server/internal/platform/config.Version=${VERSION}" -o /out/webster ./cmd/webster
 
 # ---------------------------------------------------------------------------------------------------------------
-# Optional: the `wv` CLI (packages/cli, A07). When the package exists, uncomment to bundle it:
-# FROM node:${NODE_VERSION}-alpine AS wv
-# WORKDIR /repo
-# RUN corepack enable
-# COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json turbo.json .npmrc ./
-# COPY packages/ packages/
-# RUN pnpm install --frozen-lockfile && pnpm --filter @webster/cli... build && pnpm --filter @webster/cli deploy --prod /out/wv
+# The `wv` compiler CLI (packages/cli, A07): one self-contained file, dist/wv.mjs (ADR-0650 §6), run by the compile
+# sandbox as `node /opt/wv/wv.mjs` (ADR-0651).
+FROM node:${NODE_VERSION}-alpine AS wv
+WORKDIR /repo
+RUN corepack enable
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json turbo.json .npmrc ./
+COPY packages/ packages/
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    pnpm install --frozen-lockfile --filter "@webster/cli..." && pnpm --filter "@webster/cli..." build \
+ && mkdir -p /out && cp packages/cli/dist/wv.mjs /out/wv.mjs
 
 # ---------------------------------------------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runtime
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
-    apk add --no-cache ca-certificates tini tzdata \
+    apk add --no-cache ca-certificates tini tzdata util-linux-misc \
  && addgroup -S webster && adduser -S -G webster -H -h /nonexistent webster
 COPY --from=build /out/webster /usr/local/bin/webster
-# COPY --from=wv /out/wv /opt/wv
-# ENV WEBSTER_WV_BIN=/opt/wv/bin/wv
+COPY --from=wv /out/wv.mjs /opt/wv/wv.mjs
+# util-linux-misc provides prlimit (sandbox rlimits). Network namespaces for a non-root server need user namespaces,
+# which Docker's default seccomp profile blocks: run the compile worker with --network none or a profile that allows
+# them (ADR-0651); the server logs the sandbox mode at startup.
+ENV WEBSTER_WV_CLI=/opt/wv/wv.mjs WEBSTER_NODE_BIN=/usr/local/bin/node
 ENV WEBSTER_HTTP_ADDR=:8080 WEBSTER_ENV=production WEBSTER_LOG_FORMAT=json
 USER webster:webster
 EXPOSE 8080

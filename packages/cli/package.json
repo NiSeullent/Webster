@@ -1,0 +1,40 @@
+{
+  "name": "@webster/cli",
+  "version": "1.0.0",
+  "description": "wv: the Webster View command line (check, fmt, compile, bundle verify/inspect, init, explain)",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "wv": "./dist/wv.mjs"
+  },
+  "main": "./dist/lib/index.js",
+  "types": "./dist/lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "import": "./dist/lib/index.js"
+    },
+    "./wv.mjs": "./dist/wv.mjs"
+  },
+  "files": ["dist", "templates"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs test",
+    "typecheck": "node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/components": "workspace:*",
+    "@webster/design": "workspace:*",
+    "@webster/wir": "workspace:*",
+    "@webster/wview-lang": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "0.28.2",
+    "fflate": "^0.8.2",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

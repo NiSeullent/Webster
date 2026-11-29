@@ -1,0 +1,45 @@
+webster 1.0
+
+import design Corporate from "@webster/themes/corporate"
+
+site {
+  title: "My business"
+  description: "Open every day"
+  kind: business
+  design: Corporate
+}
+
+page home "Home" {
+  Section(fill: viewport, padding: $space.lg) {
+    Stack(gap: $space.md, justify: center) {
+      Heading(level: 1) { "Welcome" }
+      Text(variant: lead) { "We are open every day from 9 to 18." }
+      Button(label: "Contact us", variant: primary, on tap: navigate contact)
+    }
+  }
+}
+
+page contact "Contact" {
+  state {
+    visitor: string = ""
+    note: string = ""
+  }
+  Section(fill: viewport, padding: $space.lg) {
+    Heading(level: 2) { "Contact" }
+    Form(
+      id: "contact",
+      submitLabel: "Send",
+      on submit: {
+        invoke webster.form.submit(formId: "contact", fields: $event.values)
+        if $result.ok {
+          toast "Sent" tone success
+        } else {
+          toast $result.message ?? "Could not send" tone danger
+        }
+      },
+    ) {
+      TextField(label: "Name", name: "name", value: bind visitor)
+      TextArea(label: "Message", name: "message", value: bind note)
+    }
+  }
+}

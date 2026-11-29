@@ -39,6 +39,15 @@ jobs:
             sleep 2
           done
           echo "SeaweedFS S3 did not come up" >&2; exit 1
+      # The compile module's tests and every test that publishes a site run the real sandboxed compiler
+      # (packages/cli/dist/wv.mjs, ADR-0651).
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Build the wv compiler CLI
+        run: pnpm install --frozen-lockfile && pnpm --filter @webster/cli... build
       - name: gofmt
         working-directory: server
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }

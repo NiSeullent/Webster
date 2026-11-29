@@ -41,7 +41,9 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_EXPORT_TTL` | `168h` | Download window of data exports. |
 | `WEBSTER_DELETION_GRACE` | `336h` | Account deletion grace period. |
 | `WEBSTER_COMPILE_WORKERS` | `0` (= 2 × CPU) | Compile sandbox concurrency (A07). |
-| `WEBSTER_WV_BIN` | `wv` | Path of the `wv` compiler CLI (A07). |
+| `WEBSTER_WV_BIN` | `wv` | Legacy name; a value ending in `.mjs`/`.js` is used as `WEBSTER_WV_CLI` (A07). |
+| `WEBSTER_WV_CLI` | auto | Self-contained compiler `packages/cli/dist/wv.mjs`, run as `node <file>` in the sandbox (ADR-0651). Auto: found upwards from the working directory, else `/opt/wv/wv.mjs`. |
+| `WEBSTER_NODE_BIN` | `node` | Node ≥ 22 used by the compile sandbox (A07). `prlimit` (util-linux) should be on `PATH`. |
 | `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
 
 Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,

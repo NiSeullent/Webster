@@ -1,0 +1,18 @@
+webster 1.0
+
+import design Paper from "@webster/themes/paper"
+
+site {
+  title: "My site"
+  kind: page
+  design: Paper
+}
+
+page home "Home" {
+  Section(fill: viewport, padding: $space.lg) {
+    Stack(gap: $space.md, align: center, justify: center) {
+      Heading(level: 1) { "Hello, Webster" }
+      Text(variant: lead) { "Edit main.wview to start." }
+    }
+  }
+}
