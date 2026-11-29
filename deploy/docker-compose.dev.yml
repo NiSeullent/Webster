@@ -21,8 +21,11 @@ services:
     ports: ["7700:7700"]
     volumes: [meilidata:/meili_data]
   s3:
+    # Every test environment uses its own bucket (= SeaweedFS collection, which grows 7 volumes on first write);
+    # -volume.max=50 ran out of volume slots under `go test ./...` ("Not enough data nodes found" → S3 InternalError).
+    # Volumes are sparse files, so a high slot count costs nothing in development.
     image: chrislusf/seaweedfs:latest
-    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-master.volumeSizeLimitMB=256", "-volume.max=50"]
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-master.volumeSizeLimitMB=256", "-volume.max=1000"]
     ports: ["8333:8333"]
     volumes: [s3data:/data, ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro]
 volumes: { pgdata: {}, natsdata: {}, meilidata: {}, s3data: {} }
