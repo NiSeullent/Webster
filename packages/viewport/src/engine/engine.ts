@@ -383,6 +383,7 @@ function settleInto(s0: EngineState, t: number, fx: EngineEffect[], dest: { surf
       surface: 'page',
       onEndCard: false,
       pageIndex: dest.pageIndex,
+      entryKind: dest.entry,
       analytics: a,
       edge: dest.position === 'top' ? 'top' : dest.position === 'bottom' ? 'bottom' : null,
       metrics: null,
