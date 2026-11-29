@@ -37,7 +37,7 @@ import { uiLang, type UiLang } from './i18n.js';
 import { PageRenderer, deepEqualRender, type HandlerEntry, type Instance, type RenderStats, type SocialSnapshot } from './render.js';
 import { StateStore, type Transaction } from './state.js';
 import type { UrlPolicyOptions } from './url.js';
-import { canonicalJson, fromJson, type Value, type ValueRecord } from './values.js';
+import { canonicalJson, fromJson, utf8Length, type Value, type ValueRecord } from './values.js';
 
 export const RUNTIME_VERSION = '1.0.0';
 export const SNAPSHOT_MAX_BYTES = 64 * 1024;
@@ -322,7 +322,7 @@ export class WebsterRuntime implements RuntimeInstance {
     this.hostUnsub = this.safe(() => this.host.subscribe?.((ch) => this.onHostChange(ch)), undefined);
     this.socialUnsub = this.opts.social?.subscribe?.(() => {
       this.socialVersion++;
-      this.invalidateAll();
+      this.invalidate();
     });
     this.setStatus('ready');
   }
@@ -587,7 +587,8 @@ export class WebsterRuntime implements RuntimeInstance {
     }
   }
 
-  private invalidateAll(): void {
+  /** Mark every page dirty (state changed outside a handler, e.g. Studio) and schedule a render. */
+  invalidate(): void {
     for (const s of this.pages.values()) s.dirty = true;
     this.scheduleRender();
   }
@@ -785,14 +786,14 @@ export class WebsterRuntime implements RuntimeInstance {
         return;
     }
     this.refreshProjections();
-    this.invalidateAll();
+    this.invalidate();
   }
 
   /** Studio: force appearance (D-9.4). */
   setAppearance(prefs: Partial<ViewerAppearance>): void {
     this.appearance = { ...this.appearance, ...prefs };
     this.refreshProjections();
-    this.invalidateAll();
+    this.invalidate();
   }
 
   /* -- snapshot ----------------------------------------------------------------- */
@@ -816,7 +817,7 @@ export class WebsterRuntime implements RuntimeInstance {
     } catch {
       return null;
     }
-    return text.length > SNAPSHOT_MAX_BYTES ? null : text;
+    return utf8Length(text) > SNAPSHOT_MAX_BYTES ? null : text;
   }
 
   private restore(text: string): void {

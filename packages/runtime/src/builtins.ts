@@ -4,6 +4,7 @@
  */
 import { RUNTIME_LIMITS, type BuiltinName } from '@webster/wir';
 import { EvalFault } from './diagnostics.js';
+import { checkUrl } from './url.js';
 import { formatDate, formatNumber, parseIsoDate, roundHalfAway, todayText, type DateStyle, type FormatLang, type NumberStyle } from './format.js';
 import {
   codePointLength,
@@ -232,13 +233,10 @@ export function callBuiltin(fn: BuiltinName, args: Value[], ctx: BuiltinContext)
       return todayText(ctx.now(), ctx.timeZone);
     case 'url': {
       const s = str(a0, fn);
-      const m = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(s);
-      const scheme = m?.[1]?.toLowerCase();
-      if (!m || !['http', 'https', 'mailto', 'tel', 'webster'].includes(scheme!) || /[\s\u0000-\u001f\u007f]/.test(s) || s.length > 2048) {
-        return fault('WR1001', 'url: invalid or disallowed URL');
-      }
-      if ((scheme === 'http' || scheme === 'https') && !/^https?:\/\/[^\s/?#@]+/i.test(s)) return fault('WR1001', 'url: invalid URL');
-      return scheme + s.slice(m[1]!.length);
+      const c = checkUrl(s, { websterOrigins: [] });
+      if (!c.ok) return fault('WR1001', 'url: invalid or disallowed URL');
+      const m = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(s)!;
+      return m[1]!.toLowerCase() + s.slice(m[1]!.length);
     }
     case 'rgba': {
       const r = num(a0, fn);
