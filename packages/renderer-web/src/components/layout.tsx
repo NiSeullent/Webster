@@ -1,10 +1,13 @@
 /** Layout components: Section, Box, Stack, Row, Grid, Layer, Spacer, Divider, Scroll, Card. */
 import { useRef, type CSSProperties, type ReactNode } from 'react';
-import { boxStyle, colorHex, dim, isAssetValue, isLengthValue } from '@webster/runtime';
+import { boxStyle, colorHex, dim, isAssetValue, isLengthValue, sectionGrowChild } from '@webster/runtime';
 import { tapHandlers } from '../a11y.js';
 import { useLongPress, useVisibility } from '../hooks.js';
-import { renderChildren, type NodeProps } from '../render.js';
+import { NodeView, childPath, renderChildren, type NodeProps } from '../render.js';
 import { boxCss, cssDim, type ParentDir } from '../styles.js';
+
+/** Sole container child of a fill-viewport Section (runtime sectionGrowChild, ADR-0841): at least the section height. */
+const GROW: CSSProperties = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
 
 function bgUrl(p: NodeProps): string | undefined {
   const bi = p.node.props.backgroundImage;
@@ -38,9 +41,10 @@ export function Section(p: NodeProps): ReactNode {
     }
   });
   const label = node.a11y?.role === 'region' ? node.a11y.label : undefined;
+  const grow = sectionGrowChild(node);
   return (
     <section ref={ref} className="wv-section" style={style} data-wv-key={path} {...(label ? { 'aria-label': label } : {})}>
-      {renderChildren(node, ctx, path, 'column')}
+      {grow ? <NodeView key={grow} node={node.children.find((c) => c.key === grow)!} ctx={ctx} path={childPath(path, grow)} parentDir="column" grow /> : renderChildren(node, ctx, path, 'column')}
     </section>
   );
 }
@@ -49,6 +53,7 @@ function Container({ p, type, dir, className, extra }: { p: NodeProps; type: str
   const { node, ctx, path, parentDir } = p;
   const bs = boxStyle(type, node.props, ctx.theme);
   const style = { ...boxCss(bs, parentDir, bgUrl(p)), ...extra };
+  if (p.grow) Object.assign(style, GROW);
   const tappable = !!node.handlers.tap;
   const lp = useLongPress(node.handlers.longpress ? () => ctx.dispatch(node, 'longpress', {}, true, path) : undefined);
   const tap = tappable ? tapHandlers(node, ctx, path) : undefined;
@@ -87,6 +92,7 @@ export function Grid(p: NodeProps): ReactNode {
   const style: CSSProperties = { ...boxCss(bs, parentDir, bgUrl(p)), display: 'grid', gridTemplateColumns: track, columnGap: gap, rowGap: cssDim(bs.rowGap) ?? gap, alignItems: bs.align === 'flex-start' ? 'start' : bs.align === 'flex-end' ? 'end' : bs.align };
   delete style.flexDirection;
   delete style.gap;
+  if (p.grow) Object.assign(style, GROW);
   return (
     <div style={style} data-wv-key={path}>
       {renderChildren(node, ctx, path, 'column')}

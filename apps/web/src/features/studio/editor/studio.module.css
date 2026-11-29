@@ -879,3 +879,26 @@
   color: var(--wui-color-danger, #dc2626);
   margin: 0;
 }
+
+/* Touch devices: every Studio control is a ≥ 44 px target (layout.minTouchTarget; A10 Q1, ADR-0839). The dense
+   desktop metrics stay for fine pointers. */
+@media (pointer: coarse) {
+  .back,
+  .serverCheck,
+  .tab,
+  .fileTab,
+  .treeLabel,
+  .problems button {
+    min-height: var(--wui-layout-min-touch-target, 44px);
+  }
+  .back,
+  .fileTab {
+    min-width: var(--wui-layout-min-touch-target, 44px);
+  }
+  .back,
+  .serverCheck {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

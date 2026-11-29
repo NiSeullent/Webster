@@ -34,9 +34,7 @@ export function Avatar({ src, name, size = 40, ring, className, decorative }: Av
         // eslint-disable-next-line @next/next/no-img-element -- media-origin URLs are already sized by the API
         <img src={src} alt={decorative ? '' : name} width={size} height={size} loading="lazy" decoding="async" />
       ) : (
-        <span {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })} className={s.avatarFallback} style={{ background: bg }}>
-          {initials || '?'}
-        </span>
+        <span {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })} className={s.avatarFallback} style={{ background: bg }} data-initials={initials || '?'} />
       )}
     </span>
   );

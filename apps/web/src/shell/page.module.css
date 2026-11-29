@@ -13,8 +13,8 @@
 .back {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--wui-layout-min-touch-target);
+  height: var(--wui-layout-min-touch-target);
   margin-left: -8px;
   border-radius: 50%;
   color: var(--wui-color-text);

@@ -163,6 +163,12 @@
   margin: 0;
 }
 
+.personLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
+}
+
 /* A card whose title link covers the whole card: one link per card, named by its title (WCAG 2.5.3, A10 Q1). */
 .linkCard {
   position: relative;

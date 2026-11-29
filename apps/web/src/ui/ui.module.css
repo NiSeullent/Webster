@@ -57,6 +57,11 @@
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+/* The initials are a picture of the person, not a text label (ADR-0838): drawn as generated content so they never
+   become the visible-but-unspoken text of a link or button that names the person ("Your profile", a story ring). */
+.avatarFallback::before {
+  content: attr(data-initials);
+}
 
 /* Fields */
 .field {
@@ -586,14 +591,18 @@
   width: 50px;
   height: 30px;
   padding: 0;
-  border: 0;
+  /* 50 × 30 track inside a 64 × 44 target (transparent border, layout.minTouchTarget; A10 Q1). */
+  box-sizing: content-box;
+  border: 7px solid transparent;
   border-radius: var(--wui-radius-full);
-  background: var(--wui-color-border-strong);
+  /* the off track keeps ≥ 3:1 against the page (WCAG 1.4.11 non-text contrast) */
+  background-color: var(--wui-color-text-tertiary);
+  background-clip: padding-box;
   cursor: pointer;
   transition: background-color var(--wui-motion-fast) var(--wui-motion-easing);
 }
 .switchOn {
-  background: var(--wui-color-accent);
+  background-color: var(--wui-color-accent);
 }
 .switchThumb {
   position: absolute;
@@ -632,6 +641,11 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+@media (pointer: coarse) {
+  .segment {
+    min-height: var(--wui-layout-min-touch-target);
+  }
 }
 .segmentActive {
   background: var(--wui-color-bg-elevated);

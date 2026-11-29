@@ -19,6 +19,33 @@ export function ariaState(a: RenderA11y | undefined): Record<string, string | bo
   return out;
 }
 
+/**
+ * Keeps Tab / Shift+Tab inside a modal layer (Sheet, the Gallery viewer): the last control wraps to the first and
+ * back (APG modal dialog pattern). Returns true when it handled the key.
+ */
+export function trapTab(e: KeyboardEvent, root: HTMLElement | null): boolean {
+  if (e.key !== 'Tab' || !root) return false;
+  const f = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+  if (!f.length) {
+    e.preventDefault();
+    return true;
+  }
+  const first = f[0]!;
+  const last = f[f.length - 1]!;
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  if (e.shiftKey && (active === first || active === root)) {
+    e.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 /** Click/keyboard handlers for a tappable non-button element (Box, Card, ListItem). */
 export function tapHandlers(node: RenderNode, ctx: WebRenderCtx, path: string, event = 'tap', payload?: Record<string, RenderValue>): {
   onClick: (e: MouseEvent) => void;

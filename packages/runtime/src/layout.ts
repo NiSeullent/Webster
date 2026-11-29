@@ -4,7 +4,7 @@
  *
  * Nothing here reads strings into styles except validated enums; colors pass the `^#[0-9A-F]{8}$` check.
  */
-import type { AssetValue, LengthValue, RenderValue, ViewerAppearance } from '@webster/wir';
+import type { AssetValue, LengthValue, RenderNode, RenderValue, ViewerAppearance } from '@webster/wir';
 import { effectiveTextSize } from './canvas.js';
 import type { Theme } from './design.js';
 
@@ -199,6 +199,26 @@ export function boxStyle(type: string, props: Readonly<Record<string, RenderValu
 
 export function isContainer(type: string): boolean {
   return CONTAINERS.has(type);
+}
+
+const GROWING = new Set(['Stack', 'Box', 'Row', 'Grid', 'Layer', 'Card']);
+
+/**
+ * components.md Section `fill: viewport` (A10 Q1, ADR-0841): when the section's only child is a flow container
+ * without an explicit `height`, that child grows to the section's content height (at least one canvas), so its
+ * `align` / `justify` place the content within the canvas — the hero pattern
+ * `Section(fill: viewport) { Stack(align: center, justify: center) { … } }` of the brief and of every Studio Simple
+ * template. Returns the key of that child, or null. Both renderers apply it (web `flex: 1 0 auto`, native
+ * `flexGrow: 1`); a child taller than the canvas keeps its content height.
+ */
+export function sectionGrowChild(section: RenderNode): string | null {
+  if (section.type !== 'Section' || section.props.fill !== 'viewport') return null;
+  const kids = section.children.filter((c) => !(c.type === '#text' && (typeof c.props.value !== 'string' || !c.props.value.trim())));
+  if (kids.length !== 1) return null;
+  const only = kids[0]!;
+  // The runtime fills component defaults: `height: auto` is the absence of an explicit height.
+  if (!GROWING.has(only.type) || (only.props.height !== undefined && only.props.height !== 'auto')) return null;
+  return only.key;
 }
 
 export interface TextStyle {

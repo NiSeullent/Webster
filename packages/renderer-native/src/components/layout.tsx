@@ -1,9 +1,9 @@
 /** Layout components on React Native. */
 import { useRef, useState, type ReactNode } from 'react';
 import { Image as RNImage, Pressable, ScrollView, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
-import { boxStyle, colorHex, dim, gridColumns, isAssetValue, isLengthValue } from '@webster/runtime';
+import { boxStyle, colorHex, dim, gridColumns, isAssetValue, isLengthValue, sectionGrowChild } from '@webster/runtime';
 import { nativeA11y } from '../a11y.js';
-import { renderChildren, type NodeProps } from '../render.js';
+import { NodeView, childPath, renderChildren, type NodeProps } from '../render.js';
 import { boxViewStyle, dimValue, type ParentDir } from '../styles.js';
 
 function Background({ p }: { p: NodeProps }): ReactNode {
@@ -36,6 +36,7 @@ export function Section(p: NodeProps): ReactNode {
   const bs = boxStyle('Section', node.props, ctx.theme);
   const style = boxViewStyle(bs, 'column', ctx);
   const fill = node.props.fill === 'viewport';
+  const grow = sectionGrowChild(node);
   if (fill) style.minHeight = ctx.canvas.height;
   const add = (v: unknown, inset: number): number => (typeof v === 'number' ? v : 0) + inset;
   style.paddingLeft = add(style.paddingLeft, ctx.insets.left);
@@ -54,7 +55,7 @@ export function Section(p: NodeProps): ReactNode {
   return (
     <View testID={path} onLayout={onLayout} style={style} {...nativeA11y(node.a11y)}>
       <Background p={p} />
-      {renderChildren(node, ctx, path, 'column')}
+      {grow ? <NodeView key={grow} node={node.children.find((c) => c.key === grow)!} ctx={ctx} path={childPath(path, grow)} parentDir="column" grow /> : renderChildren(node, ctx, path, 'column')}
     </View>
   );
 }
@@ -63,6 +64,7 @@ function Container({ p, type, dir }: { p: NodeProps; type: string; dir: ParentDi
   const { node, ctx, path, parentDir } = p;
   const bs = boxStyle(type, node.props, ctx.theme);
   const style = boxViewStyle(bs, parentDir, ctx);
+  if (p.grow) style.flexGrow = 1; // ADR-0841: fills the fill-viewport Section (basis auto: never shorter than its content)
   const kids = renderChildren(node, ctx, path, bs.layered ? 'layer' : dir, null);
   const content = bs.layered
     ? kids.map((k, i) => (
@@ -111,6 +113,7 @@ export function Grid(p: NodeProps): ReactNode {
   const n = min ? Math.min(cols, gridColumns(width, min, gap, cols)) : cols;
   const itemW = n > 0 ? (width - gap * (n - 1)) / n : width;
   const style: ViewStyle = { ...boxViewStyle(bs, parentDir, ctx), flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap };
+  if (p.grow) Object.assign(style, { flexGrow: 1 });
   return (
     <View testID={path} style={style} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - (Number(style.paddingLeft) || 0) - (Number(style.paddingRight) || 0))}>
       {renderChildren(node, ctx, path, 'column').map((c, i) => (

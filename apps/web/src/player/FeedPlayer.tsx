@@ -391,7 +391,7 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
 
   return (
     <div className={s.siteBar} data-testid="feed-site-bar" role="group" aria-label={`${site.title} by ${site.owner.display_name}`}>
-      <a href={`/u/${site.owner.id}`} aria-label={`${site.owner.display_name} (@${site.owner.handle})`} style={{ display: 'inline-flex' }}>
+      <a href={`/u/${site.owner.id}`} aria-label={`${site.owner.display_name} (@${site.owner.handle})`} className={s.ownerLink}>
         <Avatar name={site.owner.display_name} src={site.owner.avatar?.url ?? null} size={32} decorative />
       </a>
       <div className={s.siteBarText}>
@@ -412,7 +412,7 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
             onClick={a.onClick}
           >
             <Icon name={a.icon} size={20} />
-            {column && <span className={s.actionLabel}>{a.label}</span>}
+            {column && <span className={s.actionLabel}>{a.label}</span>}{' '}
             {typeof counts[a.id] === 'number' && counts[a.id]! > 0 && (
               <span className={s.actionCount} data-testid={`feed-count-${a.id}`}>
                 {counts[a.id]}

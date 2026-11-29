@@ -55,6 +55,18 @@
   color: var(--wui-color-text);
   backdrop-filter: blur(12px);
 }
+.ownerLink {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--wui-layout-min-touch-target, 44px);
+  height: var(--wui-layout-min-touch-target, 44px);
+  border-radius: 50%;
+}
+.ownerLink:focus-visible {
+  outline: 3px solid var(--wui-color-focus-ring);
+  outline-offset: 2px;
+}
 .siteBarText {
   flex: 1;
   min-width: 0;

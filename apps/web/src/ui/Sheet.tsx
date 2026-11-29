@@ -16,6 +16,12 @@ export interface SheetProps {
   variant?: 'sheet' | 'dialog';
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusables(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('[inert]') && el.getClientRects().length > 0);
+}
+
 /**
  * Modal sheet / dialog on the native <dialog> element: focus is trapped and restored, Esc closes, the backdrop click
  * closes. Service UI only (design.md D-2.3): sites can open sheets through platform actions but never style them.
@@ -42,6 +48,23 @@ export function Sheet({ open, onClose, title, description, children, actions, va
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => {
+        // A modal <dialog> makes the page inert, but Tab past the last control still leaves the document (focus goes
+        // to the browser chrome / <body>). Wrap it inside the dialog (APG modal dialog pattern; A10 Q1, ADR-0839).
+        if (e.key !== 'Tab') return;
+        const items = focusables(e.currentTarget);
+        if (!items.length) return;
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || !e.currentTarget.contains(active))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (active === last || !e.currentTarget.contains(active))) {
+          e.preventDefault();
+          first.focus();
+        }
       }}
     >
       {open && (

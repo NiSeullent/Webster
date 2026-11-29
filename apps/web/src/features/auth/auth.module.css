@@ -33,6 +33,7 @@
 .brand {
   display: inline-flex;
   align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
   gap: var(--wui-space-sm);
   color: var(--wui-color-text);
   font-weight: 800;

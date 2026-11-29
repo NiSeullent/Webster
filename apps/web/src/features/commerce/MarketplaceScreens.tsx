@@ -139,7 +139,7 @@ export function ListingScreen({ listingId }: { listingId: string }) {
                 <div className={s.between}>
                   <span className={s.row}>
                     <Avatar name={l.seller.display_name} src={l.seller.avatar?.url} size={40} />
-                    <Link href={`/u/${l.seller.id}`}>{l.seller.display_name}</Link>
+                    <Link href={`/u/${l.seller.id}`} className={s.personLink}>{l.seller.display_name}</Link>
                   </span>
                   <span className={s.price} style={{ fontSize: 20 }}>{money(l.price)}</span>
                 </div>
