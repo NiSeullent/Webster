@@ -133,6 +133,9 @@ func main() {
 		save(filepath.Join(out, "personal", "me.jpg"))
 	portrait(23, hex(0xFFE066), hex(0xFF5A8A), hex(0xFFFFFF), hex(0xF1C27D), hex(0x3A2E8C)).
 		save(filepath.Join(out, "linkinbio", "me.jpg"))
+	// The personal sample site (samples/personal; server/internal/business/seeddata/personal is its byte copy).
+	portrait(37, hex(0xD9F0E3), hex(0x2F7D6D), hex(0xF0FFF8), hex(0xE8B996), hex(0x1E3A34)).
+		save(filepath.Join(filepath.Dir(self), "..", "..", "..", "samples", "personal", "jiwoo.jpg"))
 
 	// Gallery shots, matching the starter's works (Moonbean Coffee, Quiet Pages, Han River Run).
 	coffee := newCanvas(720, 540, hex(0xF3E3CF), hex(0xC2410C))

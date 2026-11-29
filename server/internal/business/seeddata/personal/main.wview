@@ -83,7 +83,7 @@ page home "Home" {
       }
     }
     Stack(gap: $space.md) {
-      Avatar(alt: "김지우", size: xxl, ring: true)
+      Avatar(src: asset("jiwoo.jpg"), alt: "김지우", size: xxl, ring: true)
       Heading(level: 1, textStyle: $type.display) { "김지우" }
       Text(variant: lead, color: $color.primary) {
         "Product designer · 프로덕트 디자이너"

@@ -33,7 +33,7 @@ function files(dir: string): Record<string, string> {
     for (const f of readdirSync(d)) {
       const p = join(d, f);
       if (statSync(p).isDirectory()) walk(p);
-      else out[relative(dir, p)] = readFileSync(p, 'utf8');
+      else if (/\.(wview|wcomp|wdesign|wtemplate)$/.test(f)) out[relative(dir, p)] = readFileSync(p, 'utf8'); // images are assets, not sources
     }
   };
   walk(dir);
