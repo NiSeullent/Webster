@@ -87,6 +87,9 @@ importers:
       '@webster/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@webster/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       '@webster/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens

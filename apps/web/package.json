@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@webster/sdk": "workspace:*",
+    "@webster/templates": "workspace:*",
     "@webster/ui-tokens": "workspace:*",
     "@webster/wir": "workspace:*",
     "next": "16.4.6",
