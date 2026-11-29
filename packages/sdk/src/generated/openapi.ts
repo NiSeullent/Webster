@@ -4963,7 +4963,7 @@ export interface components {
             after?: components["schemas"]["AnyId"];
         };
         /** @enum {string} */
-        NotificationKind: "follow" | "friend_request" | "friend_accept" | "comment" | "comment_reply" | "mention" | "reaction" | "guestbook_entry" | "guestbook_reply" | "message_request" | "story_reply" | "form_submission" | "inquiry" | "booking_request" | "booking_update" | "order_placed" | "order_update" | "listing_acquired" | "listing_review" | "report_update" | "moderation" | "system";
+        NotificationKind: "follow" | "friend_request" | "friend_accept" | "comment" | "comment_reply" | "mention" | "reaction" | "guestbook_entry" | "guestbook_reply" | "message_request" | "story_reply" | "form_submission" | "inquiry" | "booking_request" | "booking_update" | "order_placed" | "order_update" | "listing_acquired" | "listing_review" | "report_update" | "moderation" | "system" | "site_published";
         /** @enum {string} */
         NotificationCategory: "social" | "engagement" | "guestbook" | "messages" | "commerce" | "marketplace" | "system";
         Notification: {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { GuestbookScreen } from '@/features/library/LibraryScreens';
+import { GuestbookScreen } from '@/features/guestbook/GuestbookScreen';
 
 export const metadata: Metadata = { title: 'Guestbook' };
 

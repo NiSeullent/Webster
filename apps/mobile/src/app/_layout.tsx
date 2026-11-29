@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { RealtimeProvider } from '@/lib/realtime';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useTokens } from '@/ui';
 
@@ -33,6 +34,8 @@ function RootStack() {
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />
           <Stack.Screen name="messages/[conversationId]" options={{ title: 'Conversation' }} />
+          <Stack.Screen name="messages/requests" options={{ title: 'Message requests' }} />
+          <Stack.Screen name="messages/new" options={{ title: 'New message' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack.Protected>
         {/* Auth */}
@@ -45,6 +48,7 @@ function RootStack() {
         <Stack.Screen name="s/[siteId]/[pageSlug]" options={{ title: '' }} />
         <Stack.Screen name="st/[storyId]" options={{ title: '', presentation: 'fullScreenModal' }} />
         <Stack.Screen name="u/[userId]" options={{ title: 'Profile' }} />
+        <Stack.Screen name="guestbook/[id]" options={{ title: 'Guestbook' }} />
         <Stack.Screen name="c/[code]" options={{ title: '' }} />
         <Stack.Screen name="h/[handle]" options={{ title: '' }} />
       </Stack>
@@ -56,7 +60,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <RootStack />
+        <RealtimeProvider>
+          <RootStack />
+        </RealtimeProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );

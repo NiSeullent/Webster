@@ -11711,6 +11711,7 @@ components:
       - report_update
       - moderation
       - system
+      - site_published
     NotificationCategory:
       type: string
       enum:

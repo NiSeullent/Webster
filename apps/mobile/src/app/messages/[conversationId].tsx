@@ -1,48 +1,143 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { uuidv4 } from '@webster/sdk';
-import { Button, QueryState, Screen, Text, TextField, useTokens } from '@/ui';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, View } from 'react-native';
+import { isApiError } from '@webster/sdk';
+import { Button, QueryState, Screen, Text, TextField } from '@/ui';
 import { api } from '@/lib/api';
-import { useCursorList } from '@/lib/hooks';
+import { useApiQuery, useCursorList } from '@/lib/hooks';
+import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
+import { conversationTitle, MessageBubble, messageBody } from '@/features/dm';
 
-/** One conversation (listMessages, sendMessage). Realtime delivery: Agent 06 (Stage B) via @webster/sdk/realtime. */
+/**
+ * One conversation with realtime delivery over /v1/ws (A06): live messages, deletions, typing, read receipts
+ * ("Seen"), mark-read while open, site shares by pasting a share URL.
+ */
 export default function ConversationScreen() {
-  const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
+  const { conversationId = '' } = useLocalSearchParams<{ conversationId: string }>();
   const { viewer } = useSession();
-  const { c } = useTokens();
-  const msgs = useCursorList('listMessages', { path: { conversationId: conversationId ?? '' } }, { enabled: Boolean(conversationId) });
+  const me = viewer?.id;
+  const conv = useApiQuery('getConversation', { path: { conversationId } }, { enabled: Boolean(conversationId) });
+  const msgs = useCursorList('listMessages', { path: { conversationId } }, { enabled: Boolean(conversationId) });
+  const rt = useRealtime();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [reads, setReads] = useState<Record<string, string>>({});
+  const lastMarked = useRef<string | null>(null);
+  const typingSent = useRef(false);
+  const { setItems } = msgs;
+
+  useEffect(() => {
+    if (!rt || !conversationId) return;
+    rt.subscribe(conversationId).catch(() => undefined);
+    const offs = [
+      rt.on('message.created', (e) => {
+        const m = e.data.message;
+        if (m.conversation_id !== conversationId) return;
+        setItems((xs) => (xs.some((x) => x.id === m.id) ? xs : [m, ...xs]));
+        if (m.sender) setTyping((t) => ({ ...t, [m.sender!.id]: 0 }));
+      }),
+      rt.on('message.deleted', (e) => {
+        if (e.data.conversation_id !== conversationId) return;
+        setItems((xs) => xs.map((x) => (x.id === e.data.message_id ? { ...x, deleted: true, body: null, share: null, attachments: [] } : x)));
+      }),
+      rt.on('message.read', (e) => {
+        if (e.data.conversation_id === conversationId) setReads((r) => ({ ...r, [e.data.user_id]: e.data.message_id }));
+      }),
+      rt.on('typing', (e) => {
+        if (e.data.conversation_id === conversationId) setTyping((t) => ({ ...t, [e.data.user_id]: e.data.state === 'start' ? Date.now() + 7000 : 0 }));
+      }),
+      rt.on('gap', () => msgs.reload()),
+    ];
+    return () => {
+      offs.forEach((off) => off());
+      rt.unsubscribe(conversationId).catch(() => undefined);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rt, conversationId, setItems]);
+
+  useEffect(() => {
+    const t = setInterval(() => setTyping((x) => Object.fromEntries(Object.entries(x).filter(([, until]) => until > Date.now()))), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const newest = msgs.items[0];
+  useEffect(() => {
+    if (!newest || newest.sender?.id === me || lastMarked.current === newest.id || conv.data?.viewer.state !== 'active') return;
+    lastMarked.current = newest.id;
+    if (rt && rt.state === 'open') rt.read(conversationId, newest.id).catch(() => undefined);
+    else api.call('markConversationRead', { path: { conversationId }, body: { message_id: newest.id } }).catch(() => undefined);
+  }, [newest, me, rt, conversationId, conv.data?.viewer.state]);
+
+  const send = useCallback(async () => {
+    const t = text.trim();
+    if (!t) return;
+    setSending(true);
+    try {
+      const m = await api.call('sendMessage', { path: { conversationId }, body: messageBody(t) });
+      setItems((xs) => (xs.some((x) => x.id === m.id) ? xs : [m, ...xs]));
+      setText('');
+      if (typingSent.current) rt?.typing(conversationId, 'stop');
+      typingSent.current = false;
+    } catch (e) {
+      Alert.alert('Not sent', isApiError(e) ? e.message : 'Check your connection.');
+    } finally {
+      setSending(false);
+    }
+  }, [text, conversationId, setItems, rt]);
+
+  const ordered = useMemo(() => [...msgs.items].reverse(), [msgs.items]);
+  const myLast = msgs.items.find((m) => m.sender?.id === me && !m.deleted);
+  const seen = Boolean(
+    myLast &&
+      conv.data?.members.some((mm) => mm.user.id !== me && ((reads[mm.user.id] ?? mm.last_read_message_id ?? '') >= myLast.id)),
+  );
+  const typists = Object.entries(typing)
+    .filter(([id, until]) => id !== me && until > Date.now())
+    .map(([id]) => conv.data?.members.find((mm) => mm.user.id === id)?.user.display_name ?? 'Someone');
+  const requested = conv.data?.viewer.state === 'requested';
+
   return (
     <Screen>
-      <QueryState loading={msgs.loading} error={msgs.error} onRetry={msgs.reload} feature="Messages">
-        <View style={{ gap: 8 }}>
-          {[...msgs.items].reverse().map((m) => (
-            <View key={m.id} style={{ alignSelf: m.sender?.id === viewer?.id ? 'flex-end' : 'flex-start', backgroundColor: m.sender?.id === viewer?.id ? c.accent : c.surfaceAlt, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, maxWidth: '80%' }}>
-              <Text style={{ color: m.sender?.id === viewer?.id ? c.onAccent : c.text }}>{m.deleted ? 'Message deleted' : (m.body ?? 'Shared something')}</Text>
-            </View>
+      <Stack.Screen options={{ title: conv.data ? conversationTitle(conv.data, me) : 'Conversation' }} />
+      <QueryState loading={(msgs.loading && msgs.items.length === 0) || (conv.loading && !conv.data)} error={conv.data ? msgs.error : conv.error} onRetry={msgs.reload} feature="Messages">
+        {msgs.hasMore ? <Button title="Earlier messages" variant="ghost" loading={msgs.loadingMore} onPress={msgs.loadMore} /> : null}
+        <View style={{ gap: 8 }} accessibilityLabel="Messages">
+          {ordered.map((m) => (
+            <MessageBubble key={m.id} m={m} mine={m.sender?.id === me} />
           ))}
         </View>
-        <TextField label="Message" value={text} onChangeText={setText} multiline maxLength={4000} />
-        <Button
-          title="Send"
-          variant="primary"
-          icon="send"
-          loading={sending}
-          disabled={!text.trim()}
-          onPress={async () => {
-            setSending(true);
-            try {
-              await api.call('sendMessage', { path: { conversationId: conversationId! }, body: { client_id: uuidv4().replace(/-/g, ''), kind: 'text', body: text.trim() } });
-              setText('');
-              msgs.reload();
-            } finally {
-              setSending(false);
-            }
-          }}
-        />
+        {seen ? (
+          <Text variant="caption" secondary style={{ alignSelf: 'flex-end' }}>
+            Seen
+          </Text>
+        ) : null}
+        {typists.length > 0 ? (
+          <Text variant="caption" secondary accessibilityRole="alert">
+            {typists.join(', ')} {typists.length > 1 ? 'are' : 'is'} typing…
+          </Text>
+        ) : null}
+        {requested ? (
+          <Text secondary>Accept this message request (Messages → Requests) to reply.</Text>
+        ) : (
+          <>
+            <TextField
+              label="Message"
+              value={text}
+              onChangeText={(v) => {
+                setText(v);
+                if (v.trim() && rt) {
+                  rt.typing(conversationId, 'start');
+                  typingSent.current = true;
+                }
+              }}
+              multiline
+              maxLength={4000}
+            />
+            <Button title="Send" variant="primary" icon="send" loading={sending} disabled={!text.trim()} onPress={send} />
+          </>
+        )}
       </QueryState>
     </Screen>
   );
