@@ -163,7 +163,7 @@ func TestPublicSiteAndBundle(t *testing.T) {
 
 	// Private: owner only, never publicly cacheable.
 	setVisibility(t, owner, pub.SiteID, "private")
-	env.Client().Get("/v1/sites/" + pub.SiteID).ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/sites/"+pub.SiteID).ExpectError(http.StatusNotFound, "not_found")
 	env.Client().Get(bundlePath(pub.SiteID, p2.BuildID)).ExpectError(http.StatusNotFound, "not_found")
 	viewer.Get(bundlePath(pub.SiteID, p2.BuildID)).ExpectError(http.StatusNotFound, "not_found")
 	r = owner.Get(bundlePath(pub.SiteID, p2.BuildID)).Expect(http.StatusOK)

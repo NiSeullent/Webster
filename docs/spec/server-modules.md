@@ -520,8 +520,8 @@ type Provisioner interface {
 ### 2.17 share (A08) — public rendering, share, well-known
 
 - **Tables**: `share_links`, `share_link_daily`.
-- **Routes**: `getPublicSite`, `getSiteBundle`, `listSitePages`, `resolveSite`, `getOpenGraph`, `listUserSites`, `createShareLink`,
-  `listMyShareLinks`, `resolveShareLink`, `getShareQr`, `getAppleAppSiteAssociation`, `getAssetLinks`.
+- **Routes**: `getPublicSite`, `getSiteBundle`, `listSitePages`, `resolveSite`, `getOpenGraph`, `getOpenGraphImage` (A08, ADR-0725),
+  `listUserSites`, `createShareLink`, `listMyShareLinks`, `resolveShareLink`, `getShareQr`, `getAppleAppSiteAssociation`, `getAssetLinks`.
 - **Events P**: `share.link_created`. **C**: `share-cleanup`.
 - **Rules**: `getSiteBundle` streams or redirects only builds that are current for the site (or the story build), after
   `policy.CanViewSite`. OG metadata is always computed for an anonymous viewer (data-model.md §5.3). The QR SVG is generated

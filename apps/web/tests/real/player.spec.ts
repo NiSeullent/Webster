@@ -430,6 +430,9 @@ test('/@handle keeps working after a handle change via the id-based URL; embed m
   await expect(page).toHaveURL(new RegExp(`/s/${prof.siteId}(/home)?$`));
   await page.goto(`/@${newHandle}`);
   await expect(page).toHaveURL(new RegExp(`/s/${prof.siteId}(/home)?$`));
+  // Vanity site URLs follow the rename too (/@handle/<slug>).
+  await page.goto(`/@${oldHandle}/sunset-journal`);
+  await expect(page).toHaveURL(new RegExp(`/s/${idOf(0)}(/home)?$`));
   await page.goto(`/s/${prof.siteId}`);
   await expect(page.locator('[data-testid="site-player-slot"]')).toHaveAttribute('data-status', 'ready');
 

@@ -44,6 +44,9 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_WV_BIN` | `wv` | Legacy name; a value ending in `.mjs`/`.js` is used as `WEBSTER_WV_CLI` (A07). |
 | `WEBSTER_WV_CLI` | auto | Self-contained compiler `packages/cli/dist/wv.mjs`, run as `node <file>` in the sandbox (ADR-0651). Auto: found upwards from the working directory, else `/opt/wv/wv.mjs`. |
 | `WEBSTER_NODE_BIN` | `node` | Node ≥ 22 used by the compile sandbox (A07). `prlimit` (util-linux) should be on `PATH`. |
+| `WEBSTER_IOS_APP_IDS` | — | Comma-separated `<TeamID>.<bundle id>` of the iOS app(s) for `/.well-known/apple-app-site-association` (paths `/s/*`, `/st/*`, `/@*`, `/c/*`). Empty: 404 (A08, ADR-0725). |
+| `WEBSTER_ANDROID_PACKAGE` | — | Android application id for `/.well-known/assetlinks.json`. Empty: 404 (A08). |
+| `WEBSTER_ANDROID_CERT_SHA256` | — | Comma-separated SHA-256 signing-certificate fingerprints (`AB:CD:…`) of the Android app (A08). |
 | `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
 
 Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,
