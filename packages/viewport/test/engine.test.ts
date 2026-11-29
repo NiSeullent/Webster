@@ -763,9 +763,9 @@ describe('preloading and mounting (§10)', () => {
       expect(h.s.mounted.length).toBeLessThanOrEqual(3);
     }
     expect(h.s.pageIndex).toBe(4);
-    expect(h.s.mounted.sort()).toEqual([3, 4]);
+    expect([...h.s.mounted].sort()).toEqual([3, 4]);
     h.toBottom(9000);
-    expect(h.s.mounted.sort()).toEqual([3, 4, 5]);
+    expect([...h.s.mounted].sort()).toEqual([3, 4, 5]);
   });
   it('a jump mounts the target and unmounts the rest', () => {
     const h = new H({ site: makeSite(6) });
@@ -777,17 +777,17 @@ describe('preloading and mounting (§10)', () => {
     expect(after).toContainEqual({ type: 'unmountPage', pageIndex: 0, siteKey: 'sit_A:bld_1' });
     expect(h.s.mounted).toEqual([5]);
     h.scroll(500, 300); // within 0.5·H of the top → prev lazily
-    expect(h.s.mounted.sort()).toEqual([4, 5]);
+    expect([...h.s.mounted].sort()).toEqual([4, 5]);
   });
   it('memory pressure shrinks the window to {current, next}', () => {
     const h = new H({ site: makeSite(4), pageIndex: 1 });
     h.scroll(10, 0);
     h.scroll(20, 'bottom');
-    expect(h.s.mounted.sort()).toEqual([0, 1, 2]);
+    expect([...h.s.mounted].sort()).toEqual([0, 1, 2]);
     h.ev({ type: 'memoryPressure', t: 30, active: true });
     expect(h.fx).toEqual([{ type: 'unmountPage', pageIndex: 0, siteKey: 'sit_A:bld_1' }]);
     h.scroll(40, 0);
-    expect(h.s.mounted.sort()).toEqual([1, 2]);
+    expect([...h.s.mounted].sort()).toEqual([1, 2]);
   });
   it('Feed: prefetch the next site when the last page becomes current; mount it at r ≥ 0.5', () => {
     const h = new H({ mode: 'feed', site: makeSite(2), hasNextSite: true, prefs: { dataSaver: true } });
