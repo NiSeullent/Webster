@@ -33,6 +33,8 @@ export async function generate() {
     alphabetize: false,
     immutable: false,
     exportType: false,
+    // Optional members with a `default` stay optional (request bodies may omit them).
+    defaultNonNullable: false,
   });
   const types = HEADER + '\n' + astToString(ast);
 

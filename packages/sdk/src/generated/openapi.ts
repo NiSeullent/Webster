@@ -3913,7 +3913,7 @@ export interface components {
             /** Format: password */
             new_password: string;
             /** @default true */
-            revoke_other_sessions: boolean;
+            revoke_other_sessions?: boolean;
         };
         ProfileUpdate: {
             display_name?: string;
@@ -4012,9 +4012,9 @@ export interface components {
         };
         MuteRequest: {
             /** @default true */
-            mute_stories: boolean;
+            mute_stories?: boolean;
             /** @default true */
-            mute_sites: boolean;
+            mute_sites?: boolean;
         };
         MuteEntry: {
             user: components["schemas"]["UserSummary"];
@@ -4118,7 +4118,7 @@ export interface components {
             title: string;
             slug?: components["schemas"]["Slug"];
             /** @default private */
-            visibility: components["schemas"]["Visibility"];
+            visibility?: components["schemas"]["Visibility"];
             description?: string;
             lang?: components["schemas"]["Locale"];
             /**
@@ -4126,7 +4126,7 @@ export interface components {
              * @default blank
              * @enum {string}
              */
-            starter: "blank" | "profile" | "portfolio" | "business" | "story";
+            starter?: "blank" | "profile" | "portfolio" | "business" | "story";
             from_acquisition_id?: components["schemas"]["AcquisitionId"];
         };
         /** @description kind `story` cannot be set or unset on an existing site. */
@@ -4225,7 +4225,7 @@ export interface components {
         };
         VersionCreate: {
             /** @default  */
-            message: string;
+            message?: string;
         };
         VersionRestoreResult: {
             site_id: components["schemas"]["SiteId"];
@@ -4316,14 +4316,14 @@ export interface components {
              * @default preview
              * @enum {string}
              */
-            kind: "preview" | "release";
+            kind?: "preview" | "release";
             /** @description Required for `release`; omitted = working copy (preview). */
             version_id?: components["schemas"]["VersionId"];
             /**
              * @description Wait up to the compile time limit and return the finished build (200); otherwise 202.
              * @default true
              */
-            wait: boolean;
+            wait?: boolean;
         };
         PublishRequest: {
             version_id: components["schemas"]["VersionId"];
@@ -4559,9 +4559,9 @@ export interface components {
              * @description Lifetime; overrides WIR site.storyHours.
              * @default 24
              */
-            hours: number;
+            hours?: number;
             /** @default true */
-            allow_replies: boolean;
+            allow_replies?: boolean;
         };
         StoryRingEntry: {
             user: components["schemas"]["UserSummary"];
@@ -4577,7 +4577,7 @@ export interface components {
         StoryViewRequest: {
             page_index?: number;
             /** @default false */
-            completed: boolean;
+            completed?: boolean;
         };
         StoryViewer: {
             user: components["schemas"]["UserSummary"];
@@ -4867,7 +4867,7 @@ export interface components {
              * @default toggle
              * @enum {string}
              */
-            op: "toggle" | "set" | "unset";
+            op?: "toggle" | "set" | "unset";
             build_id?: components["schemas"]["BuildId"];
         };
         ReactionResult: {
@@ -5242,7 +5242,7 @@ export interface components {
              * @default public
              * @enum {string}
              */
-            visibility: "public" | "private";
+            visibility?: "public" | "private";
             via_site_id?: components["schemas"]["SiteId"];
             via_build_id?: components["schemas"]["BuildId"];
         };
@@ -5258,7 +5258,7 @@ export interface components {
              * @default link
              * @enum {string}
              */
-            channel: "link" | "qr" | "native" | "dm" | "embed" | "other";
+            channel?: "link" | "qr" | "native" | "dm" | "embed" | "other";
         };
         ShareLink: {
             code: string;
@@ -5412,7 +5412,7 @@ export interface components {
             price_amount?: number | null;
             stock?: number | null;
             /** @default true */
-            active: boolean;
+            active?: boolean;
         };
         Product: {
             id: components["schemas"]["ProductId"];
@@ -5628,7 +5628,7 @@ export interface components {
             product_id: components["schemas"]["ProductId"];
             variant_id?: components["schemas"]["VariantId"];
             /** @default 1 */
-            quantity: number;
+            quantity?: number;
             via_site_id?: components["schemas"]["SiteId"];
         };
         CartAddResult: {
@@ -5866,7 +5866,7 @@ export interface components {
             install_path?: string;
             listing_version_id?: components["schemas"]["ListingVersionId"];
             /** @default false */
-            overwrite: boolean;
+            overwrite?: boolean;
         };
         InstallResult: {
             site_id: components["schemas"]["SiteId"];
@@ -5914,7 +5914,7 @@ export interface components {
              * @description Also block the content owner.
              * @default false
              */
-            block_user: boolean;
+            block_user?: boolean;
         };
         MessageReportCreate: {
             reason: components["schemas"]["ReportReason"];
@@ -5923,9 +5923,9 @@ export interface components {
              * @description Preceding messages shared as evidence (reporter consent).
              * @default 5
              */
-            include_context_messages: number;
+            include_context_messages?: number;
             /** @default false */
-            block_user: boolean;
+            block_user?: boolean;
         };
         /** @enum {string} */
         ReportStatus: "open" | "triaged" | "actioned" | "dismissed";

@@ -1,0 +1,33 @@
+{
+  "name": "@webster/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 13008",
+    "build": "next build",
+    "start": "next start --port 13008",
+    "typecheck": "next typegen && tsc --noEmit",
+    "stub-api": "node tests/stub-api.mjs",
+    "test:e2e": "node tests/run-e2e.mjs"
+  },
+  "dependencies": {
+    "@webster/sdk": "workspace:*",
+    "@webster/ui-tokens": "workspace:*",
+    "@webster/wir": "workspace:*",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "typescript": "^5.8.0",
+    "yaml": "^2.8.1"
+  }
+}
