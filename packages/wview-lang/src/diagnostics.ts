@@ -186,6 +186,7 @@ const ROWS: Row[] = [
   ['WV5010', 'error', 'generated WIR exceeds {limit}', '§13', 'The generated WIR exceeds a WIR limit (depth, node count or size).'],
   ['WV5011', 'error', 'project has more than 500 components', '§13', 'Projects are limited to 500 user components.'],
   ['WV5012', 'error', 'identifier longer than 128 characters', '§13', 'Identifiers are limited to 128 characters.'],
+  ['WV5013', 'error', 'too many diagnostics; {count} more not reported', '§13, §14.1', 'At most 1 000 diagnostics are reported per compilation; the rest is summarised by this one (an error when an error was dropped, otherwise a warning).'],
   // Versions
   ['WV6001', 'error', 'language version {version} is not supported (supported major: {major})', 'V-2', 'The header names an unsupported major version.'],
   ['WV6002', 'error', 'language version {version} is newer than this compiler ({supported}); update WEBSTER', 'V-2', 'The header names a newer minor version than this compiler supports.'],
@@ -219,10 +220,17 @@ export interface RawDiagnostic {
   hint?: string;
 }
 
+/** Maximum number of diagnostics reported per compilation (language.md §13/§14.1); the rest is summarised by WV5013. */
+export const MAX_DIAGNOSTICS = 1000;
+
 /** Collects diagnostics for one compilation. */
 export class DiagnosticBag {
   readonly items: RawDiagnostic[] = [];
   private readonly seen = new Set<string>();
+  private summary: RawDiagnostic | undefined;
+  private dropped = 0;
+  /** Number of diagnostics a WV5013 summary stands for (so that merging per-file bags keeps the total). */
+  private static readonly summarised = new WeakMap<RawDiagnostic, number>();
 
   add(code: string, file: string, span: Span, message: string, opts: { hint?: string; severity?: Severity } = {}): void {
     const info = DIAGNOSTICS.get(code);
@@ -230,9 +238,40 @@ export class DiagnosticBag {
     const key = `${code}|${file}|${span.start}|${span.end}|${message}`;
     if (this.seen.has(key)) return;
     this.seen.add(key);
+    if (this.items.length >= MAX_DIAGNOSTICS) return this.drop(severity, 1, file, span);
     const d: RawDiagnostic = { code, severity, message: clampMessage(message), file, span };
     if (opts.hint !== undefined) d.hint = opts.hint;
     this.items.push(d);
+  }
+
+  /** Adds diagnostics collected by another bag (a file's parse), under this bag's cap. */
+  merge(items: readonly RawDiagnostic[]): void {
+    for (const d of items) {
+      const n = DiagnosticBag.summarised.get(d);
+      if (n !== undefined) {
+        this.drop(d.severity, n, d.file, d.span);
+        continue;
+      }
+      const key = `${d.code}|${d.file}|${d.span.start}|${d.span.end}|${d.message}`;
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
+      if (this.items.length >= MAX_DIAGNOSTICS) this.drop(d.severity, 1, d.file, d.span);
+      else this.items.push(d);
+    }
+  }
+
+  // A flood (one diagnostic per token of a long line, …) is summarised by one WV5013: unbounded output cost the
+  // sandbox its CPU and memory budget and stored megabytes of diagnostics per failed build (A10 S3-14). The summary
+  // is an error as soon as one dropped diagnostic is, so `ok` never changes.
+  private drop(severity: Severity, n: number, file: string, span: Span): void {
+    this.dropped += n;
+    if (!this.summary) {
+      this.summary = { code: 'WV5013', severity: 'warning', message: '', file, span };
+      this.items.push(this.summary);
+    }
+    if (severity === 'error') this.summary.severity = 'error';
+    this.summary.message = `too many diagnostics; ${this.dropped} more not reported`;
+    DiagnosticBag.summarised.set(this.summary, this.dropped);
   }
 
   get hasErrors(): boolean {
@@ -259,7 +298,10 @@ export function snippet(s: string, max = 40): string {
 
 /** Convert raw diagnostics to the spec format and sort them by file, then offset (§14.1). */
 export function finalizeDiagnostics(raw: readonly RawDiagnostic[], maps: (file: string) => LineMap | undefined): Diagnostic[] {
-  const out = raw.map((d) => {
+  // Converted in source order, so that LineMap.position resumes its column scan instead of restarting at the line
+  // start for every diagnostic (quadratic for many diagnostics on one long line).
+  const ordered = raw.length > 1 ? [...raw].sort((a, b) => (a.file !== b.file ? (a.file < b.file ? -1 : 1) : a.span.start - b.span.start)) : raw;
+  const out = ordered.map((d) => {
     const lm = maps(d.file);
     const range = lm
       ? lm.range(d.span)

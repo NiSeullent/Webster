@@ -1,0 +1,11 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nsite { title: \"T\" }\n\npage home { Section(fill: viewport) { Text { str(1",
+      "repeat": " < 1",
+      "times": 1200,
+      "suffix": ") } } }\n"
+    }
+  },
+  "code": "WV5013"
+}

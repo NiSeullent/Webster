@@ -11,7 +11,7 @@ export type { ParseOptions, ParseResult } from './parser.js';
 export { format, print, printNode, escapeString, sortImports } from './printer.js';
 export type { FormatResult, PrintOptions } from './printer.js';
 export { LineMap, utf8Length, codePointLength, decodeUtf8Strict } from './source.js';
-export { DIAGNOSTICS, diagnosticCodes, explainDiagnostic, finalizeDiagnostics, DiagnosticBag } from './diagnostics.js';
+export { DIAGNOSTICS, diagnosticCodes, explainDiagnostic, finalizeDiagnostics, DiagnosticBag, MAX_DIAGNOSTICS } from './diagnostics.js';
 export type { DiagnosticInfo, RawDiagnostic } from './diagnostics.js';
 export * from './types.js';
 export { evalWir, strOf, cvalEquals } from './consteval.js';

@@ -80,6 +80,9 @@ export class LineMap {
     return lo;
   }
 
+  /** Column-scan cursor of the last `position` call: a later offset on the same line continues from there. */
+  private cur = { li: -1, i: 0, b: 0, col: 1 };
+
   /** Spec position (1-based line, code-point column, UTF-8 byte offset) of a UTF-16 offset. */
   position(off: number): Position {
     const o = Math.max(0, Math.min(off, this.text.length));
@@ -87,12 +90,22 @@ export class LineMap {
     let i = this.lineStarts[li]!;
     let b = this.lineBytes[li]!;
     let col = 1;
+    const c = this.cur;
+    if (c.li === li && c.i <= o) {
+      i = c.i;
+      b = c.b;
+      col = c.col;
+    }
     while (i < o) {
       const cp = cpAt(this.text, i);
       i += cp.width;
       b += cp.bytes;
       col++;
     }
+    c.li = li;
+    c.i = i;
+    c.b = b;
+    c.col = col;
     return { line: li + 1, col, offset: b };
   }
 

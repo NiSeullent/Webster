@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateWir, type WirDocument } from '@webster/wir';
 import { COMPONENTS, isSystemComponent } from '@webster/components';
-import { compileProject, type CompileResult } from '../src/index.js';
+import { analyzeProject, compileProject, DiagnosticBag, MAX_DIAGNOSTICS, type CompileResult } from '../src/index.js';
 import { BRIEF_PROJECT, readFixtureSources } from './helpers.js';
 
 const BUDGET_MS = 4000;
@@ -150,12 +150,62 @@ describe('pathological inputs', () => {
     ['recursive type alias', { 'main.wview': `${HEAD}type T = list<T>\nconst x: T = []\n` }],
     ['const cycle', { 'main.wview': `${HEAD}const a = b\nconst b = a\n` }],
     ['range over a huge count', { 'main.wview': page('for i in range(1000000000) { Text { str(i) } }') }],
+    // Diagnostic floods: one diagnostic per token on one line (A10 S3-14: the column scan was O(line length) per
+    // diagnostic, 20 000 chained `<` took 6–8 s with JIT and hit the sandbox CPU/memory limits under --jitless).
+    ['chained < flood', { 'main.wview': page(`Text { str(${Array.from({ length: 20_000 }, () => '1').join(' < ')}) }`) }],
+    ['chained == flood', { 'main.wview': page(`Text { str(${Array.from({ length: 20_000 }, () => '1').join(' == ')}) }`) }],
+    ['chained flood over many lines', { 'main.wview': page(`Text { str(${Array.from({ length: 20_000 }, () => '1').join(' <\n')}) }`) }],
+    ['bad character flood', { 'main.wview': page(`Text { "x" } ${'` '.repeat(40_000)}`) }],
+    ['bad escape flood', { 'main.wview': page(`Text { "${'\\q'.repeat(30_000)}" }`) }],
+    ['duplicate key flood', { 'main.wview': `${HEAD}const r = { ${Array.from({ length: 6000 }, () => 'a: 1').join(', ')} }\n` }],
   ];
   for (const [label, files] of cases) {
     it(label, () => {
       check(label, files);
     });
   }
+  it('diagnostic floods are capped (WV5013) and stay linear', () => {
+    const flood = (n: number): CompileResult =>
+      check(`flood ${n}`, { 'main.wview': page(`Text { str(${Array.from({ length: n }, () => '1').join(' < ')}) }`) });
+    const r = flood(20_000);
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics.length).toBeLessThanOrEqual(MAX_DIAGNOSTICS + 1);
+    const cap = r.diagnostics.filter((d) => d.code === 'WV5013');
+    expect(cap).toHaveLength(1);
+    expect(cap[0]!.severity).toBe('error');
+    expect(JSON.stringify(r.diagnostics).length).toBeLessThan(512 * 1024);
+    // The cap is per compilation, not per file (each file is parsed into its own bag first).
+    const many: Record<string, string> = {
+      'main.wview': `webster 1.0\n${Array.from({ length: 10 }, (_, i) => `import { C${i} } from "./c${i}.wcomp"`).join('\n')}\n${HEAD.slice(12)}page home "H" { Section(fill: viewport) { C0() } }\n`,
+    };
+    for (let i = 0; i < 10; i++) many[`c${i}.wcomp`] = `webster 1.0\ncomponent C${i}() { Text { str(${Array.from({ length: 900 }, () => '1').join(' < ')}) } }\n`;
+    const m = check('flood in 10 files', many);
+    expect(m.diagnostics.length).toBeLessThanOrEqual(MAX_DIAGNOSTICS + 1);
+    expect(m.diagnostics.find((d) => d.code === 'WV5013')?.message).toMatch(/^too many diagnostics; \d{4} more not reported$/);
+    // Below the cap every diagnostic is still reported (language.md §14.1).
+    const small = flood(400);
+    expect(small.diagnostics.filter((d) => d.code === 'WV2009')).toHaveLength(398);
+    expect(small.diagnostics.some((d) => d.code === 'WV5013')).toBe(false);
+  });
+  it('the summary is a warning unless an error was dropped', () => {
+    const bag = new DiagnosticBag();
+    for (let i = 0; i < MAX_DIAGNOSTICS + 500; i++) bag.add('WV6004', 'main.wview', { start: i, end: i + 1 }, `w${i}`);
+    expect(bag.items).toHaveLength(MAX_DIAGNOSTICS + 1);
+    const summary = bag.items.find((d) => d.code === 'WV5013')!;
+    expect(summary.severity).toBe('warning');
+    expect(summary.message).toBe('too many diagnostics; 500 more not reported');
+    expect(bag.hasErrors).toBe(false); // a warning flood never fails a compilation
+    bag.add('WV2009', 'main.wview', { start: 9999, end: 10000 }, 'e');
+    expect(summary.severity).toBe('error');
+    expect(bag.hasErrors).toBe(true);
+  });
+  it('the analysis service caps diagnostic floods too', () => {
+    const src = page(`Text { str(${Array.from({ length: 20_000 }, () => '1').join(' < ')}) }`);
+    const t0 = performance.now();
+    const a = analyzeProject({ files: { 'main.wview': src }, entry: 'main.wview' });
+    expect(performance.now() - t0).toBeLessThan(BUDGET_MS);
+    expect(a.diagnostics.length).toBeLessThanOrEqual(MAX_DIAGNOSTICS + 1);
+  });
   it('limits are reported as diagnostics, not crashes', () => {
     expect(check('big', { 'main.wview': `${HEAD}${'// pad\n'.repeat(80_000)}` }).diagnostics.map((d) => d.code)).toContain('WV5001');
     expect(check('deep', { 'main.wview': page(`${'Box { '.repeat(200)}${'} '.repeat(200)}`) }).diagnostics.some((d) => d.code.startsWith('WV5'))).toBe(true);

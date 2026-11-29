@@ -327,3 +327,39 @@ func TestSandboxCompilesNearLimitProject(t *testing.T) {
 		})
 	}
 }
+
+// TestSandboxDiagnosticFloods runs per-token error floods through the real sandbox (--jitless, the production
+// limits). Before: 20 000 chained `<` (80 KB) ended as "internal compiler error: memory" after 0.6 s and 7 500 (30 KB)
+// as a CPU timeout, because the compiler's column scan was quadratic and the number of diagnostics unbounded.
+func TestSandboxDiagnosticFloods(t *testing.T) {
+	s := newSandbox(t, SandboxConfig{CLI: requireCLI(t)})
+	head := "webster 1.0\nsite {\n  title: \"F\"\n  kind: page\n}\npage home \"Home\" {\n  Section(fill: viewport) {\n"
+	chain := func(n int, op string) string {
+		return head + "Text { str(1" + strings.Repeat(" "+op+" 1", n-1) + ") }\n  }\n}\n"
+	}
+	for name, src := range map[string]string{
+		"7 500 chained <":   chain(7500, "<"),
+		"20 000 chained <":  chain(20000, "<"),
+		"20 000 chained ==": chain(20000, "=="),
+		"bad characters":    head + "Text { \"x\" } " + strings.Repeat("` ", 40000) + "\n  }\n}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			release, _ := s.Acquire(context.Background())
+			defer release()
+			res, err := s.Compile(context.Background(), StdinInput{Files: map[string]string{"main.wview": src}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("%d bytes: reason=%s diagnostics=%d stats=%v", len(src), res.FailureReason, len(res.Diagnostics), res.Stats)
+			if res.FailureReason != "diagnostics" {
+				t.Fatalf("want a diagnostics failure, got %s %v", res.FailureReason, res.Diagnostics[:min(3, len(res.Diagnostics))])
+			}
+			if len(res.Diagnostics) > 1001 || !hasCode(res.Diagnostics, "WV5013") {
+				t.Errorf("%d diagnostics, WV5013 %v", len(res.Diagnostics), hasCode(res.Diagnostics, "WV5013"))
+			}
+			if res.Stats["cpu_ms"] > 4000 {
+				t.Errorf("used %d ms of the %d s CPU budget", res.Stats["cpu_ms"], s.cfg.CPUSeconds)
+			}
+		})
+	}
+}
