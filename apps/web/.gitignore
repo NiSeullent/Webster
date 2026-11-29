@@ -5,3 +5,4 @@ tsconfig.tsbuildinfo
 test-results/
 playwright-report/
 tests/screenshots/*.png
+tests/ci/.logs/
