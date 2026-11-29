@@ -255,6 +255,7 @@ export function Slider(p: NodeProps): ReactNode {
         }}
         onLayout={(e: LayoutChangeEvent) => (width.current = Math.max(1, e.nativeEvent.layout.width))}
         onStartShouldSetResponder={() => node.props.disabled !== true}
+        onResponderTerminationRequest={() => false}
         onResponderGrant={(e: GestureResponderEvent) => {
           ctx.onGestureCapture(true);
           setLive(fromX(e));

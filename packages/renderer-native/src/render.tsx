@@ -82,7 +82,7 @@ export function BoundaryPlaceholder({ ctx, minHeight }: { ctx: NativeRenderCtx; 
   const label = t('partUnavailable', ctx.uiLang);
   return (
     <View testID="wv-boundary" accessibilityLiveRegion="polite" accessibilityLabel={label} style={{ minHeight: minHeight ?? ctx.canvas.height, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F2F2F5FF', padding: 16 }}>
-      <Text allowFontScaling={false} style={{ color: '#5C5E66FF', fontSize: 14 }}>
+      <Text allowFontScaling={false} style={{ color: '#5C5E66FF', fontSize: effectiveTextSize(14, ctx.appearance.textScale) }}>
         {label}
       </Text>
     </View>

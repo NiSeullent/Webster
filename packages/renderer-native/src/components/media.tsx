@@ -7,6 +7,7 @@ import { blurhashAverage, colorHex, dim, encodeQr, focalCrop, imageRequestWidth,
 import type { NativeRenderCtx } from '../context.js';
 import { Icon, NodeView, childPath, type NodeProps } from '../render.js';
 import { sizeStyle, type MViewStyle } from '../styles.js';
+import { useNestedScroll } from '../gesture.js';
 
 function ratioOf(props: Readonly<Record<string, RenderValue>>, asset: AssetValue | undefined): number | undefined {
   if (typeof props.ratio === 'number' && props.ratio > 0) return props.ratio;
@@ -182,6 +183,7 @@ export function Gallery(p: NodeProps): ReactNode {
   const cols = typeof node.props.columns === 'number' ? Math.max(1, Math.round(node.props.columns)) : 3;
   const [width, setWidth] = useState(ctx.canvas.width);
   const [index, setIndex] = useState(0);
+  const strip = useNestedScroll(ctx, true);
   const items = node.children.filter((c) => c.type === 'Image' || c.type === 'Video');
   const n = items.length;
   const viewer = node.props.viewer !== false;
@@ -213,7 +215,7 @@ export function Gallery(p: NodeProps): ReactNode {
   return (
     <View testID={path} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
       {carousel ? (
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} contentContainerStyle={{ columnGap: gap }} nestedScrollEnabled>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} {...strip} onMomentumScrollEnd={onScroll} contentContainerStyle={{ columnGap: gap }} nestedScrollEnabled>
           {items.map((c, i) => cell(c, i, width))}
         </ScrollView>
       ) : (

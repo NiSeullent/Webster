@@ -1,7 +1,8 @@
 /** Navigation components on React Native. Native renderers never open URLs directly (R-10.7). */
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
-import { buttonHeight, colorHex, isLengthValue, sizeStep, t, textStyle as wvTextStyle, variantColors } from '@webster/runtime';
+import { buttonHeight, colorHex, effectiveTextSize, isLengthValue, sizeStep, t, textStyle as wvTextStyle, variantColors } from '@webster/runtime';
+import { useNestedScroll } from '../gesture.js';
 import { Icon, childPath, renderChildren, renderInline, type NodeProps } from '../render.js';
 import { hitSlopFor, textStyle } from '../styles.js';
 import { ts } from './content.js';
@@ -101,9 +102,10 @@ export function Tabs(p: NodeProps): ReactNode {
   const selected = typeof node.props.selected === 'number' ? node.props.selected : 0;
   const pill = node.props.variant === 'pill';
   const sel = tabs[selected];
+  const strip = useNestedScroll(ctx, true);
   return (
     <View testID={path} style={{ rowGap: 12 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ columnGap: pill ? 8 : 0 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ columnGap: pill ? 8 : 0 }} {...strip}>
         {tabs.map((tab, i) => {
           const isSel = i === selected;
           return (
@@ -121,7 +123,7 @@ export function Tabs(p: NodeProps): ReactNode {
                 {String(tab.props.label ?? '')}
               </Text>
               {typeof tab.props.badge === 'string' ? (
-                <Text allowFontScaling={false} style={{ fontSize: 11, paddingHorizontal: 6, borderRadius: 999, backgroundColor: ctx.theme.color('accent'), color: ctx.theme.color('onAccent') }}>
+                <Text allowFontScaling={false} style={{ fontSize: effectiveTextSize(11, ctx.appearance.textScale), paddingHorizontal: 6, borderRadius: 999, backgroundColor: ctx.theme.color('accent'), color: ctx.theme.color('onAccent') }}>
                   {tab.props.badge}
                 </Text>
               ) : null}
@@ -172,6 +174,7 @@ export function Sheet(p: NodeProps): ReactNode {
     if (node.handlers.close) ctx.dispatch(node, 'close', {}, true, path);
   };
   const detent = node.props.detent === 'half' ? ctx.canvas.height * 0.5 : node.props.detent === 'full' ? ctx.canvas.height : undefined;
+  const body = useNestedScroll(ctx, false);
   useEffect(() => {
     if (!open) {
       ctx.setOverlay(path, null);
@@ -190,7 +193,9 @@ export function Sheet(p: NodeProps): ReactNode {
               <Icon name="x" size={22} color={ctx.theme.color('onSurfaceRaised')} />
             </Pressable>
           </View>
-          <ScrollView nestedScrollEnabled>{renderChildren(node, ctx, path, 'column', null)}</ScrollView>
+          <ScrollView nestedScrollEnabled bounces={false} overScrollMode="never" scrollEventThrottle={16} {...body}>
+            {renderChildren(node, ctx, path, 'column', null)}
+          </ScrollView>
         </View>
       </View>,
     );
@@ -238,7 +243,7 @@ export function NextHint(p: NodeProps): ReactNode {
   return (
     <Pressable testID={path} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => node.handlers.tap && ctx.dispatch(node, 'tap', {}, true, path)} style={{ alignItems: 'center', alignSelf: 'center', minHeight: 44, minWidth: 44 }}>
       <Icon name="chevron-up" size={22} color={color} />
-      <Text allowFontScaling={false} style={{ fontSize: 13, color }}>
+      <Text allowFontScaling={false} style={{ fontSize: effectiveTextSize(13, ctx.appearance.textScale), color }}>
         {label}
       </Text>
     </Pressable>

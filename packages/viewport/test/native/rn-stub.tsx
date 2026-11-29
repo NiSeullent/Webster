@@ -5,7 +5,15 @@
  */
 import { Component, createElement, forwardRef, type ReactNode } from 'react';
 
-export const log = { announcements: [] as string[], focused: [] as number[], appState: [] as ((s: string) => void)[], scrollTo: [] as { y: number }[] };
+export const log = {
+  announcements: [] as string[],
+  focused: [] as number[],
+  appState: [] as ((s: string) => void)[],
+  scrollTo: [] as { y: number }[],
+  /** When true, Animated.parallel(...).start() keeps its completion callback in `held` (inspect mid-transition). */
+  hold: false,
+  held: [] as (() => void)[],
+};
 
 const host = (name: string) =>
   forwardRef<unknown, Record<string, unknown> & { children?: ReactNode }>(function Host(props, ref) {
@@ -50,7 +58,8 @@ export const Animated = {
   parallel: (anims: { start(cb?: () => void): void }[]) => ({
     start(cb?: (r: { finished: boolean }) => void) {
       for (const a of anims) a.start();
-      cb?.({ finished: true });
+      if (log.hold) log.held.push(() => cb?.({ finished: true }));
+      else cb?.({ finished: true });
     },
   }),
 };
