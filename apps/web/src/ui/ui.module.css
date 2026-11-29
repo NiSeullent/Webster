@@ -381,6 +381,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A link as the whole subtitle is truncated inside the row instead of running past the screen edge (A10 Q1). */
+.rowTitle > a:only-child,
+.rowSubtitle > a:only-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (pointer: coarse) {
+  .rowTitle > a:only-child,
+  .rowSubtitle > a:only-child {
+    line-height: var(--wui-layout-min-touch-target);
+  }
+}
 .rowTrailing {
   flex: none;
   color: var(--wui-color-text-secondary);
