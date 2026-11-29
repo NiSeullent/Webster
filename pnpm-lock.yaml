@@ -137,6 +137,37 @@ importers:
         specifier: ^2.8.1
         version: 2.9.1
 
+  packages/cli:
+    dependencies:
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
+      '@webster/design':
+        specifier: workspace:*
+        version: link:../design
+      '@webster/wir':
+        specifier: workspace:*
+        version: link:../wir
+      '@webster/wview-lang':
+        specifier: workspace:*
+        version: link:../wview-lang
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/components:
     dependencies:
       '@webster/wir':
