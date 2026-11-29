@@ -206,6 +206,23 @@ describe('pathological inputs', () => {
     expect(performance.now() - t0).toBeLessThan(BUDGET_MS);
     expect(a.diagnostics.length).toBeLessThanOrEqual(MAX_DIAGNOSTICS + 1);
   });
+  it('Object.prototype names are ordinary record fields and map keys', () => {
+    // Before (A10 S3-19): `{}`-based field maps found these names in Object.prototype — valid programs failed with a
+    // false WV3023, `r.constructor` was an internal compiler error (WV0001) and a `__proto__` key vanished silently.
+    const prog = (decls: string): Record<string, string> => ({ 'main.wview': `${HEAD}${decls}\n${page('Text { "x" }').slice(HEAD.length)}` });
+    for (const k of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf']) {
+      const m = check(`map key ${k}`, prog(`const m: map<int> = { "${k}": 1, "b": 2 }\nconst n = len(keys(m))\nconst v = m["${k}"]`));
+      expect(m.ok, `${k}: ${JSON.stringify(m.diagnostics)}`).toBe(true);
+      const fields = (m.wir!.consts!.find((c) => c.name === 'm')!.value as { fields: Record<string, unknown> }).fields;
+      expect(Object.keys(fields).sort()).toEqual([k, 'b'].sort());
+      if (k !== '__proto__') {
+        const r = check(`record field ${k}`, prog(`const r = { ${k}: 1 }\nconst x = r.${k} + 1`));
+        expect(r.ok, `${k}: ${JSON.stringify(r.diagnostics)}`).toBe(true);
+      }
+      const miss = check(`missing field ${k}`, prog(`const r = { a: 1 }\nconst x = r.${k === '__proto__' ? 'constructor' : k}`));
+      expect(miss.diagnostics.map((d) => d.code)).toContain('WV3021');
+    }
+  });
   it('limits are reported as diagnostics, not crashes', () => {
     expect(check('big', { 'main.wview': `${HEAD}${'// pad\n'.repeat(80_000)}` }).diagnostics.map((d) => d.code)).toContain('WV5001');
     expect(check('deep', { 'main.wview': page(`${'Box { '.repeat(200)}${'} '.repeat(200)}`) }).diagnostics.some((d) => d.code.startsWith('WV5'))).toBe(true);

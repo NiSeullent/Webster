@@ -98,6 +98,7 @@ import {
   VIEWER_TYPE,
   assignable,
   containsPrim,
+  fieldMap,
   isNumeric,
   isOptional,
   isPrim,
@@ -751,7 +752,7 @@ export class Checker {
           return lit(s);
         }
         case 'TypeRecord': {
-          const f: Record<string, Type> = {};
+          const f = fieldMap<Type>();
           for (const fd of x.fields) {
             if (fd.name.name in f) this.err('WV3023', file, fd.name.span, `duplicate key \`${fd.name.name}\``);
             f[fd.name.name] = res(fd.type);
@@ -2869,8 +2870,8 @@ export class Checker {
     const et = exp ? strip(nonOpt(exp)) : undefined;
     const recExp = et && et.k === 'record' ? et.fields : undefined;
     const mapExp = et && et.k === 'map' ? et.of : undefined;
-    const fields: Record<string, WirExpr> = {};
-    const types: Record<string, Type> = {};
+    const fields = fieldMap<WirExpr>();
+    const types = fieldMap<Type>();
     let konst = true;
     let tmpl = false;
     for (const f of e.fields) {

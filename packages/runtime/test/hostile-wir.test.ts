@@ -174,3 +174,33 @@ describe('viewer data cannot be exfiltrated', () => {
     expect(leaks(JSON.stringify(sent.map((c) => c.args[1])))).toBe(false);
   });
 });
+
+describe('Object.prototype names in WIR keys are plain data (A10 S3-19)', () => {
+  const rec = (fields: Record<string, unknown>) => ({ k: 'rec', fields });
+  const keysOf = (e: unknown) => ({ k: 'call', fn: 'join', args: [{ k: 'call', fn: 'keys', args: [e] }, L.str(',')] });
+  // JSON.parse (how bundles are read) creates an own "__proto__" property; an object literal would not.
+  const parsed = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/"PROTO"/g, '"__proto__"')) as T;
+
+  it('a "__proto__" record field or state path key is an own field, never a prototype', () => {
+    const r = rec({ PROTO: rec({ polluted: L.bool(true) }), a: L.int(1) });
+    const d = parsed(
+      doc({
+        state: [{ name: 'm', type: { t: 'map', of: { t: 'int' } }, init: rec({}) }],
+        pages: [
+          page('home', [
+            { n: 'text', value: keysOf(r) },
+            { n: 'text', value: { k: 'call', fn: 'str', args: [{ k: 'get', obj: r, key: 'polluted', opt: true }] } },
+            { n: 'text', value: keysOf({ k: 'var', scope: 'site', name: 'm' }) },
+            btn('set', [{ s: 'set', target: { scope: 'site', name: 'm', path: [{ key: 'PROTO' }] }, value: L.int(5) }]),
+          ]),
+        ],
+      } as never),
+    );
+    const { rt, host } = makeRuntime(d);
+    expect(rt.failure).toBeNull();
+    expect(text(rt.render('home').root)).toBe('__proto__,a||'); // str(none) is ''
+    tap(rt, host, find(rt.render('home').root, (n) => n.props.label === 'set')!);
+    expect(text(rt.render('home').root)).toBe('__proto__,a||__proto__');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});

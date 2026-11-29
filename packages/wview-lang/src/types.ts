@@ -74,7 +74,16 @@ export function map(of: Type): Type {
   return { k: 'map', of };
 }
 export function record(fields: Record<string, Type>): Type {
-  return { k: 'record', fields };
+  return { k: 'record', fields: Object.assign(fieldMap<Type>(), fields) };
+}
+
+/**
+ * A map keyed by user-chosen names (record fields, map keys). It has no prototype, so `constructor`, `toString` or
+ * `__proto__` are ordinary keys: with `{}` they were found in Object.prototype (false WV3023 duplicates, WV0001 for
+ * `r.constructor`) and `__proto__` was silently dropped (A10 S3-19).
+ */
+export function fieldMap<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
 }
 export function lit(value: string): Type {
   return { k: 'lit', value };
@@ -264,7 +273,7 @@ export function lub(a: Type, b: Type): Type | undefined {
     const ka = Object.keys(x.fields);
     const kb = Object.keys(y.fields);
     const all = [...new Set([...ka, ...kb])];
-    const fields: Record<string, Type> = {};
+    const fields = fieldMap<Type>();
     for (const k of all) {
       const fa = x.fields[k];
       const fb = y.fields[k];
@@ -402,7 +411,7 @@ function fromNode(n: TypeNode): Type {
     case 'generic':
       return n.name === 'list' ? list(fromNode(n.arg)) : map(fromNode(n.arg));
     case 'record': {
-      const f: Record<string, Type> = {};
+      const f = fieldMap<Type>();
       for (const [k, v] of Object.entries(n.fields)) f[k] = fromNode(v);
       return record(f);
     }

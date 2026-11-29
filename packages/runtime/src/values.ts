@@ -27,6 +27,15 @@ export type Value = null | boolean | number | string | readonly Value[] | ValueR
 export function isTagged(v: unknown): v is Tagged {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as { $t?: unknown }).$t === 'string';
 }
+/**
+ * Sets an own field. Keys come from WIR and data (JSON.parse makes "__proto__" an own key); a plain assignment of
+ * "__proto__" would instead replace the record's prototype and lose the field (A10 S3-19).
+ */
+export function setField<T>(o: Record<string, T>, k: string, v: T): void {
+  if (k === '__proto__') Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true });
+  else o[k] = v;
+}
+
 export function isRecord(v: unknown): v is ValueRecord {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && (v as { $t?: unknown }).$t === undefined;
 }
@@ -146,7 +155,7 @@ export function stripTokens(v: Value): Value {
     return v;
   }
   const out: Record<string, Value> = {};
-  for (const [k, x] of Object.entries(v)) out[k] = stripTokens(x);
+  for (const [k, x] of Object.entries(v)) setField(out, k, stripTokens(x));
   return out;
 }
 
@@ -185,7 +194,7 @@ export function toRenderValue(v: Value): RenderValue {
   for (const [k, x] of Object.entries(v)) {
     const r = toRenderValue(x);
     if (r !== x) changed = true;
-    out[k] = r;
+    setField(out, k, r);
   }
   return changed ? out : (v as RenderValue);
 }
@@ -229,7 +238,7 @@ export function fromJson(v: unknown, depth = 0): Value {
   const out: Record<string, Value> = {};
   for (const [k, x] of Object.entries(o)) {
     if (k.startsWith('$') || x === undefined) continue;
-    out[k] = fromJson(x, depth + 1);
+    setField(out, k, fromJson(x, depth + 1));
   }
   return out;
 }
