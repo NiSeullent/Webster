@@ -29,11 +29,14 @@
   width: 100%;
   max-width: 420px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.counts > * {
+.counts > li > * {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   align-items: center;
+  min-height: 44px;
   padding: var(--wui-space-sm) 0;
   border-radius: var(--wui-radius-md);
   color: inherit;
@@ -42,11 +45,11 @@
 .counts a:hover {
   background: var(--wui-color-surface);
 }
-.counts dt {
+.countLabel {
   color: var(--wui-color-text-secondary);
   font-size: var(--wui-type-caption-size);
 }
-.counts dd {
+.countValue {
   margin: 0;
   font-size: var(--wui-type-title3-size);
   font-weight: 700;

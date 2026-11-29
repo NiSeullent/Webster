@@ -3,12 +3,12 @@
 .editor {
   --studio-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --studio-syn-comment: var(--wui-color-text-secondary, #6b7280);
-  --studio-syn-string: #0a7d3c;
-  --studio-syn-number: #b45309;
+  --studio-syn-string: #08703a; /* ≥ 4.5:1 on white and the active-line tint (axe, A10 Q1) */
+  --studio-syn-number: #9a4507;
   --studio-syn-keyword: #7c3aed;
   --studio-syn-type: #0369a1;
   --studio-syn-prop: #9d174d;
-  --studio-syn-token: #c2410c;
+  --studio-syn-token: #9a3f08;
   --studio-syn-op: var(--wui-color-text-secondary, #6b7280);
   position: fixed;
   inset: 0;
@@ -633,10 +633,22 @@
   height: 100%;
 }
 
+.fileBar {
+  display: flex;
+  min-width: 0;
+  border-bottom: 1px solid var(--wui-color-border);
+}
+
 .fileTabs {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
-  border-bottom: 1px solid var(--wui-color-border);
+}
+
+.codePanel {
+  display: grid;
+  min-height: 0;
 }
 
 .fileTab {

@@ -8,7 +8,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { Avatar, Icon, cx } from '@/ui';
+import { Avatar, BrandMark, Icon, cx } from '@/ui';
 import { useSession } from '@/lib/session';
 import { HEADER_NAV, PRIMARY_NAV, SECONDARY_NAV, isActive, type NavItem } from './nav';
 import { useUnreadNotifications } from './useUnread';
@@ -73,9 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <aside className={s.rail} aria-label="Sidebar">
         <Link href="/" className={s.brand} aria-label="WEBSTER home">
-          <span className={s.logo} aria-hidden>
-            W
-          </span>
+          <BrandMark className={s.logo} />
           <span className={s.brandText}>WEBSTER</span>
         </Link>
         <nav aria-label="Primary" className={s.railNav} onKeyDown={railKeys}>
@@ -94,9 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className={s.column}>
         <header className={s.header}>
           <Link href="/" className={s.headerBrand} aria-label="WEBSTER home">
-            <span className={s.logo} aria-hidden>
-              W
-            </span>
+            <BrandMark className={s.logo} />
             <span className={s.brandText}>WEBSTER</span>
           </Link>
           <div className={s.headerActions}>
@@ -123,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             {viewer ? (
               <Link href="/profile" className={s.headerAvatar} aria-label={`Your profile (${viewer.display_name})`}>
-                <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={32} />
+                <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={32} decorative />
               </Link>
             ) : (
               <Link href="/login" className={s.signIn}>

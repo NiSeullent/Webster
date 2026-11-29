@@ -21,13 +21,13 @@ export function StoryRing() {
         <li>
           {mine ? (
             <Link href={`/st/${mine.stories[0]!.id}`} className={s.ringItem} aria-label="Your story">
-              <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={64} ring={mine.has_unseen} />
+              <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={64} ring={mine.has_unseen} decorative />
               <span className={s.ringName}>Your story</span>
             </Link>
           ) : (
-            <Link href="/stories/new" className={s.ringItem} aria-label="Create a story">
+            <Link href="/stories/new" className={s.ringItem} aria-label="Your story: create a story">
               <span className={s.addBubble}>
-                <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={64} />
+                <Avatar name={viewer.display_name} src={viewer.avatar?.url} size={64} decorative />
                 <span className={s.plus} aria-hidden>
                   <Icon name="plus" size={14} />
                 </span>
@@ -46,7 +46,7 @@ export function StoryRing() {
                 aria-label={`${e.user.display_name}: ${e.stories.length} ${e.stories.length === 1 ? 'story' : 'stories'}${e.has_unseen ? ', new' : ''}`}
                 data-unseen={e.has_unseen}
               >
-                <Avatar name={e.user.display_name} src={e.user.avatar?.url} size={64} ring={e.has_unseen} />
+                <Avatar name={e.user.display_name} src={e.user.avatar?.url} size={64} ring={e.has_unseen} decorative />
                 <span className={s.ringName}>{e.user.display_name}</span>
               </Link>
             </li>

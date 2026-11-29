@@ -392,7 +392,7 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
   return (
     <div className={s.siteBar} data-testid="feed-site-bar" role="group" aria-label={`${site.title} by ${site.owner.display_name}`}>
       <a href={`/u/${site.owner.id}`} aria-label={`${site.owner.display_name} (@${site.owner.handle})`} style={{ display: 'inline-flex' }}>
-        <Avatar name={site.owner.display_name} src={site.owner.avatar?.url ?? null} size={32} />
+        <Avatar name={site.owner.display_name} src={site.owner.avatar?.url ?? null} size={32} decorative />
       </a>
       <div className={s.siteBarText}>
         <span className={s.siteBarTitle}>{site.title}</span>
@@ -404,19 +404,20 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
             key={a.id}
             type="button"
             className={s.actionBtn}
-            aria-label={a.label}
+            // The name starts with the visible label and includes the visible count (WCAG 2.5.3 label in name).
+            aria-label={typeof counts[a.id] === 'number' && counts[a.id]! > 0 ? `${a.label}, ${counts[a.id]}` : a.label}
             {...(a.pressed !== undefined ? { 'aria-pressed': a.pressed } : {})}
             aria-busy={busy === a.id || undefined}
             data-action={a.id}
             onClick={a.onClick}
           >
             <Icon name={a.icon} size={20} />
+            {column && <span className={s.actionLabel}>{a.label}</span>}
             {typeof counts[a.id] === 'number' && counts[a.id]! > 0 && (
               <span className={s.actionCount} data-testid={`feed-count-${a.id}`}>
                 {counts[a.id]}
               </span>
             )}
-            {column && <span className={s.actionLabel}>{a.label}</span>}
           </button>
         ))}
       </div>

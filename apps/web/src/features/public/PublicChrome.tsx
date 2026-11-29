@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandMark } from '@/ui/BrandMark';
 import type { ReactNode } from 'react';
 import s from './public.module.css';
 
@@ -8,9 +9,7 @@ export function PublicChrome({ children, owner, fill }: { children: ReactNode; o
     <div className={fill ? `${s.page} ${s.pageFill}` : s.page}>
       <header className={s.bar}>
         <Link href="/feed" className={s.brand} aria-label="WEBSTER">
-          <span className={s.logo} aria-hidden>
-            W
-          </span>
+          <BrandMark className={s.logo} />
           <span>WEBSTER</span>
         </Link>
         {owner && (

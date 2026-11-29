@@ -57,24 +57,30 @@ export function ProfileScreen({ userId }: { userId?: string }) {
             </div>
             {p.bio && <p className={s.bio}>{p.bio}</p>}
             {p.counts && (
-              <dl className={s.counts}>
-                <Link href={`/u/${p.id}/followers`}>
-                  <dt>Followers</dt>
-                  <dd>{compact(p.counts.followers)}</dd>
-                </Link>
-                <Link href={`/u/${p.id}/following`}>
-                  <dt>Following</dt>
-                  <dd>{compact(p.counts.following)}</dd>
-                </Link>
-                <Link href={`/u/${p.id}/friends`}>
-                  <dt>Friends</dt>
-                  <dd>{compact(p.counts.friends)}</dd>
-                </Link>
-                <div>
-                  <dt>Sites</dt>
-                  <dd>{compact(p.counts.sites)}</dd>
-                </div>
-              </dl>
+              // A list of counters (a <dl> may not contain links as groups, axe definition-list/dlitem): each entry
+              // reads "12 Followers", the number first as shown.
+              <ul className={s.counts} aria-label="Profile counts">
+                <li>
+                  <Link href={`/u/${p.id}/followers`}>
+                    <span className={s.countValue}>{compact(p.counts.followers)}</span> <span className={s.countLabel}>Followers</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/u/${p.id}/following`}>
+                    <span className={s.countValue}>{compact(p.counts.following)}</span> <span className={s.countLabel}>Following</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/u/${p.id}/friends`}>
+                    <span className={s.countValue}>{compact(p.counts.friends)}</span> <span className={s.countLabel}>Friends</span>
+                  </Link>
+                </li>
+                <li>
+                  <span className={s.countItem}>
+                    <span className={s.countValue}>{compact(p.counts.sites)}</span> <span className={s.countLabel}>Sites</span>
+                  </span>
+                </li>
+              </ul>
             )}
             <div className={s.actions}>
               {isMe ? (

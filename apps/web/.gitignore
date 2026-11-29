@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 tests/screenshots/*.png
 tests/ci/.logs/
+tests/a11y/.world.json
+tests/a11y/.results/

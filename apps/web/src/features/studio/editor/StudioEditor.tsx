@@ -6,7 +6,7 @@
  * preview compiled in a Web Worker and rendered by the real runtime in the viewport's Preview mode.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Diagnostic, WirNode } from '@webster/wir';
 import { uploadMedia, type Schema } from '@webster/sdk';
 import { LineMap, findNode } from '@webster/wview-lang';
@@ -36,7 +36,8 @@ import { browserApi } from '@/lib/api/browser';
 import { useRealtime } from '@/lib/realtime';
 import { QueryState, errorMessage } from '@/lib/api/QueryState';
 import { LanguageBridge, usePreviewCompile, useStudioState } from './bridge';
-import { CodeEditor } from './CodeEditor';
+// CodeMirror (~140 KiB gzip) is loaded only when Code Mode opens (docs/ops/performance.md, A10 Q1).
+const CodeEditor = lazy(() => import('./CodeEditor').then((m) => ({ default: m.CodeEditor })));
 import { AiPanel, SimplePanel } from './Panels';
 import { DEVICES, Preview, type Device } from './Preview';
 import { PublishDialog, SettingsSheet, VersionsSheet } from './Sheets';
@@ -484,13 +485,41 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
     const file = state.files[active];
     center = (
       <div className={s.codePane} data-pane="code">
-        <div role="tablist" aria-label="Files" className={s.fileTabs}>
+        <div className={s.fileBar}>
+        {/* Only tabs inside the tablist (axe aria-required-children); arrows move between files (APG tabs pattern). */}
+        <div
+          role="tablist"
+          aria-label="Files"
+          className={s.fileTabs}
+          onKeyDown={(e) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+            const i = state.paths.indexOf(active);
+            const n = e.key === 'Home' ? 0 : e.key === 'End' ? state.paths.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + state.paths.length) % state.paths.length;
+            e.preventDefault();
+            const next = state.paths[n];
+            if (!next) return;
+            studio.setActivePath(next);
+            requestAnimationFrame(() => (e.currentTarget.querySelector<HTMLElement>(`[data-file-tab="${CSS.escape(next)}"]`) ?? null)?.focus());
+          }}
+        >
           {state.paths.map((p) => (
-            <button key={p} role="tab" aria-selected={p === active} className={s.fileTab} onClick={() => studio.setActivePath(p)}>
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              id={`file-tab-${p}`}
+              data-file-tab={p}
+              aria-selected={p === active}
+              aria-controls="studio-code-panel"
+              tabIndex={p === active ? 0 : -1}
+              className={s.fileTab}
+              onClick={() => studio.setActivePath(p)}
+            >
               {p}
-              {state.dirty.includes(p) ? ' •' : ''}
+              {state.dirty.includes(p) ? <span aria-label=", unsaved"> •</span> : null}
             </button>
           ))}
+        </div>
           <button
             type="button"
             className={s.fileTab}
@@ -510,11 +539,13 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
           </button>
           {active !== entry && (
             <button type="button" className={s.fileTab} aria-label={`Delete ${active}`} onClick={() => window.confirm(`Delete ${active}?`) && studio.deleteFile(active)}>
-              🗑
+              <span aria-hidden="true">🗑</span>
             </button>
           )}
         </div>
+        <div role="tabpanel" id="studio-code-panel" aria-labelledby={`file-tab-${active}`} className={s.codePanel}>
         {file && bridge && (
+          <Suspense fallback={<div className={s.loading} role="status">Loading the code editor…</div>}>
           <CodeEditor
             key={active}
             studio={studio}
@@ -532,7 +563,9 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
               } else toast({ message: `Defined in ${p} (library)`, tone: 'neutral' });
             }}
           />
+          </Suspense>
         )}
+        </div>
         <ul className={s.problems} aria-label="Problems" data-testid="problems">
           {diagnostics.slice(0, 50).map((d, i) => (
             <li key={i} data-severity={d.severity}>
