@@ -1,0 +1,22 @@
+{
+  "name": "webster",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "dev:infra": "docker compose -f deploy/docker-compose.dev.yml up -d",
+    "test:go": "cd server && go test ./...",
+    "conformance": "pnpm --filter @webster/conformance test"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.15.0"
+  }
+}

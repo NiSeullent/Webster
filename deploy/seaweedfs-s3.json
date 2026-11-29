@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "webster",
+      "credentials": [{ "accessKey": "webster", "secretKey": "webster-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

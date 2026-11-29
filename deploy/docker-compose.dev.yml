@@ -1,0 +1,28 @@
+# Development infrastructure only (the app services run on the host during development).
+name: webster-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: webster, POSTGRES_PASSWORD: webster, POSTGRES_DB: webster }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U webster"], interval: 2s, retries: 30 }
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports: ["6379:6379"]
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+    volumes: [natsdata:/data]
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    environment: { MEILI_MASTER_KEY: webster-dev-master-key, MEILI_NO_ANALYTICS: "true", MEILI_ENV: development }
+    ports: ["7700:7700"]
+    volumes: [meilidata:/meili_data]
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-master.volumeSizeLimitMB=256", "-volume.max=50"]
+    ports: ["8333:8333"]
+    volumes: [s3data:/data, ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro]
+volumes: { pgdata: {}, natsdata: {}, meilidata: {}, s3data: {} }
