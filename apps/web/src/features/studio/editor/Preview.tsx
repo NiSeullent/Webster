@@ -109,7 +109,12 @@ export function Preview(props: PreviewProps): ReactNode {
     if (!shown?.wir) return null;
     return createRuntime({ wir: shown.wir, host, mode: 'preview', supportsComponent: webSupportsComponent, scheduleFrame: (cb) => requestAnimationFrame(() => cb()) });
   }, [shown, host]);
-  useEffect(() => () => runtime?.dispose(), [runtime]);
+  useEffect(
+    () => () => {
+      runtime?.dispose();
+    },
+    [runtime],
+  );
   useEffect(() => {
     if (!simulated) return;
     const h = setTimeout(() => setSimulated(null), 4000);

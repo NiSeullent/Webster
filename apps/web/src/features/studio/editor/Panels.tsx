@@ -124,7 +124,10 @@ export function AiPanel({ studio, siteId, page, onError, onApplied }: { studio: 
       .then((p) => setHistory([...p.items].reverse()))
       .catch(() => undefined);
   }, [siteId]);
-  useEffect(() => listRef.current?.lastElementChild?.scrollIntoView({ block: 'end' }), [history.length]);
+  useEffect(() => {
+    // scrollIntoView returns a Promise in recent browsers: never return it from an effect
+    void listRef.current?.lastElementChild?.scrollIntoView({ block: 'end' });
+  }, [history.length]);
 
   async function ask(e?: { preventDefault(): void }) {
     e?.preventDefault();
