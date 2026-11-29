@@ -12,10 +12,10 @@ internal/
   platform/         config, db (+migration runner), httpx, bus, cache, ratelimit, idempotency, audit, storage, search,
                     scheduler, health, ids, clock, logx, reqctx, pdata, types
   kernel/           Module contract, Deps, typed registry, hooks (provisioners, exporters, erasers), seeding
-  policy/           every access decision (+ pgsource: default relation source)
+  policy/           every access decision (relation source provided by social)
   adapters/         push (noop, log), payment (noop, log, fake)
   app/              assembly; registry.go = THE module list
-  bootstrap/        transitional defaults for Stage-B contracts (ADR-0502)
+  bootstrap/        remaining transitional defaults (dm.ShareTargets, notify.FollowerSource; ADR-0502)
   auth users media privacy moderation     Stage-A modules
   seed/ testkit/ archtest/                 demo data, test kit, boundary lint
 ```

@@ -1,6 +1,6 @@
 # ADR-0502: Transitional defaults for contracts owned by later stages
 
-- Status: Accepted (shrinks as Stage B lands)
+- Status: Accepted (shrinks as Stage B lands). Stage C (A10): every default in the table below is now provided by its owning module and was deleted from `internal/bootstrap` (with `policy/pgsource`); only the A06 consumer-side defaults `dm.ShareTargets` and `notify.FollowerSource` (ADR-0600, `bootstrap/a06.go`) remain.
 - Date: 2026-11-29
 - Owner: A04
 - Related: data-model.md §4.1, §4.2, §8; server-modules.md §2; ADR-0500

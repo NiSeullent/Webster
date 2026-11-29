@@ -54,10 +54,6 @@ var notModules = map[string]bool{"platform": true, "kernel": true, "policy": tru
 
 // sqlExceptions: "<package dir>|<table>" → reason. Keep this list short.
 var sqlExceptions = map[string]string{
-	// The default policy.RelationSource reads the social graph read-only until A05 provides its cached Graph.
-	"policy/pgsource|follows": "default RelationSource (ADR-0502)", "policy/pgsource|friendships": "default RelationSource (ADR-0502)",
-	"policy/pgsource|blocks": "default RelationSource (ADR-0502)", "policy/pgsource|mutes": "default RelationSource (ADR-0502)",
-	"policy/pgsource|friend_requests": "default FriendRequestLookup (ADR-0502)",
 	// Authentication resolves the account status with the session in one query (hot path of every request).
 	"auth|users": "session → account status join in Authenticate/login (ADR-0501)",
 	// The user search fallback must honour privacy_settings.searchable (D-5.7) in the same query.
