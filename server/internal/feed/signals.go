@@ -669,4 +669,3 @@ func (m *Module) recomputeTrending(ctx context.Context) error {
 	}
 	return nil
 }
-

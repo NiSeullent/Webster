@@ -36,7 +36,7 @@ const (
 // Counters are the lifetime aggregates of one site (site_stats).
 type Counters struct {
 	Impressions, Visits, PageViews, Completes, Skips, TotalDwellMs int64
-	Reactions, Comments, Bookmarks, Shares, Follows                 int64
+	Reactions, Comments, Bookmarks, Shares, Follows                int64
 }
 
 // Engagement is the weighted engagement mass E of ADR-0551 §1.

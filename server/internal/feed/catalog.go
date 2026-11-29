@@ -231,4 +231,3 @@ func (m *Module) Categories(ctx context.Context) (map[string]int, error) {
 func (m *Module) OwnerSiteIDs(ctx context.Context, ownerID string) ([]string, error) {
 	return m.ids(ctx, `SELECT site_id FROM feed_sites WHERE owner_id = $1 ORDER BY published_at DESC`, ownerID)
 }
-

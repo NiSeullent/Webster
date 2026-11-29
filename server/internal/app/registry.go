@@ -10,8 +10,11 @@ import (
 	// Stage-B agents: add your module import inside your own block below (keep the blocks separate so parallel
 	// branches merge without conflicts).
 	// --- A05 imports ---
+	"webster/server/internal/engage"
+	"webster/server/internal/explore"
 	"webster/server/internal/feed"
 	"webster/server/internal/social"
+	"webster/server/internal/stories"
 	// --- end A05 imports ---
 	// --- A06 imports ---
 	// --- end A06 imports ---
@@ -40,6 +43,9 @@ var Factories = []kernel.Factory{
 	// --- A05 (social, feed, explore, stories, engage) ---
 	social.New,
 	feed.New,
+	stories.New,
+	engage.New,
+	explore.New,
 	// --- end A05 ---
 
 	// --- A06 (dm, realtime, notify, guestbook) ---

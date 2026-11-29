@@ -647,8 +647,12 @@ func (m *Module) respond(w http.ResponseWriter, r *http.Request, status string) 
 	httpx.NoContent(w)
 }
 
-func (m *Module) declineFriendRequest(w http.ResponseWriter, r *http.Request) { m.respond(w, r, "declined") }
-func (m *Module) cancelFriendRequest(w http.ResponseWriter, r *http.Request)  { m.respond(w, r, "cancelled") }
+func (m *Module) declineFriendRequest(w http.ResponseWriter, r *http.Request) {
+	m.respond(w, r, "declined")
+}
+func (m *Module) cancelFriendRequest(w http.ResponseWriter, r *http.Request) {
+	m.respond(w, r, "cancelled")
+}
 
 func (m *Module) listFriendRequests(w http.ResponseWriter, r *http.Request) {
 	ctx, v := r.Context(), httpx.ViewerFrom(r)
