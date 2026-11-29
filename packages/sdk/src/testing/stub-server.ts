@@ -9,8 +9,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { defaultSpecPath } from './spec-path.js';
 import { OPERATIONS, type OperationId, type OperationInfo } from '../generated/operations.js';
 
 export interface StubRequest {
@@ -74,33 +73,23 @@ export interface StubServer {
 type AnySchema = Record<string, unknown>;
 type Validator = ((data: unknown) => boolean) & { errors?: Array<{ instancePath: string; message?: string; keyword: string }> | null };
 
-const DEFAULT_SPEC = (() => {
-  try {
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    // src/testing or dist/testing -> repo root
-    return path.resolve(here, '../../../../docs/api/openapi.yaml');
-  } catch {
-    return 'docs/api/openapi.yaml';
-  }
-})();
-
 export function errorBody(code: string, message: string, details: Record<string, unknown> = {}) {
   return { error: { code, message, details } };
 }
 
-interface Route {
-  info: OperationInfo;
-  regex: RegExp;
-  names: string[];
-  literalSegments: number;
+export interface SpecValidator {
+  doc: AnySchema;
+  /** Validator for a JSON pointer into the document (e.g. `/components/schemas/Me`). */
+  validatorAt(pointer: string): Validator;
+  /** Validates `data` against a component schema; returns error strings (empty when valid). */
+  check(schemaName: string, data: unknown): string[];
 }
 
-export async function startStubServer(options: StubServerOptions = {}): Promise<StubServer> {
+/** Ajv (draft 2020-12) over the whole OpenAPI document, so `$ref`s resolve. */
+export async function createSpecValidator(specPath = defaultSpecPath()): Promise<SpecValidator> {
   const { parse } = await import('yaml');
   const { Ajv2020 } = (await import('ajv/dist/2020.js')) as unknown as { Ajv2020: new (o: unknown) => AjvLike };
   const addFormats = ((await import('ajv-formats')) as unknown as { default: (a: AjvLike) => void }).default;
-
-  const specPath = options.specPath ?? DEFAULT_SPEC;
   const doc = parse(readFileSync(specPath, 'utf8')) as AnySchema;
   const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: true, discriminator: false });
   addFormats(ajv);
@@ -121,7 +110,25 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
     }
     return v;
   };
+  return {
+    doc,
+    validatorAt,
+    check(name, data) {
+      const v = validatorAt(`/components/schemas/${name}`);
+      return v(data) ? [] : (v.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message ?? e.keyword}`);
+    },
+  };
+}
 
+interface Route {
+  info: OperationInfo;
+  regex: RegExp;
+  names: string[];
+  literalSegments: number;
+}
+
+export async function startStubServer(options: StubServerOptions = {}): Promise<StubServer> {
+  const { doc, validatorAt } = await createSpecValidator(options.specPath);
   const handlers = new Map<OperationId, StubHandler>(Object.entries(options.handlers ?? {}) as [OperationId, StubHandler][]);
   const requests: StubRequest[] = [];
   const violations: string[] = [];

@@ -67,9 +67,9 @@ type Slot<K extends string, T> = [T] extends [never]
 
 type BodySlot<I extends OperationId> = [RequestBody<I>] extends [never]
   ? { body?: never }
-  : undefined extends RequestBodyOf<I>
-    ? { body?: RequestBody<I> }
-    : { body: RequestBody<I> };
+  : Op<I> extends { requestBody: object }
+    ? { body: RequestBody<I> }
+    : { body?: RequestBody<I> };
 
 export interface CommonInit {
   /**

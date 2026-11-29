@@ -569,9 +569,9 @@ export class RealtimeClient {
       this.heartbeatTimer = null;
       const ws = this.ws;
       if (!ws || ws.readyState !== OPEN) return;
+      if (this.pongTimer !== null) return; // still waiting for the previous pong; its deadline stands
       const id = this.nextId();
       ws.send(JSON.stringify({ type: 'ping', id, ts: new Date(this.timers.now()).toISOString(), data: {} }));
-      this.clearTimer('pongTimer');
       this.pongTimer = this.timers.setTimeout(() => {
         this.pongTimer = null;
         if (this.ws === ws) {
