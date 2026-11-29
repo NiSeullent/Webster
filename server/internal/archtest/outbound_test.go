@@ -20,6 +20,8 @@ import (
 var outboundAllowed = map[string]string{
 	"platform/safehttp/safehttp.go": "the SSRF-safe client itself",
 	"ai/anthropic.go":               "operator-configured AI provider (WEBSTER_AI_BASE_URL), never user input",
+	"adapters/push/expo.go":         "operator-configured push relay (WEBSTER_PUSH_EXPO_URL), never user input",
+	"adapters/mail/mail.go":         "operator-configured SMTP relay (WEBSTER_MAIL_SMTP_ADDR), never user input",
 	"testkit/testkit.go":            "test client of the in-process server",
 	"testkit/validate.go":           "test response validation",
 }

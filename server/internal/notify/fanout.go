@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"webster/server/internal/adapters/mail"
 	"webster/server/internal/adapters/push"
 	"webster/server/internal/platform/bus"
 	"webster/server/internal/platform/db"
@@ -269,6 +270,7 @@ func (m *Module) pushNotification(ctx context.Context, n createdNote) {
 	if n.kind == "message_request" {
 		return
 	}
+	m.emailNotification(ctx, n)
 	_, pushOn, err := m.channel(ctx, n.recipient, n.category)
 	if err != nil || !pushOn {
 		return
@@ -286,6 +288,46 @@ func (m *Module) pushNotification(ctx context.Context, n createdNote) {
 		return
 	}
 	m.sendPush(ctx, n)
+}
+
+// emailNotification mails a created notification when the user turned e-mail on (globally and for the category)
+// and has a verified address. Like push it carries only the kind and the actor's name, never private content.
+// Quiet hours defer pushes only.
+func (m *Module) emailNotification(ctx context.Context, n createdNote) {
+	if _, ok := m.mail.(mail.Noop); ok {
+		return
+	}
+	var global, cat bool
+	err := m.d.DB.Pool.QueryRow(ctx, `SELECT coalesce((SELECT email_enabled FROM notification_settings WHERE user_id = $1), false),
+		coalesce((SELECT email FROM notification_category_settings WHERE user_id = $1 AND category = $2), false)`,
+		n.recipient, n.category).Scan(&global, &cat)
+	if err != nil || !global || !cat {
+		return
+	}
+	u, err := m.users.Get(ctx, n.recipient)
+	if err != nil || !u.EmailVerified || u.Email == "" || u.Status != "active" {
+		return
+	}
+	title := pushTitles[n.kind]
+	if title == "" {
+		title = "WEBSTER"
+	}
+	who := ""
+	if n.actor != nil {
+		if sums, err := m.users.Summaries(ctx, []string{*n.actor}); err == nil {
+			who = sums[*n.actor].DisplayName
+		}
+	}
+	text := title + "\n"
+	if who != "" {
+		text += who + "\n"
+	}
+	text += "\n" + m.d.Config.PublicURL + "/notifications\n\n" +
+		"이메일 알림은 설정에서 끌 수 있습니다 / Turn e-mail notifications off in Settings: " +
+		m.d.Config.PublicURL + "/settings/notifications\n"
+	if err := m.mail.Send(ctx, mail.Message{To: u.Email, Subject: "WEBSTER · " + title, Text: text}); err != nil {
+		m.log.WarnContext(ctx, "notification e-mail failed", "notification_id", n.id, "err", err)
+	}
 }
 
 func (m *Module) sendPush(ctx context.Context, n createdNote) {
@@ -322,7 +364,17 @@ func (m *Module) deliver(ctx context.Context, userID string, p push.Payload) {
 		if d.Locale != nil {
 			dev.Locale = *d.Locale
 		}
-		if err := m.d.Push.Send(ctx, dev, p); err != nil && !errors.Is(err, push.ErrInvalidToken) {
+		err := m.d.Push.Send(ctx, dev, p)
+		switch {
+		case err == nil, errors.Is(err, push.ErrNotExpoToken):
+		case errors.Is(err, push.ErrInvalidToken):
+			// The provider says the token is gone (app uninstalled): stop sending to it.
+			if m.devices != nil {
+				if err := m.devices.DisableDevice(ctx, d.ID); err != nil {
+					m.log.WarnContext(ctx, "disable device", "device_id", d.ID, "err", err)
+				}
+			}
+		default:
 			m.log.WarnContext(ctx, "push failed", "device_id", d.ID, "err", err)
 		}
 	}
