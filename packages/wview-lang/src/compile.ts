@@ -110,6 +110,9 @@ export interface CompileResult {
   stats: CompileStats;
 }
 
+/** Structural limits after which analysis stops (WV5002 files, WV5003 nesting, WV5004 AST nodes). */
+const STRUCTURAL_LIMIT_CODES = new Set(['WV5002', 'WV5003', 'WV5004']);
+
 function nowMs(): number {
   const p = (globalThis as { performance?: { now(): number } }).performance;
   return p ? p.now() : Date.now();
@@ -134,7 +137,10 @@ export function analyzeProject(input: ProjectInput): Analysis {
   const checker = new Checker(project, diags, checkOpts);
   let res;
   try {
-    res = checker.run();
+    // A project over the structural limits (file count, AST depth, AST size) is not analysed further: the checker's
+    // passes recurse over the tree, and the limit diagnostics are the answer (language.md §13; A10 ADR-0834).
+    if (diags.items.some((d) => STRUCTURAL_LIMIT_CODES.has(d.code))) res = undefined;
+    else res = checker.run();
   } catch (e) {
     diags.add('WV0001', project.entry?.path ?? input.entry, { start: 0, end: 0 }, `internal compiler error: ${e instanceof Error ? e.message : String(e)}`);
     res = undefined;
@@ -180,7 +186,18 @@ const LIMIT_PATTERNS = /too many|nesting deeper|depth|limit|exceeds|longer than|
 /** Compile a project to validated WIR and a `.wvb` bundle. Never throws. */
 export function compileProject(input: CompileInput): CompileResult {
   const t0 = nowMs();
-  const a = analyzeProject(input);
+  let a: Analysis;
+  try {
+    a = analyzeProject(input);
+  } catch (e) {
+    // Last line of the "never throws" contract (A10 fuzzing, ADR-0834): a crash anywhere in loading, lexing or
+    // parsing becomes an internal-error diagnostic instead of an exception.
+    const zero = { start: { line: 1, col: 1, offset: 0 }, end: { line: 1, col: 1, offset: 0 } };
+    const stats: CompileStats = { durationMs: Math.round((nowMs() - t0) * 1000) / 1000, sourceBytes: 0, fileCount: 0, nodeCount: 0,
+      pageCount: 0, componentCount: 0, assetCount: 0, wirBytes: 0, bundleBytes: 0 };
+    const message = `internal compiler error: ${e instanceof Error ? e.message : String(e)}`;
+    return { ok: false, diagnostics: [{ code: 'WV0001', severity: 'error', message, file: input.entry, range: zero }], stats };
+  }
   const diagnostics = [...a.diagnostics];
   const stats = { ...a.stats };
   const fail = (): CompileResult => {

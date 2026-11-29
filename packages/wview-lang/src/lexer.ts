@@ -77,6 +77,9 @@ export const SOFT_KEYWORDS = new Set([
 export const AMBIENTS = new Set(['event', 'result', 'viewer', 'site']);
 export const TOKEN_CATEGORY_NAMES = new Set(['color', 'space', 'radius', 'size', 'font', 'type', 'shadow', 'motion', 'opacity', 'z']);
 
+/** String interpolations nest at most this deep (each level is an AST level too: COMPILER_LIMITS.maxAstDepth). */
+const MAX_INTERPOLATION_DEPTH = 64;
+
 const UNITS = new Set(['px', '%', 'vw', 'vh', 'svh', 'fr', 'em', 'ms', 's', 'deg']);
 
 const PUNCT3: string[] = [];
@@ -530,6 +533,17 @@ export class Lexer {
       if (c === 123 /* { */) {
         flush(this.pos);
         const iStart = this.pos;
+        if (depth >= MAX_INTERPOLATION_DEPTH) {
+          // Interpolations nest strings inside strings recursively; bound the recursion (WV5003, language.md §13)
+          // instead of overflowing the stack. Strings are single-line, so the rest of the line is skipped.
+          let eol = this.pos;
+          while (eol < src.length && src.charCodeAt(eol) !== 10 && src.charCodeAt(eol) !== 13) eol++;
+          this.err('WV5003', { start: iStart, end: eol }, 'nesting deeper than 64');
+          this.pos = eol;
+          bad = true;
+          textStart = this.pos;
+          break;
+        }
         this.pos++;
         const r = this.region(true, depth);
         const iEnd = this.pos;
