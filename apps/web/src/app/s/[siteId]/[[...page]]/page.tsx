@@ -39,7 +39,7 @@ export default async function SitePage({ params, searchParams }: { params: Param
   if (slug && !site.pages.some((p) => p.slug === slug)) notFound();
   const intent = parseIntent((await searchParams).intent);
   return (
-    <PublicChrome owner={site.owner}>
+    <PublicChrome owner={site.owner} fill>
       <SitePlayerSlot mode="standalone" siteId={site.id} site={site} initialPageSlug={slug} intent={intent} story={null} />
     </PublicChrome>
   );

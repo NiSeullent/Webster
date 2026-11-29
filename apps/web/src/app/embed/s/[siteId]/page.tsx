@@ -18,14 +18,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * shell; auth-requiring actions hand off to a new tab (runtime.md §7.4) — cookies are SameSite=Lax, so embeds are
  * effectively anonymous.
  */
-export default async function EmbedPage({ params }: { params: Params }) {
+export default async function EmbedPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { siteId } = await params;
+  const wheel = (await searchParams).wheel === '1';
   const loaded = await loadPublicSite(siteId);
   if (loaded.status === 'not_found') notFound();
   if (loaded.status === 'unavailable') return <EmptyState icon="alert" title="Unavailable" />;
   return (
-    <main id="main" style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', padding: 8 }}>
-      <SitePlayerSlot mode="embed" siteId={loaded.data.id} site={loaded.data} />
+    <main id="main" style={{ position: 'fixed', inset: 0 }}>
+      <SitePlayerSlot mode="embed" siteId={loaded.data.id} site={loaded.data} wheelPaging={wheel} />
     </main>
   );
 }

@@ -24,6 +24,8 @@ const config: NextConfig = {
         { source: '/.well-known/assetlinks.json', destination: `${apiOrigin}/.well-known/assetlinks.json` },
         // Vanity profile URLs: /@jane → route handler that resolves the id URL through the API.
         { source: '/@:handle', destination: '/h/:handle' },
+        // /@jane/portfolio → the site with slug `portfolio` of @jane (resolveSite handle + slug).
+        { source: '/@:handle/:slug', destination: '/h/:handle/:slug' },
       ],
     };
   },

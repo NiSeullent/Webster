@@ -89,6 +89,7 @@ export const OPERATIONS = {
   getMyBusiness: {"operationId":"getMyBusiness","method":"get","path":"/v1/me/business","tag":"business","auth":"required","idempotency":"none","body":"none","platformAction":null},
   getNotificationSettings: {"operationId":"getNotificationSettings","method":"get","path":"/v1/notifications/settings","tag":"notifications","auth":"required","idempotency":"none","body":"none","platformAction":null},
   getOpenGraph: {"operationId":"getOpenGraph","method":"get","path":"/v1/og","tag":"sites","auth":"none","idempotency":"none","body":"none","platformAction":null},
+  getOpenGraphImage: {"operationId":"getOpenGraphImage","method":"get","path":"/v1/og/image","tag":"sites","auth":"none","idempotency":"none","body":"none","platformAction":null},
   getOrder: {"operationId":"getOrder","method":"get","path":"/v1/orders/{orderId}","tag":"business","auth":"required","idempotency":"none","body":"none","platformAction":null},
   getPayment: {"operationId":"getPayment","method":"get","path":"/v1/payments/{paymentId}","tag":"business","auth":"required","idempotency":"none","body":"none","platformAction":null},
   getPrivacySettings: {"operationId":"getPrivacySettings","method":"get","path":"/v1/me/privacy","tag":"privacy","auth":"required","idempotency":"none","body":"none","platformAction":null},
@@ -255,4 +256,4 @@ export const OPERATIONS = {
 } as const satisfies Record<string, OperationInfo>;
 
 export type OperationId = keyof typeof OPERATIONS;
-export const OPERATION_COUNT = 232;
+export const OPERATION_COUNT = 233;
