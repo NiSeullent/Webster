@@ -227,6 +227,16 @@ test('B follows A, sees the site on Home, reacts and comments', async () => {
   const ps = await ok<{ viewer: { reactions: string[]; following_owner: boolean } }>(B.token, 'GET', `/v1/sites/${siteId}`);
   expect(ps.viewer.reactions).toContain('like');
   expect(ps.viewer.following_owner).toBe(true);
+  // Feed Mode's action column shows the viewer state and the counts (player SocialSource → engage).
+  await expect(async () => {
+    await page.goto(`/feed?sites=${siteId}`);
+    const bar = page.getByTestId('feed-site-bar');
+    await expect(bar.getByRole('button', { name: 'Following' })).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+    await expect(bar.getByRole('button', { name: 'Liked' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('feed-count-react')).toHaveText('1');
+    await expect(page.getByTestId('feed-count-comment')).toHaveText('1');
+  }).toPass({ timeout: 45_000 });
+  await shot(page, '08b-feed-action-counts', { overflow: false });
 });
 
 test('B shares: short link opens Standalone Mode that never leaves the site; OG tags; DM to A arrives live', async ({ request }) => {
