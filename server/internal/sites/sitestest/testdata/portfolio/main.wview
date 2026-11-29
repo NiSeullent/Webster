@@ -1,0 +1,49 @@
+webster 1.0
+
+import { Project, ProjectCard } from "./cards.wcomp"
+import design Ink from "@webster/themes/ink"
+
+site {
+  title: "Sample portfolio"
+  description: "Selected work"
+  kind: portfolio
+  lang: "en"
+  tags: ["design", "ux"]
+  design: Ink
+}
+
+const projects: list<Project> = [
+  { id: "wave", title: "Wave", year: 2025, summary: "A calm weather app." },
+  { id: "tide", title: "Tide", year: 2024, summary: "Notes that flow." },
+  { id: "calm", title: "Calm", year: 2023, summary: "Breathing timer." },
+]
+
+state { current: string? = none }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Heading(level: 1) { "Selected work" }
+    Text { "{len(projects)} projects" }
+  }
+  Section {
+    Stack(gap: $space.sm) {
+      for p in sort_by(projects, "year", desc) key p.id index i {
+        ProjectCard(
+          project: p,
+          compact: i > 1,
+          on select: {
+            set current = $event.id
+            navigate detail
+          },
+        )
+      }
+    }
+  }
+}
+
+page detail "Detail" (transition: slide) {
+  Section(fill: viewport) {
+    Heading(level: 2) { current ?? "Nothing selected" }
+    Button(label: "Back", on tap: navigate prev)
+  }
+}

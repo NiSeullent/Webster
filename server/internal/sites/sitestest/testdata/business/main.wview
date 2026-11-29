@@ -1,0 +1,60 @@
+webster 1.0
+
+import design Corporate from "@webster/themes/corporate"
+
+site {
+  title: "Moonbean Coffee"
+  description: "Open every day"
+  kind: business
+  lang: "ko-KR"
+  design: Corporate
+}
+
+page home "Home" {
+  Section(fill: viewport, padding: $space.lg) {
+    Stack(gap: $space.md, justify: center) {
+      Heading(level: 1) { "Moonbean" }
+      Text(variant: lead) { "Open every day from 9 to 18." }
+      Button(label: "Contact", variant: primary, on tap: navigate contact)
+    }
+  }
+}
+
+page contact "Contact" {
+  state {
+    visitor: string = ""
+    note: string = ""
+  }
+  Section(fill: viewport, padding: $space.lg) {
+    Heading(level: 2) { "문의하기" }
+    Form(
+      id: "contact",
+      submitLabel: "보내기",
+      on submit: {
+        invoke webster.form.submit(formId: "contact", fields: $event.values)
+        if $result.ok {
+          toast "보냈어요" tone success
+        } else {
+          toast $result.message ?? "실패했어요" tone danger
+        }
+      },
+    ) {
+      TextField(label: "이름", name: "name", value: bind visitor)
+      TextArea(label: "내용", name: "message", value: bind note)
+    }
+  }
+}
+
+page newsletter "Newsletter" {
+  Section(fill: viewport, padding: $space.lg) {
+    Form(
+      id: "newsletter",
+      submitLabel: "Subscribe",
+      on submit: {
+        invoke webster.form.submit(formId: "newsletter", fields: $event.values)
+      },
+    ) {
+      TextField(label: "Email", name: "email")
+    }
+  }
+}

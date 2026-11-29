@@ -1,0 +1,50 @@
+webster 1.0
+
+import design Ocean from "@webster/themes/ocean"
+
+site {
+  title: "제주 여행"
+  kind: story
+  lang: "ko-KR"
+  storyHours: 24
+  design: Ocean
+}
+
+page p1 "Day 1" (transition: auto) {
+  Section(
+    fill: viewport,
+    background: $color.primary,
+    justify: end,
+    padding: $space.lg,
+  ) {
+    Heading(level: 1, color: $color.onPrimary) { "Day 1" }
+    PageIndicator
+    Button(label: "다음", on tap: navigate next)
+  }
+}
+
+page p2 "Day 2" (transition: fade) {
+  Section(
+    fill: viewport,
+    background: $color.surface,
+    justify: end,
+    padding: $space.lg,
+  ) {
+    Heading(level: 1, color: $color.onSurface) { "Day 2" }
+    PageIndicator
+    Button(label: "다음", on tap: navigate next)
+  }
+}
+
+page p3 "Day 3" (transition: fade) {
+  Section(
+    fill: viewport,
+    background: $color.surface,
+    justify: end,
+    padding: $space.lg,
+  ) {
+    Heading(level: 1, color: $color.onSurface) { "Day 3" }
+    PageIndicator
+    Button(label: "처음으로", on tap: navigate first)
+  }
+}
