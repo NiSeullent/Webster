@@ -38,8 +38,10 @@ parallel (stories, engage, guestbook, marketplace).
    the image is the stable content URL `/v1/media/<ast>/content?w=1200&h=630&fit=cover`. Otherwise the module
    generates a 1200×630 PNG card (`GET /v1/og/image?path=…`, new operation `getOpenGraphImage`, additive contract
    change): theme-coloured gradient, title, owner line, wordmark, drawn with the Go fonts from `golang.org/x/image`
-   (already a dependency). Text whose glyphs the Go fonts lack (Hangul, emoji) is left out rather than drawn as tofu;
-   the ASCII `@handle` still identifies the site. Cards are cached by content (not by path) in a bounded LRU.
+   (already a dependency). ~~Text whose glyphs the Go fonts lack (Hangul, emoji) is left out rather than drawn as
+   tofu; the ASCII `@handle` still identifies the site.~~ *Amended by ADR-0845:* text falls back per rune to an
+   embedded Noto Sans KR Bold subset (Hangul, kana, CJK punctuation); only runes no font covers (CJK ideographs,
+   emoji) are left out. Cards are cached by content (not by path) in a bounded LRU.
 5. **Short links.** 8 random base62 characters from `crypto/rand` (collision → redraw). Reuse per
    `(creator, target, channel)` (the partial unique index of 0009; a concurrent duplicate returns the winner). The
    viewer must be able to see the target to create a link (403 — the operation declares no 404); resolving re-checks

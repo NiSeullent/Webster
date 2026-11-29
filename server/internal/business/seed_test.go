@@ -59,6 +59,17 @@ func TestSeedPublishesSamples(t *testing.T) {
 		AND slug IN ('jiwoo', 'hanbit-robotics', 'yuna', 'first-10k', 'yoon-ceramics', 'hanas-kitchen')`); n != 6 {
 		t.Fatalf("published samples: %d", n)
 	}
+	// The personal sample's photo is a project asset (through the media pipeline, with a BlurHash), not a source file,
+	// and anonymous viewers of the published site can load it (ADR-0846).
+	var photo string
+	if err := env.Deps.DB.Pool.QueryRow(ctx, `SELECT a.id FROM assets a JOIN sites s ON s.id = a.site_id
+		WHERE s.slug = 'jiwoo' AND a.path = 'jiwoo.jpg' AND a.placeholder IS NOT NULL AND a.mime = 'image/jpeg'`).Scan(&photo); err != nil {
+		t.Fatalf("sample photo asset: %v", err)
+	}
+	if n := env.QueryInt(`SELECT count(*) FROM site_files WHERE path LIKE '%.jpg'`); n != 0 {
+		t.Fatalf("images stored as source files: %d", n)
+	}
+	env.Client().Get("/v1/media/" + photo + "/content?w=160").Expect(302)
 	const seeded = `(SELECT id FROM users WHERE handle IN ('jiwoo.kim','juno.choi','yuna.han','taeyang.kang','dohyun.yoon','hana.lee'))`
 	const biz = `(SELECT id FROM businesses WHERE owner_id IN ` + seeded + `)`
 	if n := env.QueryInt(`SELECT count(*) FROM businesses WHERE site_id IS NOT NULL AND owner_id IN ` + seeded); n != 4 {

@@ -40,6 +40,18 @@ describe('compileProject (brief example, language.md Appendix A)', () => {
     expect(r.stats.bundleBytes).toBe(r.bundle!.length);
     expect(r.stats.pageCount).toBe(1);
   });
+  it('sourceHash covers every project file, also files the entry never imports (wir.md §9.4, ADR-0844)', () => {
+    const files = { ...BRIEF_PROJECT, 'drafts/unused.wview': BRIEF_PROJECT['main.wview']!, 'old.wcomp': 'webster 1.0\n// not imported\n' };
+    const withUnused = compileProject({ files, entry: 'main.wview' });
+    expect(withUnused.ok).toBe(true);
+    const all = computeSourceHash(Object.entries(files).map(([path, content]) => ({ path, content })));
+    expect(withUnused.manifest!.sourceHash).toBe(all.sourceHash);
+    expect(withUnused.manifest!.sizes.sources).toBe(all.sourceBytes);
+    // An edit to an unused file changes the hash (the server's compile cache key does the same).
+    const edited = compileProject({ files: { ...files, 'old.wcomp': 'webster 1.0\n// edited\n' }, entry: 'main.wview' });
+    expect(edited.manifest!.sourceHash).not.toBe(withUnused.manifest!.sourceHash);
+    expect(edited.manifest!.contentHash).toBe(withUnused.manifest!.contentHash);
+  });
   it('writes siteId / buildId when given', () => {
     const s = compileProject({ files: BRIEF_PROJECT, entry: 'main.wview', siteId: 'sit_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4', buildId: 'bld_01J9Z8Q4N6V7W8X9Y0Z1A2B3C5' });
     expect(s.manifest).toMatchObject({ siteId: 'sit_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4', buildId: 'bld_01J9Z8Q4N6V7W8X9Y0Z1A2B3C5' });

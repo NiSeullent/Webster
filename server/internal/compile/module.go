@@ -134,6 +134,11 @@ func LocateCLI(cli, legacyBin string) string {
 			if st, err := os.Stat(p); err == nil && !st.IsDir() {
 				return p
 			}
+			// The workspace root ends the search: a checkout without its own build must not silently use the build
+			// of an enclosing checkout (a git worktree nested in another one), which compiles a different source tree.
+			if st, err := os.Stat(filepath.Join(dir, "pnpm-workspace.yaml")); err == nil && !st.IsDir() {
+				break
+			}
 			if filepath.Dir(dir) == dir {
 				break
 			}

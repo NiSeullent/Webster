@@ -98,7 +98,8 @@ assets:[{id,path,…}], forms, components, site:{title,kind,lang,visibility,tags
 `asset_bindings_hash` the sha256 of the canonical `[{asset_id, path}]` list. A succeeded build of the same
 `(site, kind, source_hash, asset_bindings_hash, compiler_version)` is reused (`CachedRelease` for releases; preview
 builds are reused while they have at least one hour left). The manifest `sourceHash` is computed by the compiler over
-the files **reachable from the entry**; it equals the column whenever every file is reachable.
+**all project source files it is given** (wir.md §9.4), so it always equals the column — also when the project has
+files the entry never imports (amended by ADR-0844; before, the compiler hashed only the reachable files).
 
 ### 6. Synchronous and asynchronous paths
 

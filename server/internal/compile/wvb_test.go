@@ -69,6 +69,22 @@ func TestSourceHashMatchesCompiler(t *testing.T) {
 	if h != res.Decoded.Manifest.SourceHash || int64(n) != res.Decoded.Manifest.Sizes.Sources {
 		t.Fatalf("Go %s/%d, compiler %s/%d", h, n, res.Decoded.Manifest.SourceHash, res.Decoded.Manifest.Sizes.Sources)
 	}
+	// A project with files the entry never imports: the manifest hash still equals the Go hash of all files, which
+	// is the compile cache key (site_builds.source_hash) — ADR-0844.
+	files := []SourceFile{{Path: "main.wview", Content: okSource}, {Path: "drafts/old.wview", Content: okSource + "\n// draft\n"},
+		{Path: "unused.wcomp", Content: "webster 1.0\n"}}
+	in := map[string]string{}
+	for _, f := range files {
+		in[f.Path] = f.Content
+	}
+	res2, err := s.Compile(context.Background(), StdinInput{Files: in})
+	if err != nil || !res2.OK {
+		t.Fatalf("%v %+v", err, res2)
+	}
+	h2, n2, _ := SourceHash(files)
+	if h2 != res2.Decoded.Manifest.SourceHash || int64(n2) != res2.Decoded.Manifest.Sizes.Sources {
+		t.Fatalf("unused files: Go %s/%d, compiler %s/%d", h2, n2, res2.Decoded.Manifest.SourceHash, res2.Decoded.Manifest.Sizes.Sources)
+	}
 	if _, _, err := SourceHash([]SourceFile{{Path: "a.wview"}, {Path: "a.wview"}}); err == nil {
 		t.Fatal("duplicate path accepted")
 	}

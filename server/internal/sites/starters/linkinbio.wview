@@ -10,6 +10,7 @@ site {
     name: "Mina Draws",  // webster:title
     tagline: "매일 한 장씩 그립니다 · One drawing a day",
     emoji: "✏️",
+    photo: asset("me.jpg"),
   )
 }
 

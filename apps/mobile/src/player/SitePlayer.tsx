@@ -13,7 +13,7 @@ import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { computeCanvas, ambientBackdrop, type CanvasGeometry } from '@webster/design/site';
 import { WebsterPage } from '@webster/renderer-native';
-import { ViewportHost, type EngineSite, type NativePageKeyRef, type NativeViewportHandle, type NextSiteResult, type PageChangeInfo, type PrevSiteResult } from '@webster/viewport/native';
+import { ViewportHost, type EndCardFollow, type EngineSite, type NativePageKeyRef, type NativeViewportHandle, type NextSiteResult, type PageChangeInfo, type PrevSiteResult } from '@webster/viewport/native';
 import { isApiError } from '@webster/sdk';
 import type { ViewportSignal } from '@webster/wir';
 import { api } from '@/lib/api';
@@ -124,6 +124,10 @@ export function StandalonePlayer({ site, story = null, initialPageSlug }: { site
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<string | null>(null);
   const build = story?.build ?? site.build;
+  // End card Follow button: the viewer's relation to the owner (PublicSite.viewer), updated by the action's result.
+  const [following, setFollowing] = useState(site.viewer?.following_owner ?? false);
+  useEffect(() => setFollowing(site.viewer?.following_owner ?? false), [site.id, site.viewer?.following_owner]);
+  const endCardFollow: EndCardFollow = site.viewer?.is_owner ? 'hidden' : following ? 'following' : 'follow';
 
   useEffect(() => {
     let live = true;
@@ -176,9 +180,16 @@ export function StandalonePlayer({ site, story = null, initialPageSlug }: { site
           onPageChange={onPageChange}
           onSignal={upload}
           onOpenInFeed={(id) => router.push(`/feed?start=${encodeURIComponent(id)}` as never)}
+          endCardFollow={endCardFollow}
           onEndCardAction={(a) => {
             if (a === 'share') void session.host.share({ kind: 'site' });
-            else void session.host.invoke('webster.follow', {}, { userGesture: true, site: session.context() }).then((r) => toast.show(r.ok ? `Following ${site.owner.display_name}` : r.message));
+            else
+              void session.host.invoke(a === 'unfollow' ? 'webster.unfollow' : 'webster.follow', {}, { userGesture: true, site: session.context() }).then((r) => {
+                if (!r.ok) return toast.show(r.message);
+                const now = r.data?.following ?? a === 'follow';
+                setFollowing(now);
+                toast.show(now ? `Following ${site.owner.display_name}` : `Unfollowed ${site.owner.display_name}`);
+              });
           }}
         />
       ) : (

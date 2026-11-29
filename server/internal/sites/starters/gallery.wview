@@ -49,6 +49,12 @@ fill works = [
   },
 ]
 
+fill shots = [
+  { image: asset("shots/moonbean.jpg"), caption: "Moonbean Coffee — 컵과 로고" },
+  { image: asset("shots/quiet-pages.jpg"), caption: "Quiet Pages — 6권의 표지" },
+  { image: asset("shots/han-river.jpg"), caption: "Han River Run — 1주년 포스터" },
+]
+
 fill figures = [
   { value: "48", label: "brands" },
   { value: "9 yrs", label: "experience" },

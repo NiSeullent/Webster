@@ -20,6 +20,9 @@ type Work = {
   href: url?,
 }
 
+// A photograph of the work (project assets).
+type Shot = { image: image, caption: string }
+
 // Gallery — a quiet portfolio: statement, selected work as swatch cards, a client quote, and a contact form.
 template Gallery(
   name: string,
@@ -34,6 +37,7 @@ template Gallery(
   }
 
   slot works: list<Work> = []
+  slot shots: list<Shot> = []
   slot figures: list<Figure> = []
   slot socials: list<SocialLink> = []
   slot quote: string = ""
@@ -51,6 +55,9 @@ template Gallery(
         }
         Heading(level: 1, textStyle: $type.display) {
           statement == "" ? name : statement
+        }
+        for s in slice(shots, 0, 1) key s.caption {
+          Image(src: s.image, alt: s.caption, ratio: 1.6, radius: $radius.md)
         }
         Divider
         Row(gap: $space.sm, wrap: true) {
@@ -74,6 +81,13 @@ template Gallery(
   page work "Work" {
     Section(padding: $space.lg, gap: $space.lg) {
       SectionTitle(eyebrow: "Selected work", title: "{len(works)} projects")
+      if len(shots) > 0 {
+        Grid(columns: 2, gap: $space.sm) {
+          for s in shots key s.caption {
+            Image(src: s.image, alt: s.caption, ratio: 1.33, radius: $radius.sm)
+          }
+        }
+      }
       for w in works key w.title {
         Card(variant: outlined, padding: 0px) {
           Box(height: 160px, background: w.swatch)

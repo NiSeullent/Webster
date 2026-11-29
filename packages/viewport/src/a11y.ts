@@ -29,6 +29,7 @@ interface Strings {
   openInFeed: string;
   openInWebster: string;
   follow: string;
+  following: string;
   share: string;
   retry: string;
 }
@@ -51,6 +52,7 @@ const EN: Strings = {
   openInFeed: 'Open in WEBSTER feed',
   openInWebster: 'Open in WEBSTER',
   follow: 'Follow',
+  following: 'Following',
   share: 'Share',
   retry: 'Retry',
 };
@@ -73,6 +75,7 @@ const KO: Strings = {
   openInFeed: 'WEBSTER 피드에서 보기',
   openInWebster: 'WEBSTER에서 열기',
   follow: '팔로우',
+  following: '팔로잉',
   share: '공유',
   retry: '다시 시도',
 };

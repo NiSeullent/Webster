@@ -20,6 +20,7 @@ import (
 type SignOpts struct {
 	ContentType        string // response Content-Type override
 	ContentDisposition string // e.g. `attachment; filename="export.zip"`
+	CacheControl       string // response Cache-Control override (e.g. "private, max-age=600")
 }
 
 // Store is the module-facing interface (server-modules.md §2.1).
@@ -123,12 +124,40 @@ func (s *S3) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	return obj, nil
 }
 
+// Exists reports whether an object exists.
+func (s *S3) Exists(ctx context.Context, key string) (bool, error) {
+	_, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
+	if err == nil {
+		return true, nil
+	}
+	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		return false, nil
+	}
+	return false, fmt.Errorf("storage: stat %s: %w", key, err)
+}
+
 func (s *S3) Delete(ctx context.Context, key string) error {
 	err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 	if err != nil && minio.ToErrorResponse(err).Code != "NoSuchKey" {
 		return fmt.Errorf("storage: delete %s: %w", key, err)
 	}
 	return nil
+}
+
+// CountPrefix counts the objects under prefix, stopping at limit.
+func (s *S3) CountPrefix(ctx context.Context, prefix string, limit int) (int, error) {
+	ctx, cancel := context.WithCancel(ctx) // stops the listing goroutine when we return early
+	defer cancel()
+	n := 0
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if obj.Err != nil {
+			return n, obj.Err
+		}
+		if n++; n >= limit {
+			break
+		}
+	}
+	return n, nil
 }
 
 // DeletePrefix removes every object under prefix (erasure, tests).
@@ -153,6 +182,9 @@ func (s *S3) SignedGetURL(ctx context.Context, key string, ttl time.Duration, op
 	}
 	if opts.ContentDisposition != "" {
 		q.Set("response-content-disposition", opts.ContentDisposition)
+	}
+	if opts.CacheControl != "" {
+		q.Set("response-cache-control", opts.CacheControl)
 	}
 	u, err := s.signer.PresignedGetObject(ctx, s.bucket, key, ttl, q)
 	if err != nil {

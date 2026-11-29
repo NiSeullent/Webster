@@ -223,7 +223,9 @@ export function compileProject(input: CompileInput): CompileResult {
     diagnostics.push({ code: 'WV5010', severity: 'error', message: `generated WIR exceeds 16 MiB (${wirBytes} bytes)`, file: a.entry ?? '', range: zero });
     return fail();
   }
-  const { sourceHash, sourceBytes } = computeSourceHash(a.sources.map((s) => ({ path: s.path, content: s.content })));
+  // wir.md §9.4: over **all** project source files handed in, reachable or not, so that manifest.sourceHash equals
+  // site_versions/site_builds.source_hash (the server's compile cache key, compile.SourceHash) — ADR-0844.
+  const { sourceHash, sourceBytes } = computeSourceHash(Object.entries(input.files).map(([path, content]) => ({ path, content })));
   const encOpts: Parameters<typeof encodeBundle>[1] = {
     compiler: { name: COMPILER_NAME, version: COMPILER_VERSION },
     sourceHash,

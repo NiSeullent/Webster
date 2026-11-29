@@ -214,7 +214,8 @@ func (m *Module) Seed(ctx context.Context, sc *kernel.SeedContext) error {
 		if err != nil {
 			return err
 		}
-		id, err := m.seedSite(ctx, c, s)
+		u, _ := sc.User(s.Handle)
+		id, err := m.seedSite(ctx, c, u.ID, s)
 		if err != nil {
 			return fmt.Errorf("seed site %s: %w", s.Sample, err)
 		}
@@ -234,10 +235,28 @@ func (m *Module) Seed(ctx context.Context, sc *kernel.SeedContext) error {
 	return nil
 }
 
-func (m *Module) seedSite(ctx context.Context, c seedClient, s seedSite) (string, error) {
-	files, err := SampleFiles(s.Sample)
+// isSourcePath reports whether a sample file is a Webster View source (everything else is a project asset).
+func isSourcePath(p string) bool {
+	for _, ext := range []string{".wview", ".wcomp", ".wdesign", ".wtemplate"} {
+		if strings.HasSuffix(p, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Module) seedSite(ctx context.Context, c seedClient, ownerID string, s seedSite) (string, error) {
+	all, err := SampleFiles(s.Sample)
 	if err != nil {
 		return "", err
+	}
+	files, assets := map[string]string{}, map[string]string{}
+	for p, content := range all {
+		if isSourcePath(p) {
+			files[p] = content
+		} else {
+			assets[p] = content
+		}
 	}
 	var bizID string
 	if s.Business != nil {
@@ -281,6 +300,12 @@ func (m *Module) seedSite(ctx context.Context, c seedClient, s seedSite) (string
 	for p, content := range files {
 		if _, err := c.do(http.MethodPut, "/v1/studio/sites/"+siteID+"/files/"+url.PathEscape(p), map[string]any{"content": content}, nil); err != nil {
 			return "", err
+		}
+	}
+	// Images of the sample go through the media pipeline as project assets (ADR-0846); a re-run finds them bound.
+	for p, content := range assets {
+		if _, err := m.mediaW.Import(ctx, ownerID, siteID, p, []byte(content)); err != nil && !httpx.IsCode(err, "conflict") {
+			return "", fmt.Errorf("asset %s: %w", p, err)
 		}
 	}
 	var ver idOnly

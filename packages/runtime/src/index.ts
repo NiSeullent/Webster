@@ -21,6 +21,7 @@ export * from './richtext.js';
 export * from './layout.js';
 export * from './icons.js';
 export * from './qr.js';
+export * from './blurhash.js';
 export { evaluate, buildAssets, type Env, type EvalContext } from './eval.js';
 export { GESTURE_WINDOW_MS, INVOKE_THROTTLE, splitPath, findByPath, type Effect } from './exec.js';
 export { deepEqualRender, FOLLOWUP_EVENT, type HandlerEntry, type HandlerAction, type RenderStats, type SocialSnapshot } from './render.js';

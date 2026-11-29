@@ -2,9 +2,12 @@ package share
 
 import (
 	"bytes"
+	"compress/gzip"
+	_ "embed"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,42 +23,116 @@ import (
 )
 
 // Generated Open Graph card (1200×630 PNG): a theme-coloured background with a soft diagonal gradient, the site
-// title, the owner line and the WEBSTER wordmark. Rendered with the Go fonts (BSD licence, embedded in
-// golang.org/x/image); text whose glyphs the fonts lack (e.g. Hangul) is left out rather than drawn as tofu, and
-// the card then shows the wordmark and the ASCII owner handle only (ADR-0725 §3).
+// title, the owner line and the WEBSTER wordmark (ADR-0725 §3, ADR-0845). Text is drawn per rune with a fallback
+// chain: the Go fonts (BSD licence, golang.org/x/image) for Latin, then Noto Sans KR Bold (OFL 1.1, a subset embedded
+// from fonts/) for Hangul, kana and CJK punctuation. Runes no face covers (CJK ideographs, emoji) are left out
+// rather than drawn as tofu; the rest of the title is kept.
 
 type cardImage struct {
 	png    []byte
 	public bool
 }
 
+//go:embed fonts/NotoSansKR-Bold-subset.ttf.gz
+var notoSansKRGz []byte
+
 var (
-	fontOnce             sync.Once
-	titleFace, smallFace font.Face
-	brandFace            font.Face
-	fontErr              error
+	fontOnce              sync.Once
+	goBoldFont, goRegFont *opentype.Font
+	krFont                *opentype.Font
+	fontErr               error
 )
 
-func loadFaces() {
-	bold, err := opentype.Parse(gobold.TTF)
+// loadFonts parses the fonts once. *opentype.Font is safe for concurrent use; font.Face values are not, so each
+// render creates its own faces (faces()).
+func loadFonts() {
+	if goBoldFont, fontErr = opentype.Parse(gobold.TTF); fontErr != nil {
+		return
+	}
+	if goRegFont, fontErr = opentype.Parse(goregular.TTF); fontErr != nil {
+		return
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(notoSansKRGz))
 	if err != nil {
 		fontErr = err
 		return
 	}
-	reg, err := opentype.Parse(goregular.TTF)
+	raw, err := io.ReadAll(zr)
 	if err != nil {
 		fontErr = err
 		return
 	}
-	if titleFace, err = opentype.NewFace(bold, &opentype.FaceOptions{Size: 72, DPI: 72, Hinting: font.HintingFull}); err != nil {
-		fontErr = err
-		return
+	krFont, fontErr = opentype.Parse(raw)
+}
+
+// faceChain draws each rune with the first face that has a glyph for it.
+type faceChain []font.Face
+
+func newChain(size float64, primary *opentype.Font) (faceChain, error) {
+	var out faceChain
+	for _, f := range []*opentype.Font{primary, krFont} {
+		face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, face)
 	}
-	if smallFace, err = opentype.NewFace(reg, &opentype.FaceOptions{Size: 36, DPI: 72, Hinting: font.HintingFull}); err != nil {
-		fontErr = err
-		return
+	return out, nil
+}
+
+func (c faceChain) faceFor(r rune) (font.Face, fixed.Int26_6, bool) {
+	for _, f := range c {
+		if adv, ok := f.GlyphAdvance(r); ok {
+			return f, adv, true
+		}
 	}
-	brandFace, fontErr = opentype.NewFace(bold, &opentype.FaceOptions{Size: 34, DPI: 72, Hinting: font.HintingFull})
+	return nil, 0, false
+}
+
+// drawable keeps the runes some face can draw (collapsing the spaces left by dropped runes); ok=false when some were
+// dropped.
+func (c faceChain) drawable(s string) (string, bool) {
+	var b strings.Builder
+	ok := true
+	for _, r := range s {
+		if r == ' ' || r == '\u00a0' || r == '\t' || r == '\n' {
+			b.WriteRune(' ')
+			continue
+		}
+		if _, _, has := c.faceFor(r); has {
+			b.WriteRune(r)
+		} else {
+			ok = false
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " "), ok
+}
+
+func (c faceChain) measure(s string) fixed.Int26_6 {
+	var w fixed.Int26_6
+	for _, r := range s {
+		if _, adv, ok := c.faceFor(r); ok {
+			w += adv
+		}
+	}
+	return w
+}
+
+func (c faceChain) draw(d *font.Drawer, s string) {
+	for _, r := range s {
+		f, _, ok := c.faceFor(r)
+		if !ok {
+			continue
+		}
+		d.Face = f
+		d.DrawString(string(r))
+	}
+}
+
+func (c faceChain) close() {
+	for _, f := range c {
+		_ = f.Close()
+	}
 }
 
 func parseHex(h string) color.RGBA {
@@ -79,22 +156,8 @@ func mixC(a, b color.RGBA, t float64) color.RGBA {
 	return color.RGBA{R: l(a.R, b.R), G: l(a.G, b.G), B: l(a.B, b.B), A: 255}
 }
 
-// drawable keeps only the runes the face can draw; ok=false when some were dropped.
-func drawable(face font.Face, s string) (string, bool) {
-	var b strings.Builder
-	ok := true
-	for _, r := range s {
-		if _, has := face.GlyphAdvance(r); has || r == ' ' {
-			b.WriteRune(r)
-		} else {
-			ok = false
-		}
-	}
-	return b.String(), ok
-}
-
 // wrap breaks s into at most maxLines lines of at most width pixels (ellipsis on overflow).
-func wrap(face font.Face, s string, width fixed.Int26_6, maxLines int) []string {
+func wrap(face faceChain, s string, width fixed.Int26_6, maxLines int) []string {
 	words := strings.Fields(s)
 	var lines []string
 	cur := ""
@@ -103,7 +166,7 @@ func wrap(face font.Face, s string, width fixed.Int26_6, maxLines int) []string 
 		if cur != "" {
 			next = cur + " " + w
 		}
-		if font.MeasureString(face, next) <= width {
+		if face.measure(next) <= width {
 			cur = next
 			continue
 		}
@@ -111,10 +174,10 @@ func wrap(face font.Face, s string, width fixed.Int26_6, maxLines int) []string 
 			lines = append(lines, cur)
 		}
 		cur = w
-		for font.MeasureString(face, cur) > width && len([]rune(cur)) > 1 {
+		for face.measure(cur) > width && len([]rune(cur)) > 1 {
 			rs := []rune(cur)
 			cut := len(rs) - 1
-			for cut > 1 && font.MeasureString(face, string(rs[:cut])) > width {
+			for cut > 1 && face.measure(string(rs[:cut])) > width {
 				cut--
 			}
 			lines = append(lines, string(rs[:cut]))
@@ -127,7 +190,7 @@ func wrap(face font.Face, s string, width fixed.Int26_6, maxLines int) []string 
 	if len(lines) > maxLines {
 		lines = lines[:maxLines]
 		last := []rune(lines[maxLines-1])
-		for len(last) > 1 && font.MeasureString(face, string(last)+"…") > width {
+		for len(last) > 1 && face.measure(string(last)+"…") > width {
 			last = last[:len(last)-1]
 		}
 		lines[maxLines-1] = string(last) + "…"
@@ -136,10 +199,25 @@ func wrap(face font.Face, s string, width fixed.Int26_6, maxLines int) []string 
 }
 
 func renderCard(in cardInput) ([]byte, error) {
-	fontOnce.Do(loadFaces)
+	fontOnce.Do(loadFonts)
 	if fontErr != nil {
 		return nil, fontErr
 	}
+	titleFace, err := newChain(72, goBoldFont)
+	if err != nil {
+		return nil, err
+	}
+	defer titleFace.close()
+	smallFace, err := newChain(36, goRegFont)
+	if err != nil {
+		return nil, err
+	}
+	defer smallFace.close()
+	brandFace, err := newChain(34, goBoldFont)
+	if err != nil {
+		return nil, err
+	}
+	defer brandFace.close()
 	bg := parseHex(in.Color)
 	dark := luminance(bg) < 0.55
 	fg := color.RGBA{R: 20, G: 18, B: 28, A: 255}
@@ -169,38 +247,24 @@ func renderCard(in cardInput) ([]byte, error) {
 	margin := fixed.I(80)
 	width := fixed.I(cardW - 160)
 
-	title, ok := drawable(titleFace, in.Title)
-	sub, okSub := drawable(smallFace, in.Subtitle)
-	if !ok {
-		title = "" // never draw tofu boxes; the subtitle (ASCII handle) still identifies the site
-	}
-	if !okSub {
-		// Keep the "@handle" part (handles are ASCII).
-		if i := strings.LastIndex(in.Subtitle, "@"); i >= 0 {
-			sub = in.Subtitle[i:]
-		} else {
-			sub = ""
-		}
-	}
+	title, _ := titleFace.drawable(in.Title)
+	sub, _ := smallFace.drawable(in.Subtitle)
 	y := fixed.I(220)
-	d.Face = titleFace
 	for _, line := range wrap(titleFace, title, width, 3) {
 		d.Dot = fixed.Point26_6{X: margin, Y: y}
-		d.DrawString(line)
+		titleFace.draw(d, line)
 		y += fixed.I(86)
 	}
 	if sub != "" {
-		d.Face = smallFace
 		d.Src = image.NewUniform(mixC(fg, bg, 0.25))
 		d.Dot = fixed.Point26_6{X: margin, Y: y + fixed.I(20)}
 		for _, line := range wrap(smallFace, sub, width, 1) {
-			d.DrawString(line)
+			smallFace.draw(d, line)
 		}
 	}
-	d.Face = brandFace
 	d.Src = src
 	d.Dot = fixed.Point26_6{X: margin, Y: fixed.I(cardH - 44)}
-	d.DrawString("WEBSTER")
+	brandFace.draw(d, "WEBSTER")
 	var buf bytes.Buffer
 	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, img); err != nil {
 		return nil, err

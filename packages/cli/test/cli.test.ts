@@ -141,6 +141,11 @@ describe('init / check / compile / bundle', () => {
       expect(c.manifest.pages.length).toBeGreaterThan(0);
       expect(existsSync(join(dir, 'dist', 'site.wvb'))).toBe(true);
     }
+    // Starters that use images get them written next to main.wview (ADR-0846).
+    for (const [n, p] of [['gallery', 'shots/moonbean.jpg'], ['personal', 'me.jpg'], ['linkinbio', 'me.jpg']] as const) {
+      const img = readFileSync(join(work, 'tpl-' + n, ...p.split('/')));
+      expect(img.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), `${n}/${p}`).toBe(true);
+    }
     expect(run(['init', join(work, 'tpl-blank')]).code).toBe(2); // not empty
     expect(run(['init', join(work, 'x'), '--template', 'nope']).code).toBe(2);
   }, 60_000);

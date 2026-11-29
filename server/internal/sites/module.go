@@ -39,6 +39,12 @@ const (
 //go:embed starters/*.wview
 var starterFS embed.FS
 
+// starterAssetFS holds the starters' bundled images (starter_assets/<starter>/<project path>; a byte copy of
+// packages/templates/starter-assets, ADR-0846).
+//
+//go:embed starter_assets
+var starterAssetFS embed.FS
+
 // Module implements the sites routes and interfaces.
 type Module struct {
 	d   *kernel.Deps

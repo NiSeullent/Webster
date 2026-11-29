@@ -3,6 +3,7 @@ package sites
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -297,6 +298,7 @@ func (m *Module) createSite(w http.ResponseWriter, r *http.Request) {
 	}
 	var files []SourceFile
 	var listingID *string
+	starterName := ""
 	switch {
 	case in.FromAcquisitionID != nil:
 		if in.Starter != nil {
@@ -324,6 +326,7 @@ func (m *Module) createSite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		files = []SourceFile{{Path: "main.wview", Kind: "wview", Content: src}}
+		starterName = starter
 	}
 	if err := checkProject(files); err != nil {
 		httpx.WriteError(w, r, err)
@@ -386,7 +389,35 @@ func (m *Module) createSite(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	if starterName != "" {
+		m.importStarterAssets(ctx, v.UserID, id, starterName)
+	}
 	m.writeStudio(w, r, http.StatusCreated, s)
+}
+
+// importStarterAssets uploads the starter's bundled images as project assets of the new site through the media
+// pipeline (so they are processed, quota-counted and bound like any upload, ADR-0846). A failure (e.g. a full quota)
+// does not undo the site: it is logged, and the project then reports the unbound asset path (WV4303) until the
+// owner uploads an image at that path.
+func (m *Module) importStarterAssets(ctx context.Context, ownerID, siteID, starter string) {
+	root := "starter_assets/" + starter
+	if _, err := fs.Stat(starterAssetFS, root); err != nil {
+		return
+	}
+	_ = fs.WalkDir(starterAssetFS, root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := starterAssetFS.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel := strings.TrimPrefix(p, root+"/")
+		if _, err := m.mediaW.Import(ctx, ownerID, siteID, rel, data); err != nil {
+			m.log.WarnContext(ctx, "sites: starter image not imported", "site_id", siteID, "path", rel, "err", err)
+		}
+		return nil
+	})
 }
 
 // freeSlug returns base, or base-2, base-3, … — the first slug not used by another live site of the owner.
