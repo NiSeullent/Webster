@@ -23,12 +23,24 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@webster/renderer-native':
+        specifier: workspace:*
+        version: link:../../packages/renderer-native
+      '@webster/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@webster/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@webster/studio-core':
+        specifier: workspace:*
+        version: link:../../packages/studio-core
       '@webster/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
+      '@webster/viewport':
+        specifier: workspace:*
+        version: link:../../packages/viewport
       '@webster/wir':
         specifier: workspace:*
         version: link:../../packages/wir
