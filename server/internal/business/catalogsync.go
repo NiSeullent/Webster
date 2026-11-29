@@ -32,7 +32,10 @@ type CatalogService struct {
 	Description string
 }
 
-var spaces = regexp.MustCompile(`\s+`)
+var (
+	spaces  = regexp.MustCompile(`\s+`)
+	titleRe = regexp.MustCompile(`(?m)^\s*title:\s*"((?:[^"\\]|\\.)*)"\s*$`)
+)
 
 // WVString renders s as a Webster View string literal (single line, escaped per language.md L-21, ≤ max code points).
 func WVString(s string, max int) string {

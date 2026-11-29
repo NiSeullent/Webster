@@ -1,0 +1,64 @@
+webster 1.0
+
+// Jiwoo's own design: a calm sage-and-clay palette on warm paper, serif headings, generous radii.
+design Jiwoo extends base {
+  color {
+    primary: #3F6B4F
+    onPrimary: #FFFFFF
+    secondary: #8A4B2E
+    onSecondary: #FFFFFF
+    accent: #B4532A
+    onAccent: #FFFFFF
+    surface: #FBF8F3
+    onSurface: #1F2420
+    surfaceAlt: #EFE9DF
+    onSurfaceAlt: #1F2420
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #1F2420
+    muted: #5B6159
+    outline: #727A70
+    divider: #E2DCD1
+    link: #3F6B4F
+    focus: $color.primary
+  }
+  font {
+    body: "Pretendard"
+    display: "Noto Serif KR"
+  }
+  type {
+    display: {
+      family: $font.display,
+      size: 48px,
+      weight: 700,
+      line: 1.1,
+      tracking: -0.02em,
+    }
+    h1: { family: $font.display, size: 38px, weight: 700, line: 1.15 }
+    h2: { family: $font.display, size: 28px, weight: 700, line: 1.25 }
+  }
+  radius {
+    md: 18px
+    lg: 26px
+  }
+
+  mode dark {
+    color {
+      primary: #8FC4A0
+      onPrimary: #0E1F14
+      secondary: #E3A27F
+      onSecondary: #2A1206
+      accent: #F0915F
+      onAccent: #2A1206
+      surface: #141815
+      onSurface: #EEF1EC
+      surfaceAlt: #1D221E
+      onSurfaceAlt: #EEF1EC
+      surfaceRaised: #242A25
+      onSurfaceRaised: #EEF1EC
+      muted: #A9B0A6
+      outline: #6F776D
+      divider: #2E352F
+      link: #8FC4A0
+    }
+  }
+}

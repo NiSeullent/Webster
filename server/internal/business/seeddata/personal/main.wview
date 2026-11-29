@@ -1,0 +1,137 @@
+webster 1.0
+
+import { Project, Now, ProjectCard, NowList } from "./blocks.wcomp"
+import {
+  SocialRow,
+  SocialLink,
+  GuestbookCard,
+  ProfileActions,
+} from "@webster/ui/social"
+import design Jiwoo from "./jiwoo.wdesign"
+
+// Sample "personal": Jiwoo Kim's profile site (seeded for jiwoo.kim). Hand-written pages with local components,
+// an own design file and the official social blocks.
+site {
+  title: "김지우 Jiwoo Kim"
+  description: "서울에서 조용한 소프트웨어를 만드는 프로덕트 디자이너 · Product designer in Seoul"
+  kind: profile
+  lang: "ko-KR"
+  design: Jiwoo
+  tags: ["designer", "seoul", "profile"]
+}
+
+const projects: list<Project> = [
+  {
+    title: "Slow Bank",
+    client: "Fintech startup",
+    year: 2026,
+    summary: "알림을 절반으로 줄인 은행 앱. 하루에 한 번, 꼭 필요한 것만 알려줍니다. 리텐션 18% 상승.",
+    color: #3F6B4F,
+    tags: ["mobile", "fintech", "research"],
+  },
+  {
+    title: "Moonbean Order",
+    client: "Moonbean Coffee",
+    year: 2025,
+    summary: "제주 카페의 픽업 주문 흐름. 줄 서는 시간이 평균 6분에서 2분으로.",
+    color: #B4532A,
+    tags: ["commerce", "ux writing"],
+  },
+  {
+    title: "Seoul Library Kiosk",
+    client: "Seoul City",
+    year: 2024,
+    summary: "어르신도 쓰기 쉬운 도서관 키오스크. 큰 글씨 모드와 음성 안내.",
+    color: #2F4858,
+    tags: ["accessibility", "public"],
+  },
+]
+
+const nowItems: list<Now> = [
+  { icon: "book-open", label: "Reading", value: "『작은 것들의 신』 Arundhati Roy" },
+  { icon: "music", label: "Listening", value: "Yuna Han — Neon Rain EP" },
+  { icon: "zap", label: "Training for", value: "춘천 마라톤 10K, 10월" },
+  { icon: "coffee", label: "Brewing", value: "에티오피아 구지, 핸드드립" },
+]
+
+const links: list<SocialLink> = [
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+  {
+    kind: "linkedin",
+    url: "https://linkedin.com/in/webster",
+    label: "LinkedIn",
+  },
+  { kind: "mail", url: "mailto:jiwoo@demo.webster.local", label: "Email" },
+]
+
+page home "Home" {
+  Section(
+    fill: viewport,
+    background: $color.surfaceAlt,
+    justify: between,
+    gap: $space.lg,
+  ) {
+    Row(justify: between, align: center) {
+      Badge(tone: success) { "새 프로젝트 가능 · Open to work" }
+      Row(gap: $space.xs, align: center) {
+        Icon(name: "map-pin", size: 18px, color: $color.muted)
+        Text(variant: small, color: $color.muted) { "Seoul" }
+      }
+    }
+    Stack(gap: $space.md) {
+      Avatar(alt: "김지우", size: xxl, ring: true)
+      Heading(level: 1, textStyle: $type.display) { "김지우" }
+      Text(variant: lead, color: $color.primary) {
+        "Product designer · 프로덕트 디자이너"
+      }
+      Text { "알림은 적게, 설명은 짧게, 버튼은 크게. 조용하고 친절한 소프트웨어를 만듭니다." }
+      ProfileActions()
+    }
+    Stack(gap: $space.sm) {
+      SocialRow(links: links)
+      NextHint(label: "작업 보기 · Work")
+    }
+  }
+}
+
+page work "Work" {
+  Section(padding: $space.lg, gap: $space.lg) {
+    Text(variant: label, color: $color.primary) { "Selected work" }
+    Heading(level: 2) { "최근 작업 {len(projects)}개" }
+    for p in projects key p.title {
+      ProjectCard(project: p)
+    }
+  }
+}
+
+page today "Now" {
+  state { tab: int = 0 }
+  Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+    Text(variant: label, color: $color.primary) { "Now" }
+    Heading(level: 2) { "요즘의 나" }
+    Tabs(selected: bind tab, variant: pill) {
+      Tab(label: "Life") {
+        NowList(items: nowItems)
+      }
+      Tab(label: "Values") {
+        Stack(gap: $space.sm, padding: $space.sm) {
+          Quote(cite: "작업 원칙") { "사용자가 앱을 덜 열어도 되게 만드는 것이 좋은 디자인이다." }
+          Text(color: $color.muted) { "주 4일만 일하고, 금요일에는 동네 도서관에서 디자인 상담을 합니다." }
+        }
+      }
+    }
+  }
+}
+
+page guestbook "Guestbook" {
+  Section(fill: viewport, padding: $space.lg, gap: $space.lg, justify: center) {
+    Heading(level: 2) { "방명록 · Say hi" }
+    Text(color: $color.muted) { "다녀가셨다면 한마디 남겨주세요. 커피 한 잔 같이 해요." }
+    GuestbookCard()
+    ReactionBar(target: site)
+  }
+}

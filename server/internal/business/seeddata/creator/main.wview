@@ -1,0 +1,94 @@
+webster 1.0
+
+import template Creator from "@webster/templates/creator"
+
+// Sample "creator": Yuna Han's music site from the official Creator template; merch comes from her business
+// catalog (the seeder syncs real product ids into the catalog block below).
+site {
+  title: "YUNA — beats & synths"
+  description: "비트 메이커 한유나의 음악, 공연, 굿즈 · Music, shows and merch"
+  kind: portfolio
+  tags: ["music", "producer", "seoul"]
+  template: Creator(
+    name: "YUNA",
+    craft: "Beatmaker",
+    tagline: "밤의 도시를 위한 비트 · Beats for night cities",
+    nextTitle: "Live at Rolling Hall",
+    nextAt: "2027-01-23T19:30:00+09:00",
+  )
+}
+
+fill releases = [
+  {
+    title: "Neon Rain",
+    kind: "EP",
+    year: 2026,
+    note: "5곡 · 새벽 2시의 홍대 거리에서 녹음한 소리들.",
+    href: "https://example.com/neon-rain",
+  },
+  {
+    title: "Afterglow",
+    kind: "Single",
+    year: 2025,
+    note: "첫 번째 싱글. 스트리밍 100만 회 돌파.",
+  },
+  {
+    title: "Tape Loops Vol.1",
+    kind: "Mixtape",
+    year: 2024,
+    note: "카세트테이프로만 만든 로파이 비트 12곡.",
+  },
+]
+
+fill shows = [
+  {
+    date: "2027.01.23",
+    title: "Rolling Hall, Seoul",
+    text: "단독 공연 · 19:30 · 스탠딩 400석",
+  },
+  { date: "2027.02.14", title: "Busan Club Bar", text: "발렌타인 나이트 DJ set" },
+  { date: "2027.03.08", title: "Tokyo WWW X", text: "첫 해외 공연" },
+]
+
+fill figures = [
+  { value: "1.2M", label: "streams" },
+  { value: "38K", label: "followers" },
+  { value: "3", label: "releases" },
+  { value: "24", label: "shows" },
+]
+
+fill socials = [
+  { kind: "youtube", url: "https://youtube.com/@webster", label: "YouTube" },
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+]
+
+// webster:catalog products — generated from your business catalog; edits inside this block are replaced on sync.
+fill products = [
+  {
+    id: "prd_01JC0FFEE00000000000000Y01",
+    title: "Neon Rain LP (Vinyl)",
+    price: 38000,
+    currency: "KRW",
+    badge: "LIMITED",
+    description: "투명 블루 바이닐 300장 한정, 사인 포함.",
+  },
+  {
+    id: "prd_01JC0FFEE00000000000000Y02",
+    title: "Tour T-shirt 2027",
+    price: 32000,
+    currency: "KRW",
+    description: "오버핏 블랙 코튼 티셔츠 (M/L/XL).",
+  },
+  {
+    id: "prd_01JC0FFEE00000000000000Y03",
+    title: "Sticker pack",
+    price: 6000,
+    currency: "KRW",
+  },
+]
+
+// webster:end products
