@@ -114,21 +114,30 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     }
   }, []);
 
+  // Resolutions are serialised: the viewport may ask for the next site from the prefetch and from the transition
+  // while the first request is still reading the source, and two concurrent reads would skip an entry.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
   const resolveAt = useCallback(
-    async (i: number): Promise<SiteSession | null> => {
-      for (let guard = 0; guard < 50; guard++) {
-        let slot = slots.current[i];
-        if (!slot) {
-          const entry = await source.next();
-          if (!entry) return null;
-          slot = { entry, session: null, pending: null };
-          slots.current[i] = slot;
+    (i: number): Promise<SiteSession | null> => {
+      const run = async (): Promise<SiteSession | null> => {
+        for (let guard = 0; guard < 50; guard++) {
+          let slot = slots.current[i];
+          if (!slot) {
+            if (slots.current.length < i) return null; // the back stack moved; the caller retries
+            const entry = await source.next();
+            if (!entry) return null;
+            slot = { entry, session: null, pending: null };
+            slots.current.push(slot);
+          }
+          const sess = await load(slot);
+          if (sess) return sess;
+          slots.current.splice(slots.current.indexOf(slot), 1); // unviewable: skip it
         }
-        const sess = await load(slot);
-        if (sess) return sess;
-        slots.current.splice(i, 1);
-      }
-      return null;
+        return null;
+      };
+      const p = chain.current.then(run, run);
+      chain.current = p.catch(() => undefined);
+      return p;
     },
     [source, load],
   );
@@ -173,29 +182,35 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     return () => current.bindNavigate(null);
   }, [current]);
 
+  /** Align `pos` with the engine's current site (the viewport may ask before onPageChange reported it). */
+  const syncPos = useCallback((siteId: string | undefined) => {
+    if (!siteId) return;
+    const at = (i: number) => slots.current[i]?.session?.site.id === siteId || slots.current[i]?.entry.siteId === siteId;
+    if (at(pos.current)) return;
+    if (at(pos.current + 1)) pos.current += 1;
+    else if (at(pos.current - 1)) pos.current -= 1;
+  }, []);
+
   const onRequestNextSite = useCallback(async (): Promise<NextSiteResult | null> => {
+    syncPos(handle.current?.getState().site.siteId);
     const sess = await resolveAt(pos.current + 1);
     trim();
     return sess ? { site: sess.engine, hasNextSite: true } : null;
-  }, [resolveAt, trim]);
+  }, [resolveAt, trim, syncPos]);
 
   const onRequestPrevSite = useCallback(async (): Promise<PrevSiteResult | null> => {
+    syncPos(handle.current?.getState().site.siteId);
     const i = pos.current - 1;
     const slot = slots.current[i];
     if (!slot) return null;
     const sess = await load(slot);
     if (!sess) return null;
     return { site: sess.engine, ...(slot.lastPageId ? { pageId: slot.lastPageId } : {}), hasPrevSite: i > 0 };
-  }, [load]);
+  }, [load, syncPos]);
 
   const onPageChange = useCallback(
     (info: PageChangeInfo) => {
-      const id = info.site.siteId;
-      const at = (i: number) => slots.current[i]?.session?.site.id === id || slots.current[i]?.entry.siteId === id;
-      if (!at(pos.current)) {
-        if (at(pos.current + 1)) pos.current += 1;
-        else if (at(pos.current - 1)) pos.current -= 1;
-      }
+      syncPos(info.site.siteId);
       // Bound the back stack (≥ 50 kept, V-6.2).
       if (pos.current > BACK_STACK) {
         const drop = pos.current - BACK_STACK;
@@ -216,7 +231,7 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
       bump((n) => n + 1);
       trim();
     },
-    [trim],
+    [trim, syncPos],
   );
 
   const sessionFor = (siteId: string): SiteSession | null => {

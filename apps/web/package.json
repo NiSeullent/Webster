@@ -9,7 +9,8 @@
     "start": "next start --port 13008",
     "typecheck": "next typegen && tsc --noEmit",
     "stub-api": "node tests/stub-api.mjs",
-    "test:e2e": "WEBSTER_API_ORIGIN=http://127.0.0.1:19080 NEXT_TELEMETRY_DISABLED=1 next build && playwright test --trace off"
+    "test:e2e": "WEBSTER_API_ORIGIN=http://127.0.0.1:19080 NEXT_TELEMETRY_DISABLED=1 next build && playwright test --trace off",
+    "test:e2e:real": "WEBSTER_API_ORIGIN=http://localhost:18008 WEBSTER_PUBLIC_ORIGIN=http://localhost:13008 NEXT_TELEMETRY_DISABLED=1 next build && playwright test -c playwright.real.config.ts --trace off"
   },
   "dependencies": {
     "@webster/design": "workspace:*",

@@ -28,8 +28,8 @@ export async function register(name: string): Promise<TestUser> {
   return { id: r.user.id, handle, email, password, token: r.token, api };
 }
 
-export async function publish(owner: TestUser, files: Record<string, string>, opts: { slug: string; title?: string; visibility?: Schema<'Visibility'> }) {
-  const created = await owner.api.call('createSite', { body: { kind: 'page', title: opts.title ?? opts.slug, slug: opts.slug, visibility: opts.visibility ?? 'public' } });
+export async function publish(owner: TestUser, files: Record<string, string>, opts: { slug: string; title?: string; visibility?: Schema<'Visibility'>; kind?: Schema<'SiteKind'> }) {
+  const created = await owner.api.call('createSite', { body: { kind: opts.kind ?? 'page', title: opts.title ?? opts.slug, slug: opts.slug, visibility: opts.visibility ?? 'public' } });
   const siteId = created.id;
   for (const [p, content] of Object.entries(files)) {
     await owner.api.call('putSiteFile', { path: { siteId, filePath: p }, body: { content } });
