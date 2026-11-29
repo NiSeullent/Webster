@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image as RNImage, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { AssetValue, RenderValue } from '@webster/wir';
-import { colorHex, dim, encodeQr, focalCrop, imageRequestWidth, isAssetValue, isLengthValue, qrSvgPath, sizeStep, t } from '@webster/runtime';
+import { blurhashAverage, colorHex, dim, encodeQr, focalCrop, imageRequestWidth, isAssetValue, isLengthValue, qrSvgPath, sizeStep, t } from '@webster/runtime';
 import type { NativeRenderCtx } from '../context.js';
 import { Icon, NodeView, childPath, type NodeProps } from '../render.js';
 import { sizeStyle, type MViewStyle } from '../styles.js';
@@ -21,7 +21,8 @@ export function Picture({ ctx, asset, alt, decorative, fit, ratio, radius, style
   const req = imageRequestWidth(width, ctx.dpr, { dataSaver: ctx.instance.dataSaver, ...(asset.width ? { intrinsicWidth: asset.width } : {}) });
   const focal = asset.focal;
   const uri = ctx.assetUrl(asset, { width: req.width, dpr: req.dpr, fit, format: 'auto', ...(focal ? { focal } : {}) });
-  const placeholder = asset.dominant && /^#[0-9A-F]{8}$/.test(asset.dominant) ? asset.dominant : ctx.theme.color('surfaceAlt');
+  // D-13.6: dominant colour, else the BlurHash average colour (asset.placeholder), else surfaceAlt.
+  const placeholder = asset.dominant && /^#[0-9A-F]{8}$/.test(asset.dominant) ? asset.dominant : (blurhashAverage(asset.placeholder) ?? ctx.theme.color('surfaceAlt'));
   const crop = fit === 'cover' && box && asset.width && asset.height ? focalCrop(box.width, box.height, asset.width, asset.height, focal) : null;
   return (
     <View

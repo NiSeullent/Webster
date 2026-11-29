@@ -1,7 +1,7 @@
 /** Media components: Image, Video, Audio, Gallery, Avatar, QRCode. Assets load only through host.assetUrl (R-10.6). */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { AssetValue, RenderValue } from '@webster/wir';
-import { IMAGE_WIDTH_BUCKETS, colorHex, dim, encodeQr, focalCrop, isAssetValue, isLengthValue, qrSvgPath, sizeStep, t } from '@webster/runtime';
+import { IMAGE_WIDTH_BUCKETS, blurhashAverage, colorHex, decodeBlurhash, dim, encodeQr, focalCrop, isAssetValue, isLengthValue, qrSvgPath, sizeStep, t } from '@webster/runtime';
 import { tapHandlers } from '../a11y.js';
 import type { WebRenderCtx } from '../context.js';
 import { useElementSize } from '../hooks.js';
@@ -14,13 +14,65 @@ function ratioOf(props: Readonly<Record<string, RenderValue>>, asset: AssetValue
   return undefined;
 }
 
-function srcSet(ctx: WebRenderCtx, asset: AssetValue, fit: 'cover' | 'contain', focal?: { x: number; y: number }): { src: string; srcSet: string } {
+/**
+ * `src` + `srcset` with width descriptors. Each candidate is requested at exactly its descriptor width (dpr 1): the
+ * browser already multiplies the slot width by the device pixel ratio when it picks a `w` candidate, so passing the
+ * page dpr here as well would fetch 2-3x the pixels the descriptor claims.
+ */
+export function srcSet(ctx: Pick<WebRenderCtx, 'assetUrl'>, asset: AssetValue, fit: 'cover' | 'contain', focal?: { x: number; y: number }): { src: string; srcSet: string } {
   const max = asset.width && asset.width > 0 ? asset.width : 2048;
-  const widths = IMAGE_WIDTH_BUCKETS.filter((w) => w <= max);
-  if (!widths.length) widths.push(Math.min(max, 160) as never);
-  const url = (w: number): string => ctx.assetUrl(asset, { width: w, fit, format: 'auto', ...(focal ? { focal } : {}) });
+  const widths: number[] = IMAGE_WIDTH_BUCKETS.filter((w) => w <= max);
+  if (!widths.length) widths.push(Math.min(max, 160));
+  const url = (w: number): string => ctx.assetUrl(asset, { width: w, dpr: 1, fit, format: 'auto', ...(focal ? { focal } : {}) });
   const src = url(widths.find((w) => w >= 828) ?? widths[widths.length - 1]!);
   return { src, srcSet: widths.map((w) => `${url(w)} ${w}w`).join(', ') };
+}
+
+const placeholderCache = new Map<string, string | null>();
+
+/**
+ * A BlurHash placeholder as a tiny 24-bit BMP data URL (16 px on the long side; the browser's smooth scaling of the
+ * background blurs it). Works in SSR (no canvas). null for invalid hashes.
+ */
+export function blurhashDataUrl(hash: string, aspect = 1): string | null {
+  const key = `${hash}|${aspect.toFixed(2)}`;
+  const hit = placeholderCache.get(key);
+  if (hit !== undefined) return hit;
+  const w = aspect >= 1 ? 16 : Math.max(1, Math.round(16 * aspect));
+  const h = aspect >= 1 ? Math.max(1, Math.round(16 / aspect)) : 16;
+  const px = decodeBlurhash(hash, w, h);
+  let out: string | null = null;
+  if (px) {
+    const row = Math.ceil((w * 3) / 4) * 4;
+    const size = 54 + row * h;
+    const b = new Uint8Array(size);
+    const dv = new DataView(b.buffer);
+    b[0] = 0x42;
+    b[1] = 0x4d;
+    dv.setUint32(2, size, true);
+    dv.setUint32(10, 54, true);
+    dv.setUint32(14, 40, true);
+    dv.setInt32(18, w, true);
+    dv.setInt32(22, -h, true); // top-down rows
+    dv.setUint16(26, 1, true);
+    dv.setUint16(28, 24, true);
+    dv.setUint32(34, row * h, true);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const s = (y * w + x) * 4;
+        const d = 54 + y * row + x * 3;
+        b[d] = px[s + 2]!;
+        b[d + 1] = px[s + 1]!;
+        b[d + 2] = px[s]!;
+      }
+    }
+    let bin = '';
+    for (const c of b) bin += String.fromCharCode(c);
+    out = `data:image/bmp;base64,${btoa(bin)}`;
+  }
+  if (placeholderCache.size > 500) placeholderCache.clear();
+  placeholderCache.set(key, out);
+  return out;
 }
 
 function focalOf(props: Readonly<Record<string, RenderValue>>, asset: AssetValue): { x: number; y: number } | undefined {
@@ -41,10 +93,18 @@ export function Picture({ ctx, asset, alt, decorative, fit, ratio, radius, style
     const c = focalCrop(size.width, size.height, asset.width, asset.height, focal);
     objectPosition = `${Math.round(c.x)}px ${Math.round(c.y)}px`;
   } else if (focal) objectPosition = `${focal.x * 100}% ${focal.y * 100}%`;
-  const dominant = colorHex(asset.dominant ? ({ $t: 'color', hex: asset.dominant } as RenderValue) : undefined) ?? ctx.theme.color('surfaceAlt');
+  // D-13.6: dominant colour (or the BlurHash average, or surfaceAlt), then the BlurHash, then the image fades in.
+  const average = blurhashAverage(asset.placeholder);
+  const tone = asset.dominant ?? average;
+  const dominant = colorHex(tone ? ({ $t: 'color', hex: tone } as RenderValue) : undefined) ?? ctx.theme.color('surfaceAlt');
+  const aspect = asset.width && asset.height ? asset.width / asset.height : (ratio ?? 1);
+  const blur = !loaded && asset.placeholder ? blurhashDataUrl(asset.placeholder, aspect) : null;
   const rm = ctx.appearance.reducedMotion;
+  const placeholderCss: CSSProperties = blur
+    ? { backgroundImage: `url("${blur}")`, backgroundSize: fit === 'contain' ? 'contain' : 'cover', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }
+    : {};
   return (
-    <div ref={box} style={{ position: 'relative', overflow: 'hidden', background: fit === 'contain' ? 'transparent' : dominant, aspectRatio: ratio ? String(ratio) : undefined, borderRadius: radius, width: '100%', ...style }}>
+    <div ref={box} data-wv-placeholder={blur ? 'blurhash' : undefined} style={{ position: 'relative', overflow: 'hidden', backgroundColor: fit === 'contain' ? 'transparent' : dominant, ...placeholderCss, aspectRatio: ratio ? String(ratio) : undefined, borderRadius: radius, width: '100%', ...style }}>
       <img
         src={src}
         srcSet={set}
