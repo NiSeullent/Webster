@@ -281,16 +281,18 @@ function ProductSheet({ product, currency, onClose, onSaved }: { product: Schema
       title={product ? 'Edit product' : 'New product'}
       actions={
         <>
-          {product && (
+          {product && product.status !== 'archived' && (
+            // deleteProduct is "Archive a product" (OpenAPI): others get 404, the owner keeps it under Archived.
             <Button
               variant="danger"
               loading={remove.pending}
               onClick={async () => {
-                if (!window.confirm(`Delete “${product.title}”? It disappears from your shop; past orders keep their copy.`)) return;
+                const msg = `Archive “${product.title}”? It leaves your shop and nobody else can open it. It stays under Archived, where you can make it active again; past orders keep their copy.`;
+                if (!window.confirm(msg)) return;
                 if (await remove.run(product.id)) onSaved();
               }}
             >
-              Delete
+              Archive
             </Button>
           )}
           <Button onClick={onClose}>Cancel</Button>

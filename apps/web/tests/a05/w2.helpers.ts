@@ -4,7 +4,7 @@
  * run (`run` suffix) so the suite can be re-run against the same database.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -139,6 +139,21 @@ export async function createAdmin(prefix: string): Promise<Account> {
   const me = await api<{ id: string; roles: string[] }>(token, 'GET', '/v1/auth/me');
   expect(me.roles).toContain('admin');
   return { id: me.id, handle, name: `Admin ${run}`, email, token };
+}
+
+/**
+ * Clicks through the UI until the matched response is not a 429: the `auth` class (register, login,
+ * requestAccountDeletion) allows 10/min per IP, and the whole a05 directory registers more accounts than that. The
+ * UI shows the error and keeps the form, so the same click is repeated after Retry-After.
+ */
+export async function clickPastRateLimit(page: Page, match: (r: Response) => boolean, click: () => Promise<void>): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = page.waitForResponse(match);
+    await click();
+    const r = await res;
+    if (r.status() !== 429 || attempt >= 6) return r;
+    await sleep(Math.min(65, Math.max(1, Number((await r.headerValue('retry-after')) ?? '5'))) * 1000);
+  }
 }
 
 export async function noHorizontalOverflow(page: Page) {

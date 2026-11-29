@@ -6903,6 +6903,8 @@ export interface operations {
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];
                 kind?: components["schemas"]["SiteKind"];
+                /** @description Leaves sites of this kind out (the profile Sites tab passes `story`; stories are listed by listUserStories). */
+                exclude_kind?: components["schemas"]["SiteKind"];
             };
             header?: never;
             path: {

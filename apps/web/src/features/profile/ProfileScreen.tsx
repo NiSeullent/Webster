@@ -29,11 +29,11 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   const p = profile.data;
   const hidden = !p || p.restricted || Boolean(p.relationship?.blocking);
   const [tab, setTab] = useState<Tab>('sites');
-  const sites = useCursorList('listUserSites', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'sites' && !hidden });
+  // Story-kind sites belong to the Stories tab: the server leaves them out (exclude_kind) so every page is full.
+  const sites = useCursorList('listUserSites', { path: { userId: id }, query: { exclude_kind: 'story' } }, { enabled: Boolean(id) && tab === 'sites' && !hidden });
   const stories = useCursorList('listUserStories', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'stories' && !hidden });
   const collections = useCursorList('listUserCollections', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'collections' && !hidden });
   const [report, setReport] = useState(false);
-  const siteItems = sites.items.filter((x) => x.kind !== 'story');
 
   if (!id) return <QueryState loading={false} error={null} />;
   const rel = p?.relationship;
@@ -125,12 +125,12 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               error={sites.error}
               onRetry={sites.reload}
               feature="Sites"
-              empty={siteItems.length === 0}
+              empty={sites.items.length === 0}
               emptyState={{ icon: 'feed', title: 'No sites yet', description: isMe ? 'Publish a site from Studio.' : undefined, action: isMe ? <ButtonLink href="/studio" variant="primary">Open Studio</ButtonLink> : undefined }}
             >
               <SiteGrid>
                 {/* Story sites belong to the Stories tab (they expire), never to the Sites grid. */}
-                {siteItems.map((site) => (
+                {sites.items.map((site) => (
                   <SiteCardItem key={site.id} site={site}>
                     <EngageBar site={site} />
                   </SiteCardItem>

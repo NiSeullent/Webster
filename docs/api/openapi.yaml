@@ -527,6 +527,12 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/SiteKind'
+      - name: exclude_kind
+        in: query
+        required: false
+        description: Leaves sites of this kind out (the profile Sites tab passes `story`; stories are listed by listUserStories).
+        schema:
+          $ref: '#/components/schemas/SiteKind'
       security:
       - {}
       - bearerAuth: []

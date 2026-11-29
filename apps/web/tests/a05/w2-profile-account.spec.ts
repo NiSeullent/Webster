@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, login, pngBytes, publishSite, raw, register, signedIn, run, PASSWORD, type Account } from './w2.helpers';
+import { api, clickPastRateLimit, login, pngBytes, publishSite, raw, register, signedIn, run, PASSWORD, WEB, type Account } from './w2.helpers';
 
 /**
  * G8.6 + G3.PROFILE + G4.Account (web): avatar and cover upload (setMyAvatar / removeMyAvatar, updateAsset alt text,
@@ -78,8 +78,15 @@ test('avatar, cover, pronouns, location and links persist; story sites stay out 
   const st = await api<{ id: string }>(me.token, 'POST', '/v1/studio/sites', { kind: 'story', title: `Paula story ${run}`, visibility: 'public', starter: 'story' });
   const ver = await api<{ id: string }>(me.token, 'POST', `/v1/studio/sites/${st.id}/versions`, { message: 'story' });
   await api(me.token, 'POST', '/v1/stories', { site_id: st.id, version_id: ver.id, hours: 24 });
+  // The API lists the story site unless exclude_kind=story, which filters on the server (so pages stay full).
+  const allSites = await api<{ items: Array<{ id: string; kind: string }> }>(other.token, 'GET', `/v1/users/${me.id}/sites`);
+  expect(allSites.items.map((x) => x.id)).toContain(st.id);
+  const noStories = await api<{ items: Array<{ id: string; kind: string }> }>(other.token, 'GET', `/v1/users/${me.id}/sites?exclude_kind=story&limit=1`);
+  expect(noStories.items.map((x) => x.id)).toEqual([pageSite]);
   const o = await signedIn(browser, other);
+  const sitesReq = o.page.waitForRequest((r) => r.url().includes(`/v1/users/${me.id}/sites`));
   await o.page.goto(`/u/${me.id}`);
+  expect(new URL((await sitesReq).url()).searchParams.get('exclude_kind')).toBe('story');
   await expect(o.page.getByText('she/her')).toBeVisible();
   await expect(o.page.getByText('Busan')).toBeVisible();
   await expect(o.page.getByRole('link', { name: 'Portfolio' })).toHaveAttribute('href', 'https://example.com/paula');
@@ -141,9 +148,10 @@ test('deletion: status with Cancel, banner after signing in again, cancel restor
   const dialog = page.getByRole('dialog', { name: 'Delete account?' });
   await expect(dialog).toContainText('Cancel deletion');
   await dialog.getByLabel('Password').fill(PASSWORD);
-  const requested = page.waitForResponse((r) => r.url().endsWith('/v1/me/deletion') && r.request().method() === 'POST');
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-  expect((await requested).status()).toBe(202);
+  const requested = await clickPastRateLimit(page, (r) => r.url().endsWith('/v1/me/deletion') && r.request().method() === 'POST', () =>
+    dialog.getByRole('button', { name: 'Delete', exact: true }).click(),
+  );
+  expect(requested.status()).toBe(202);
   const d = await api<{ status: string; scheduled_for: string }>(victim.token, 'GET', '/v1/me/deletion');
   expect(d.status).toBe('pending');
   const date = new Date(d.scheduled_for).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -156,14 +164,35 @@ test('deletion: status with Cancel, banner after signing in again, cancel restor
   await page.waitForURL(/\/login/);
   await page.getByLabel(/Email or handle/i).fill(victim.email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: /^Sign in$/ }).click();
+  const signedInAgain = await clickPastRateLimit(page, (r) => r.url().endsWith('/v1/auth/login') && r.request().method() === 'POST', () =>
+    page.getByRole('button', { name: /^Sign in$/ }).click(),
+  );
+  expect(signedInAgain.ok()).toBe(true);
   const banner = page.getByRole('region', { name: 'Account deletion scheduled' });
   await expect(banner).toBeVisible();
   await expect(banner).toContainText(date);
+  // Sign-out revoked the first session; the session of the new sign-in is the `wst` cookie the login set.
+  expect((await raw(victim.token, 'GET', '/v1/auth/me')).status).toBe(401);
+  const fresh = (await ctx.cookies(WEB)).find((c) => c.name === 'wst')?.value;
+  expect(fresh, 'session cookie after signing in again').toBeTruthy();
+  expect(fresh).not.toBe(victim.token);
+  expect((await raw(fresh!, 'GET', '/v1/auth/me')).status).toBe(200);
+  const before = await raw(fresh!, 'GET', '/v1/me/deletion');
+  expect([before.status, before.json?.status]).toEqual([200, 'pending']);
+  expect((await raw(other.token, 'GET', `/v1/users/${victim.id}`)).status).toBe(404);
+
+  const cancelled = page.waitForResponse((r) => r.url().endsWith('/v1/me/deletion') && r.request().method() === 'DELETE');
   await banner.getByRole('button', { name: 'Cancel deletion' }).click();
+  expect((await cancelled).ok()).toBe(true);
   await expect(banner).toBeHidden();
-  expect((await raw(victim.token, 'GET', '/v1/me/deletion')).json?.status ?? 'none').not.toBe('pending');
+  // getAccountDeletion (with the live session): no pending request any more → 404.
+  const after = await raw(fresh!, 'GET', '/v1/me/deletion');
+  expect(after.status).toBe(404);
   expect((await raw(other.token, 'GET', `/v1/users/${victim.id}`)).status).toBe(200);
+  // The account page agrees after a reload: no schedule, Delete account offered again.
+  await page.goto('/settings/account');
+  await expect(page.getByRole('button', { name: 'Delete account' })).toBeVisible();
+  await expect(page.getByText('Your account will be deleted on')).toHaveCount(0);
   await ctx.close();
 });
 

@@ -297,8 +297,10 @@ type publishedCursor struct {
 }
 
 // ListPublishedByOwner implements Reader: published, live sites by last_published_at (index sites_owner_published).
-// Callers filter with policy.FilterListable(SurfaceProfile). p.Cursor is an opaque value returned in NextCursor.
-func (m *Module) ListPublishedByOwner(ctx context.Context, ownerID string, kinds []string, p types.PageReq) (types.Page[Site], error) {
+// kinds (when set) keeps only those kinds, excludeKinds leaves those out (listUserSites `exclude_kind`), both in SQL so a
+// page holds p.Limit rows. Callers filter with policy.FilterListable(SurfaceProfile). p.Cursor is an opaque value
+// returned in NextCursor.
+func (m *Module) ListPublishedByOwner(ctx context.Context, ownerID string, kinds, excludeKinds []string, p types.PageReq) (types.Page[Site], error) {
 	if p.Limit <= 0 || p.Limit > 100 {
 		p.Limit = 20
 	}
@@ -308,6 +310,10 @@ func (m *Module) ListPublishedByOwner(ctx context.Context, ownerID string, kinds
 	if len(kinds) > 0 {
 		args = append(args, kinds)
 		q += fmt.Sprintf(` AND s.kind = ANY($%d)`, len(args))
+	}
+	if len(excludeKinds) > 0 {
+		args = append(args, excludeKinds)
+		q += fmt.Sprintf(` AND s.kind <> ALL($%d)`, len(args))
 	}
 	if p.Cursor != "" {
 		var c publishedCursor

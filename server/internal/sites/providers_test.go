@@ -76,7 +76,7 @@ func TestProvidersReplaceBootstrapDefaults(t *testing.T) {
 	if ok, _ := rd.HasForm(t.Context(), pub.BuildID, "nope"); ok {
 		t.Fatal("HasForm(nope)")
 	}
-	lst, err := rd.ListPublishedByOwner(t.Context(), owner.ID, nil, types.PageReq{Limit: 1})
+	lst, err := rd.ListPublishedByOwner(t.Context(), owner.ID, nil, nil, types.PageReq{Limit: 1})
 	if err != nil || len(lst.Items) != 1 || lst.Items[0].ID != pub.SiteID {
 		t.Fatalf("ListPublishedByOwner %+v %v", lst, err)
 	}

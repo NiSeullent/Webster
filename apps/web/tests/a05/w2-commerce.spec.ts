@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { api, publishSite, raw, register, signedIn, run, type Account } from './w2.helpers';
 
 /**
- * G4.Business + G4.Marketplace + G8.4 (web): Delete a product (confirm) → getProduct 404 and gone from /b/<id>;
+ * G4.Business + G4.Marketplace + G8.4 (web): Archive a product (deleteProduct, confirm) → getProduct 404 for others and gone
+ * from /b/<id>, kept under Archived for the owner and restorable;
  * editing a service persists (updateService); the seller publishes a new listing version from /marketplace/sell and it
  * appears in the versions list, then withdraws a listing; a reviewer edits and deletes their own review; collection
  * items are reordered and annotated (updateCollectionItem); short links of a profile, collection and listing redirect.
@@ -31,7 +32,7 @@ test.beforeAll(async () => {
   buyer = await register('buyr', `Bo Buyer ${run}`);
 });
 
-test('business: delete a product and edit a service', async ({ browser }) => {
+test('business: archive (deleteProduct) and restore a product, edit a service', async ({ browser }) => {
   const biz = await api<{ id: string }>(seller.token, 'PUT', '/v1/me/business', { name: `Seo Ceramics ${run}`, category: 'ceramics' });
   const product = await api<{ id: string }>(seller.token, 'POST', '/v1/me/business/products', { title: `Bowl ${run}`, price_amount: 12000 });
   const service = await api<{ id: string }>(seller.token, 'POST', '/v1/me/business/services', {
@@ -45,18 +46,39 @@ test('business: delete a product and edit a service', async ({ browser }) => {
   await page.getByRole('tab', { name: 'Products' }).click();
   await page.getByRole('button', { name: new RegExp(`Bowl ${run}`) }).click();
   const sheet = page.getByRole('dialog', { name: 'Edit product' });
-  const deleted = page.waitForResponse((r) => r.url().endsWith(`/v1/products/${product.id}`) && r.request().method() === 'DELETE');
-  await sheet.getByRole('button', { name: 'Delete' }).click(); // the confirm() is accepted by the dialog handler
-  expect((await deleted).status()).toBe(204);
+  // deleteProduct is "Archive a product" (OpenAPI): the UI says Archive and explains what that means.
+  const confirmText = new Promise<string>((resolve) => page.once('dialog', (d) => resolve(d.message())));
+  const archived = page.waitForResponse((r) => r.url().endsWith(`/v1/products/${product.id}`) && r.request().method() === 'DELETE');
+  await expect(sheet.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Archive' }).click(); // the confirm() is accepted by the dialog handler
+  expect(await confirmText).toMatch(/nobody else can open it.*Archived.*active again/s);
+  expect((await archived).status()).toBe(204);
   await expect(sheet).toBeHidden();
-  // deleteProduct archives (OpenAPI): gone for everyone else, kept as archived for the owner's order history.
+  // Gone for everyone else (404, not listed); the owner keeps it as archived, listed only under Archived.
   expect((await raw(buyer.token, 'GET', `/v1/products/${product.id}`)).status).toBe(404);
   expect((await raw(null, 'GET', `/v1/products/${product.id}`)).status).toBe(404);
+  const publicList = await api<{ items: Array<{ id: string }> }>(null, 'GET', `/v1/businesses/${biz.id}/products`);
+  expect(publicList.items.map((x) => x.id)).not.toContain(product.id);
   expect((await api<{ status: string }>(seller.token, 'GET', `/v1/products/${product.id}`)).status).toBe('archived');
+  const products = page.getByRole('list', { name: 'Products' });
+  await expect(page.getByRole('button', { name: new RegExp(`Bowl ${run}`) })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Archived' }).click();
+  await expect(products.getByRole('button', { name: new RegExp(`Bowl ${run}`) })).toBeVisible();
   const b = await signedIn(browser, buyer);
   await b.page.goto(`/b/${biz.id}`);
   await expect(b.page.getByRole('heading', { level: 1, name: `Seo Ceramics ${run}` })).toBeVisible();
   await expect(b.page.getByText(`Bowl ${run}`)).toHaveCount(0);
+
+  // Archive is reversible: the owner makes it active again (updateProduct) and others can open it once more.
+  await products.getByRole('button', { name: new RegExp(`Bowl ${run}`) }).click();
+  await expect(sheet.getByRole('button', { name: 'Archive' })).toHaveCount(0); // already archived
+  await sheet.getByRole('radio', { name: 'Active' }).click();
+  const restored = page.waitForResponse((r) => r.url().endsWith(`/v1/products/${product.id}`) && r.request().method() === 'PATCH' && r.ok());
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await restored;
+  expect((await api<{ status: string }>(buyer.token, 'GET', `/v1/products/${product.id}`)).status).toBe('active');
+  await b.page.reload();
+  await expect(b.page.getByText(`Bowl ${run}`).first()).toBeVisible();
 
   // Edit the service.
   await page.getByRole('tab', { name: 'Services' }).click();
