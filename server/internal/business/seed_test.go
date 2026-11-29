@@ -3,6 +3,7 @@ package business_test
 import (
 	"context"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,13 +59,15 @@ func TestSeedPublishesSamples(t *testing.T) {
 		AND slug IN ('jiwoo', 'hanbit-robotics', 'yuna', 'first-10k', 'yoon-ceramics', 'hanas-kitchen')`); n != 6 {
 		t.Fatalf("published samples: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM businesses WHERE site_id IS NOT NULL`); n != 4 {
+	const seeded = `(SELECT id FROM users WHERE handle IN ('jiwoo.kim','juno.choi','yuna.han','taeyang.kang','dohyun.yoon','hana.lee'))`
+	const biz = `(SELECT id FROM businesses WHERE owner_id IN ` + seeded + `)`
+	if n := env.QueryInt(`SELECT count(*) FROM businesses WHERE site_id IS NOT NULL AND owner_id IN ` + seeded); n != 4 {
 		t.Fatalf("linked businesses: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM products`); n != 7 {
+	if n := env.QueryInt(`SELECT count(*) FROM products WHERE business_id IN ` + biz); n != 7 {
 		t.Fatalf("products: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM services`); n != 2 {
+	if n := env.QueryInt(`SELECT count(*) FROM services WHERE business_id IN ` + biz); n != 2 {
 		t.Fatalf("services: %d", n)
 	}
 	// The published shop references the real product ids (catalog sync), not the samples' placeholders.
@@ -72,16 +75,17 @@ func TestSeedPublishesSamples(t *testing.T) {
 		WHERE s.slug = 'yoon-ceramics' AND f.path = 'main.wview'`); n != 4 {
 		t.Fatalf("synced product ids in the shop: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM site_files WHERE content LIKE '%prd_01JC0FFEE%' OR content LIKE '%svc_01JC0FFEE%'`); n != 0 {
+	if n := env.QueryInt(`SELECT count(*) FROM site_files f JOIN sites s ON s.id = f.site_id WHERE s.owner_id IN ` + seeded + `
+		AND (f.content LIKE '%prd_01JC0FFEE%' OR f.content LIKE '%svc_01JC0FFEE%')`); n != 0 {
 		t.Fatalf("placeholder ids left: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM marketplace_listings WHERE status = 'published'`); n != 2 {
+	if n := env.QueryInt(`SELECT count(*) FROM marketplace_listings WHERE status = 'published' AND seller_id IN ` + seeded); n != 2 {
 		t.Fatalf("listings: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM orders`); n != 1 {
+	if n := env.QueryInt(`SELECT count(*) FROM orders WHERE buyer_id IN ` + seeded); n != 1 {
 		t.Fatalf("demo orders: %d", n)
 	}
-	if n := env.QueryInt(`SELECT count(*) FROM booking_requests`); n != 1 {
+	if n := env.QueryInt(`SELECT count(*) FROM booking_requests WHERE user_id IN ` + seeded); n != 1 {
 		t.Fatalf("demo bookings: %d", n)
 	}
 	anon := env.Client()
@@ -92,7 +96,7 @@ func TestSeedPublishesSamples(t *testing.T) {
 	if items := anon.Get("/v1/businesses/" + bizID + "/products").Expect(200).Map()["items"].([]any); len(items) != 4 {
 		t.Fatalf("public products: %d", len(items))
 	}
-	if items := anon.Get("/v1/marketplace/listings").Expect(200).Map()["items"].([]any); len(items) != 2 {
+	if items := anon.Get("/v1/marketplace/listings?q=" + url.QueryEscape("Sage & Clay")).Expect(200).Map()["items"].([]any); len(items) != 1 {
 		t.Fatalf("browse: %d", len(items))
 	}
 }
