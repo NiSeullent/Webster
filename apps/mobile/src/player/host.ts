@@ -15,6 +15,7 @@ import type { EngineSite, EnginePage } from '@webster/viewport/native';
 import type { HostChange, PageTarget, PlatformResult, SiteContext, Viewer, ViewportMode } from '@webster/wir';
 import { api, tokenStore } from '@/lib/api';
 import { API_ORIGIN, PUBLIC_ORIGIN } from '@/lib/config';
+import { viewerOf as playerViewerOf } from './viewer';
 
 export type PublicSite = Schema<'PublicSite'>;
 export type Story = Schema<'Story'>;
@@ -86,20 +87,9 @@ function ui(site: () => PublicSite | null, toast: (m: string) => void): Platform
   };
 }
 
+/** The OS appearance (text scale, colour scheme, reduced motion) and data saver come from viewer.ts (A10 W5). */
 function viewerOf(me: Me | null, site: PublicSite): Viewer {
-  return {
-    authenticated: Boolean(me),
-    userId: me?.id ?? null,
-    handle: me?.handle ?? null,
-    displayName: me?.display_name ?? null,
-    isOwner: Boolean(me && me.id === site.owner.id),
-    relation: me && site.viewer ? { following: site.viewer.following_owner, followedBy: false, friends: false } : null,
-    locale: me?.locale ?? 'en',
-    timeZone: me?.timezone ?? 'UTC',
-    appearance: { colorScheme: 'light', highContrast: false, forcedColors: false, reducedMotion: false, reducedTransparency: false, textScale: 1 },
-    dataSaver: false,
-    singleKeyShortcuts: false,
-  };
+  return playerViewerOf(me, site);
 }
 
 function contextOf(site: PublicSite, mode: Exclude<ViewportMode, 'preview'>, pageKey: string, story: Story | null): SiteContext {
@@ -148,6 +138,8 @@ export function createSiteSession(opts: {
   me: Me | null;
   initialPageSlug?: string | null;
   toast: (m: string) => void;
+  /** A previous `rt.snapshot()` of the same build (Feed session cache, viewport.md V-10.5). */
+  snapshot?: string | null;
 }): SiteSession {
   const { site, mode } = opts;
   const story = opts.story ?? null;
@@ -180,6 +172,7 @@ export function createSiteSession(opts: {
     websterOrigins: [PUBLIC_ORIGIN],
     supportsComponent: nativeSupportsComponent,
     scheduleFrame: (cb) => void requestAnimationFrame(cb),
+    ...(opts.snapshot ? { snapshot: opts.snapshot } : {}),
   });
   const pages: EnginePage[] =
     rt.status === 'failed'

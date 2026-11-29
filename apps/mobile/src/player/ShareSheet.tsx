@@ -15,6 +15,7 @@ import { useSession } from '@/lib/session';
 import { clientId, conversationTitle } from '@/features/dm';
 import { Button, Text, TextField, useTokens } from '@/ui';
 import { nativeShare, setShareSheet, type ShareRequest } from './host';
+import { setPlayerModal } from './platform';
 
 export function ShareSheetProvider({ children }: { children: ReactNode }) {
   const { c, radius, space } = useTokens();
@@ -48,6 +49,8 @@ export function ShareSheetProvider({ children }: { children: ReactNode }) {
     setShareSheet(open);
     return () => setShareSheet(null);
   }, [open]);
+  // An open share sheet suppresses paging in the player behind it (viewport.md §7.3 `modal`).
+  useEffect(() => setPlayerModal('share-sheet', req !== null), [req]);
 
   const close = () => {
     resolver.current?.(done.current);

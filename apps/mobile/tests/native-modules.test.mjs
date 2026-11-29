@@ -16,6 +16,10 @@ test('expo-image-picker matches the Expo SDK bundled version (Expo Go)', () => {
   assert.equal(pkg.dependencies['expo-image-picker'], bundled['expo-image-picker']);
 });
 
+test('player native modules (haptics, persistent storage) match the Expo SDK bundled versions (Expo Go)', () => {
+  for (const name of ['expo-haptics', '@react-native-async-storage/async-storage']) assert.equal(pkg.dependencies[name], bundled[name], name);
+});
+
 test('app config registers the image-picker plugin with a photo permission string', () => {
   const src = readFileSync(path.join(appDir, 'app.config.ts'), 'utf8');
   assert.match(src, /\['expo-image-picker', \{ photosPermission: '[^']+'/);

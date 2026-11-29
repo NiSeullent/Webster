@@ -247,6 +247,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   /** A pending programmatic alignment of the current surface (width change V-9.6, initial restore V-9.5). */
   const align = useRef<{ id: string; anchor: { key: string; offset: number } | null; entry: StoredScrollEntry | null } | null>(null);
   const widthRef = useRef(0);
+  const liveIds = useRef(new Set<string>());
 
   const idOf = (key: SiteKey | string, pageIndex: number) => `${key}#${pageIndex}`;
   const offsetFor = (id: string) => {
@@ -414,6 +415,10 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   useEffect(() => {
     if (state.name === 'transitioning') return;
     if (align.current && align.current.id !== currentId()) align.current = null;
+    // Forget per-surface data of surfaces that are no longer mounted (long feed sessions).
+    for (const m of [metrics.current, anchors.current, lastAnchor.current, gestureApis.current, offsets.current, opacities.current] as Map<string, unknown>[]) {
+      for (const id of [...m.keys()]) if (!liveIds.current.has(id)) m.delete(id);
+    }
     for (const v of offsets.current.values()) v.setValue(0);
     for (const v of opacities.current.values()) v.setValue(1);
     if (pendingFocus.current) {
@@ -560,6 +565,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   if (nextSurface) items.push({ id: nextSurface.id, kind: 'page', site: nextSurface.site, pageIndex: nextSurface.pageIndex, order: 1, current: false });
   if (tgt?.kind === 'prevSite' || ((tgt?.kind === 'nextSite' || snap.loading) && !nextSurface)) items.push({ id: 'incoming', kind: 'loading', site: null, pageIndex: -1, order: tgt?.kind === 'prevSite' ? -1 : 1, current: false });
   const showSkip = mode === 'feed' && (props.skipControl ?? true) && state.hasNextSite && state.surface === 'page';
+  liveIds.current = new Set(items.map((it) => it.id));
 
   const H = heightRef.current;
   const canNext = nextMove(state) !== null;
