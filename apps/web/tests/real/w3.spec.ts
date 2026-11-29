@@ -24,7 +24,9 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   owner = await register('wowner');
   viewer = await register('wviewer');
-  for (const s of SITES) sites.push(await publish(owner, s.files, { slug: s.slug, title: s.slug }));
+  // Unlisted: reachable by link and by the injected feed source, but never recommended by getFeed, so the sites of
+  // player.spec.ts (same database) keep being the only recommendations there.
+  for (const s of SITES) sites.push(await publish(owner, s.files, { slug: s.slug, title: s.slug, visibility: 'unlisted' }));
 });
 
 async function signIn(page: Page, user: TestUser) {
