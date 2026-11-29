@@ -62,7 +62,7 @@ func TestPublishFlow(t *testing.T) {
 	if dec.BundleSHA256 != b["bundle_sha256"] {
 		t.Fatal("bundle sha256 differs from the build record")
 	}
-	stranger.Get("/v1/studio/sites/" + id + "/builds/" + buildID + "/bundle").ExpectError(404, "not_found")
+	stranger.Get("/v1/studio/sites/"+id+"/builds/"+buildID+"/bundle").ExpectError(404, "not_found")
 
 	// Studio pages, publications, versions.published.
 	sp := owner.Get("/v1/studio/sites/" + id + "/pages").Expect(http.StatusOK).Map()["items"].([]any)
@@ -89,7 +89,7 @@ func TestPublishFlow(t *testing.T) {
 	if n := env.QueryInt(`SELECT site_count FROM profiles WHERE user_id = $1`, owner.ID); n != 1 {
 		t.Fatalf("profiles.site_count %d", n)
 	}
-	compiled := outboxData(t, env, "webster.compile.completed")
+	compiled := eventsFor(t, env, "webster.compile.completed", id)
 	if len(compiled) == 0 || compiled[len(compiled)-1]["status"] != "succeeded" || compiled[len(compiled)-1]["owner_id"] != owner.ID {
 		t.Fatalf("compile.completed %v", compiled)
 	}
@@ -226,7 +226,7 @@ func TestCompileRoutes(t *testing.T) {
 	if d0["code"] != "WV4101" || d0["file"] != "main.wview" || d0["range"].(map[string]any)["start"] == nil {
 		t.Fatalf("diagnostic %v", d0)
 	}
-	owner.Get("/v1/studio/sites/" + id + "/builds/" + f["id"].(string) + "/bundle").ExpectError(422, "build_not_ready")
+	owner.Get("/v1/studio/sites/"+id+"/builds/"+f["id"].(string)+"/bundle").ExpectError(422, "build_not_ready")
 
 	// Limits: a huge literal and a deeply nested source fail cleanly with WV5xxx diagnostics (files above 512 KiB
 	// never reach the compiler: putSiteFile answers 413, see TestFiles).
@@ -266,10 +266,10 @@ func TestCompileRoutes(t *testing.T) {
 	if len(rels) != 1 {
 		t.Fatalf("release filter %v", rels)
 	}
-	stranger.Get("/v1/studio/sites/" + id + "/builds").ExpectError(404, "not_found")
+	stranger.Get("/v1/studio/sites/"+id+"/builds").ExpectError(404, "not_found")
 	stranger.Post("/v1/studio/sites/"+id+"/builds", nil).ExpectError(404, "not_found")
 	other := create(t, owner, map[string]any{"kind": "page", "title": "Other"})["id"].(string)
-	owner.Get("/v1/studio/sites/" + other + "/builds/" + b["id"].(string)).ExpectError(404, "not_found")
+	owner.Get("/v1/studio/sites/"+other+"/builds/"+b["id"].(string)).ExpectError(404, "not_found")
 }
 
 func hasDiag(b map[string]any, code string) bool {

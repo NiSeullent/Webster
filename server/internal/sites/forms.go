@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -51,6 +53,10 @@ func (m *Module) submitForm(w http.ResponseWriter, r *http.Request) {
 		Fields  json.RawMessage `json:"fields"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if err := checkFields(in.Fields); err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
@@ -118,6 +124,35 @@ func (m *Module) submitForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{"accepted": true, "submission_id": id})
+}
+
+var fieldNameRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`)
+
+// checkFields re-validates FormSubmitRequest.fields (the contract validator does not enforce propertyNames): at most
+// 50 fields named per the pattern, each a string of at most 5000 characters, a number or a boolean.
+func checkFields(raw json.RawMessage) error {
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return httpx.ErrInvalidField("/fields", "type", "fields must be an object.")
+	}
+	if len(fields) > 50 {
+		return httpx.ErrInvalidField("/fields", "maxProperties", "At most 50 fields.")
+	}
+	for k, v := range fields {
+		if !fieldNameRe.MatchString(k) {
+			return httpx.ErrInvalidField("/fields", "propertyNames", "Invalid field name.")
+		}
+		switch x := v.(type) {
+		case string:
+			if utf8.RuneCountInString(x) > 5000 {
+				return httpx.ErrInvalidField("/fields/"+k, "maxLength", "At most 5000 characters.")
+			}
+		case float64, bool:
+		default:
+			return httpx.ErrInvalidField("/fields/"+k, "type", "A field is a string, a number or a boolean.")
+		}
+	}
+	return nil
 }
 
 func scanSubmission(row pgx.Row) (formSubmissionJSON, *string, error) {
