@@ -484,6 +484,26 @@ describe('openUrl / share / copy / toast / assetUrl', () => {
     expect(registrableDomain('a.b.example.com')).toBe('example.com');
   });
 
+  it('URL policy (A10 S2): a webster: URL never resolves off the WEBSTER origin', () => {
+    // `/\host` and `//host` become protocol-relative when resolved against the primary origin.
+    for (const u of ['webster:/\\evil.example/x', 'webster:////evil.example/x', 'webster://evil.example/x', 'webster:\\\\evil.example', 'webster:/%5Cevil.example']) {
+      const c = checkUrl(u, 'https://webster.test');
+      if (c.ok) {
+        expect(c.url.origin, u).toBe('https://webster.test');
+        expect(c.webster, u).toBe(true);
+      }
+    }
+    // `webster` is only set for the WEBSTER origins
+    for (const u of ['https://webster.test.evil.example/', 'http://webster.test:8080/', 'https://evil.example/https://webster.test/']) {
+      const c = checkUrl(u, 'https://webster.test');
+      expect(c.ok && c.webster, u).toBe(false);
+    }
+    // whitespace / control-character obfuscations of dangerous schemes are refused
+    for (const u of [' javascript:alert(1)', 'java\tscript:alert(1)', 'javascript\n:alert(1)', '\u0000javascript:alert(1)', 'vbscript:x', 'data:,x', 'file:///etc/passwd']) {
+      expect(checkUrl(u, 'https://webster.test').ok, JSON.stringify(u)).toBe(false);
+    }
+  });
+
   it('openUrl: blocked schemes, in-app routing for WEBSTER URLs, interstitial for the rest', async () => {
     const h = makeHost();
     expect(await h.host.openUrl('javascript:void 0', { external: true })).toMatchObject({ ok: false, code: 'blocked' });

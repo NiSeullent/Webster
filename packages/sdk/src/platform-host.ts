@@ -325,12 +325,17 @@ export function checkUrl(raw: string, primaryOrigin: string, websterOrigins: rea
   }
   if (!ALLOWED_SCHEMES.has(u.protocol)) return { ok: false, reason: 'scheme' };
   if (u.protocol === 'webster:') {
+    // `webster:` URLs are paths on the primary origin. `//host`, `/\host` (`\` is `/` in special URLs) or an
+    // authority (`webster://host`) would resolve protocol-relative to another origin (A10 S2): refuse them.
+    if (u.host !== '' || /^[/\\]{2}/.test(u.pathname.replace(/%5c/gi, '\\'))) return { ok: false, reason: 'unparseable' };
     const path = (u.pathname.startsWith('/') ? u.pathname : `/${u.pathname}`) + u.search + u.hash;
+    const primary = new URL(primaryOrigin).origin;
     try {
-      u = new URL(path, primaryOrigin);
+      u = new URL(path, primary);
     } catch {
       return { ok: false, reason: 'unparseable' };
     }
+    if (u.origin !== primary) return { ok: false, reason: 'unparseable' };
     return { ok: true, url: u, webster: true };
   }
   if (u.username || u.password) return { ok: false, reason: 'userinfo' };
