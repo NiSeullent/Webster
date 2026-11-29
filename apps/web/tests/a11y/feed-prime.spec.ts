@@ -8,10 +8,12 @@
  *    serverApi now forwards the client chain (X-Forwarded-For) and the API trusts the web tier as a proxy
  *    (WEBSTER_TRUSTED_PROXIES), so each viewer is limited on their own address.
  */
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { contextFor, quiet } from './audit';
-import { call, world, WEB } from './world';
+import { call, world } from './world';
 
 test.skip(() => test.info().project.name !== 'desktop', 'server behaviour, checked once on the desktop project');
 
@@ -56,12 +58,82 @@ test('Back to a primed feed re-checks access: a site made private meanwhile is n
   await ctx.close();
 });
 
-test('server-side API calls of /feed are rate-limited on the viewer address, not on the web server', async ({ request }) => {
-  const client = `203.0.113.${10 + Math.floor(Math.random() * 200)}`;
-  const res = await request.get(`${WEB}/feed`, { headers: { 'x-forwarded-for': client } });
-  expect(res.status()).toBe(200);
-  const ns = process.env.WEBSTER_A11Y_NAMESPACE ?? 'a15';
-  const db = process.env.WEBSTER_A11Y_VALKEY_DB ?? '15';
-  const keys = execFileSync('redis-cli', ['-n', db, '--scan', '--pattern', `${ns}:rl:*ip:${client}`], { encoding: 'utf8' }).trim();
-  expect(keys, `rate-limit buckets of ${client} after one /feed load (priming calls getFeed, getPublicSite, getSiteBundle)`).not.toBe('');
+/** Starts `cmd` in its own process group and resolves once `url` answers; `stop()` kills the group. */
+async function serve(cmd: string, args: string[], env: Record<string, string>, url: string, cwd?: string): Promise<{ stop: () => void; log: () => string }> {
+  let out = '';
+  const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  p.stdout!.on('data', (d) => (out += String(d)));
+  p.stderr!.on('data', (d) => (out += String(d)));
+  const stop = () => {
+    try {
+      process.kill(-p.pid!, 'SIGTERM');
+    } catch {
+      /* gone */
+    }
+  };
+  for (let i = 0; i < 120; i++) {
+    if (p.exitCode !== null) break;
+    try {
+      if ((await fetch(url)).status < 500) return { stop, log: () => out };
+    } catch {
+      /* not yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  stop();
+  throw new Error(`${cmd} did not start: ${out.slice(-2000)}`);
+}
+
+/**
+ * Production-like limits: a second API on the same database with WEBSTER_RATE_LIMIT_SCALE=0.1 (anonymous `read` =
+ * 30/min per address) behind a second `next start`, the web tier trusted as proxy like the docker subnet in deploy.
+ * 15 anonymous /feed loads from 15 addresses (45 server-side reads) must all be primed; with one shared bucket the
+ * later ones were not (and the standalone SSR of every viewer went with them).
+ */
+test('server-side API calls of /feed are rate-limited on the viewer address, not on the web server', async () => {
+  test.setTimeout(240_000);
+  const bin = process.env.WEBSTER_A11Y_BIN ?? path.join(process.env.TMPDIR ?? '/tmp', 'webster-a15-a11y');
+  test.skip(!existsSync(bin), `API binary ${bin} (built by start-api.sh) is missing`);
+  const root = path.resolve(import.meta.dirname, '../../../..');
+  const apiPort = process.env.A11Y_RL_API_PORT ?? '19150';
+  const webPort = process.env.A11Y_RL_WEB_PORT ?? '19151';
+  const db = process.env.WEBSTER_A11Y_DB ?? 'webster_a15_a11y';
+  const api = await serve(
+    bin,
+    ['serve'],
+    {
+      WEBSTER_NAMESPACE: process.env.WEBSTER_A11Y_NAMESPACE ?? 'a15',
+      WEBSTER_HTTP_ADDR: `:${apiPort}`,
+      WEBSTER_PUBLIC_URL: `http://localhost:${webPort}`,
+      WEBSTER_DATABASE_URL: `postgres://webster:webster@localhost:5432/${db}?sslmode=disable`,
+      WEBSTER_VALKEY_URL: `redis://localhost:6379/${process.env.WEBSTER_A11Y_VALKEY_DB ?? '15'}`,
+      WEBSTER_MEILI_KEY: 'webster-dev-master-key',
+      WEBSTER_S3_ACCESS_KEY: 'webster',
+      WEBSTER_S3_SECRET_KEY: 'webster-secret',
+      WEBSTER_ALLOWED_ORIGINS: `http://localhost:${webPort}`,
+      WEBSTER_WV_CLI: path.join(root, 'packages/cli/dist/wv.mjs'),
+      WEBSTER_PAYMENT_PROVIDER: 'fake',
+      WEBSTER_PUSH_PROVIDER: 'log',
+      WEBSTER_RATE_LIMIT_SCALE: '0.1',
+      WEBSTER_TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
+      WEBSTER_LOG_LEVEL: 'warn',
+    },
+    `http://localhost:${apiPort}/readyz`,
+  );
+  let web: Awaited<ReturnType<typeof serve>> | null = null;
+  try {
+    web = await serve('npx', ['next', 'start', '--port', webPort], { WEBSTER_API_ORIGIN: `http://localhost:${apiPort}`, WEBSTER_PUBLIC_ORIGIN: `http://localhost:${webPort}`, NEXT_TELEMETRY_DISABLED: '1' }, `http://localhost:${webPort}/login`, path.resolve(import.meta.dirname, '../..'));
+    const unprimed: number[] = [];
+    const base = 10 + Math.floor(Math.random() * 100);
+    for (let i = 0; i < 15; i++) {
+      const res = await fetch(`http://localhost:${webPort}/feed?seed=rl${i}`, { headers: { 'x-forwarded-for': `203.0.113.${base + i}` } });
+      expect(res.status).toBe(200);
+      // The prime travels in the RSC payload of the page (feedRequestId of the primed getFeed page).
+      if (!(await res.text()).includes('feedRequestId')) unprimed.push(i + 1);
+    }
+    expect(unprimed, 'anonymous /feed loads (each from its own address) rendered without a prime: the server-side reads were limited on one shared bucket').toEqual([]);
+  } finally {
+    web?.stop();
+    api.stop();
+  }
 });

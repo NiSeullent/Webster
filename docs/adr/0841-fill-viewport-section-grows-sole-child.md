@@ -34,3 +34,22 @@ shared function, runtime `sectionGrowChild(section)`; renderer-web and renderer-
 The brief's hero is centred in the Studio preview and the player alike (Playwright `tests/a11y/layout-bugs.spec.ts`,
 renderer-web/native `section-fill.test.tsx`). A sole container child of a fill-viewport section now fills the canvas
 height — a visible change for sources that relied on it being content-sized (its background now spans the canvas).
+
+## Revision (Q1 review): grow only when the child asks for it and the Section does not place it
+
+The first version grew every sole `Stack`/`Box`/`Row`/`Grid`/`Layer`/`Card` child. That took the free space away
+from the Section's own `justify`, so the literal known-bug form `Section(fill: viewport, justify: center|end)
+{ Stack { … } }` — and what the user components SectionTitle, QuoteCard, ContactCard and FigureGrid expand to — was
+top-aligned again (heading at 0.08 of the section instead of 0.48 / 0.89), and a sole `Grid { Card, Card }`
+stretched each card to the canvas height. The rule is now (runtime `sectionGrowChild`):
+
+- the Section keeps the default `justify: start` (any other `justify` means the Section places its child itself);
+- the child is a column flow (`Stack`, column `Box`) with `justify` other than `start`, or a row flow (`Row`, row
+  `Box`) with `align: center | end` — i.e. it asks to place its content along the canvas height;
+- the child has no explicit `height`;
+- never `Card`, `Grid`, `Layer` or `Scroll` (their content would stretch).
+
+A sole child with nothing to distribute keeps its content height, as before ADR-0841, so its background no longer
+spans the canvas. Tests: renderer-web `section-fill.test.tsx` (justify center/end/between on the Section, Card,
+Grid, start-justified Stack — failed with the first version), renderer-native parity case, Playwright
+`layout-bugs.spec.ts` (heading position and child height for each form, player and Studio preview).

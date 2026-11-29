@@ -26,6 +26,13 @@ containment and no focus restoration.
 3. **Modal layers wrap Tab.** `@/ui` `Sheet` wraps Tab / Shift+Tab between its first and last focusable element
    (the native `showModal()` already makes the page inert and restores focus on close). Renderer-web exports
    `trapTab`; the Gallery viewer uses it and returns focus to the control that opened it.
+4. **One Tab-stop definition (Q1 review).** The first selector knew only buttons, links and fields, so a Gallery
+   viewer showing a Video had Close as first and last stop: the `<video controls>` was unreachable and Tab from it
+   left the modal. Renderer-web `TABBABLE` / `tabbables(root)` list every sequentially focusable element (also
+   `audio[controls]`, `video[controls]`, `details > summary`, `iframe`, editing hosts, `tabindex ≥ 0`; minus
+   disabled, `tabindex < 0`, inert/hidden and — where the engine has `checkVisibility` — invisible ones). `trapTab`
+   uses it and pulls focus that is outside the layer back in; the site `Sheet` (navigation.tsx) now uses `trapTab`
+   instead of its own copy, and `@/ui` `Sheet` uses `tabbables`.
 
 ## Consequences
 

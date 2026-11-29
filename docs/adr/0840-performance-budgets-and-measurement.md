@@ -31,6 +31,15 @@ measured these; Next 16 stopped printing per-route sizes.
    bundle with the viewer's cookie and passes them to the client player (first entry only; the client re-checks
    every later site through the API). Feed LCP 3.38 → 2.70 s (throttled). Injected sources (`?sites=`, `?user=`)
    keep the client path; a failure falls back to it.
+5. **Priming revision (Q1 review).** (a) The prime is part of the /feed RSC payload, which the Next router cache
+   replays on Back/Forward; the remounted player rendered the primed site again without asking the API, so a site
+   made private meanwhile stayed visible. A prime now carries a `nonce` and `issuedAt`; the client uses a nonce once
+   per document and only within 60 s, otherwise it loads the feed through the API (access re-checked). (b) Every
+   server-side API call reached the API from the web server's address, so all anonymous viewers shared one `ip:`
+   rate-limit bucket and 110 anonymous /feed loads disabled priming and the standalone SSR for everyone. `serverApi`
+   forwards the edge proxy's `X-Forwarded-For`; the API honours it only from `WEBSTER_TRUSTED_PROXIES`, which in
+   deploy is the docker subnet of the web tier (web is reachable only through Caddy, which sets the header) and in
+   the a11y stack is loopback. Priming also has a 1.5 s server budget (`AbortSignal.timeout`).
 
 ## Consequences
 

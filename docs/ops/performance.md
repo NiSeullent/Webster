@@ -57,7 +57,11 @@ network throttling (the next page / site is preloaded per viewport.md V-10.1 / V
 Fix: **feed priming** (`src/player/feedPrime.ts`). The Feed page used to start with three serial client requests
 after hydration (getFeed → getPublicSite → bundle). The server component now fetches the first getFeed page, the
 first site and its bundle with the viewer's cookie (same access checks) while it renders; the client player starts
-from them (first entry only; later sites are fetched and re-checked by the API as before). Next-site preloading was
+from them (first entry only; later sites are fetched and re-checked by the API as before). A prime is used once
+per server render (nonce, ≤ 60 s old): a Back/Forward replay of the cached RSC payload re-asks the API. Server-side
+calls forward the client's `X-Forwarded-For` (honoured from `WEBSTER_TRUSTED_PROXIES` only), so priming consumes
+each viewer's own rate-limit budget — the same three reads the client used to make — instead of one bucket shared
+by every anonymous viewer (ADR-0840 §5). Next-site preloading was
 already implemented per V-10.4 (the next site is resolved, verified, decoded and instantiated when the last page
 becomes current); the transition numbers confirm it.
 

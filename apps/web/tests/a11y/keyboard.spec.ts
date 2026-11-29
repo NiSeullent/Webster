@@ -262,7 +262,7 @@ page home "Home" {
       Video(src: asset("clip.mp4"), alt: "Clip one")
       Video(src: asset("clip.mp4"), alt: "Clip two")
     }
-    Link(to: "https://example.com/after") { "After the gallery" }
+    Link(href: "https://example.com/after") { "After the gallery" }
   }
 }
 `,
