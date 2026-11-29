@@ -14,7 +14,7 @@ import {
   MenuSection,
   HoursTable,
 } from "@webster/ui/commerce"
-import design Forest from "@webster/themes/forest"
+import design Forest from "@webster/design/themes/forest"
 
 site {
   title: "Commerce blocks"

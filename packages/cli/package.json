@@ -24,7 +24,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs test",
+    "test": "vitest run",
     "typecheck": "node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit"
   },
   "dependencies": {
@@ -46,8 +46,8 @@
     "@webster/viewport": "workspace:*",
     "esbuild": "0.28.2",
     "fflate": "^0.8.2",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "^5.8.0",
     "vitest": "^3.2.0"
   }

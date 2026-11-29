@@ -1,10 +1,11 @@
 /**
  * Registers the official standard library with the compiler before any command analyses source: the ten design
- * themes of @webster/design under `@webster/themes/<name>` and `@webster/design/themes/<name>` (ADR-0451), the
+ * themes of @webster/design under `@webster/design/themes/<name>` (ADR-0800; the deprecated `@webster/themes/<name>`
+ * alias is resolved by the compiler itself), the
  * official templates and component libraries of @webster/templates under `@webster/templates/<id>` and
  * `@webster/ui/<id>` (A09), and the design font catalog (A07b). `@webster/base` is built into the compiler.
  */
-import { CATALOG_FAMILIES, THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
+import { CATALOG_FAMILIES, THEME_STDLIB } from '@webster/design';
 import { TEMPLATE_STDLIB } from '@webster/templates';
 import { listStdlib, registerFonts, registerStdlibModules, type FileKind } from '@webster/wview-lang';
 
@@ -15,7 +16,7 @@ export function registerOfficialStdlib(): void {
   done = true;
   const have = new Set(listStdlib());
   const map: Record<string, string | { source: string; kind: FileKind }> = {};
-  for (const [path, src] of Object.entries({ ...THEME_STDLIB, ...THEME_STDLIB_DESIGN_PATHS })) {
+  for (const [path, src] of Object.entries(THEME_STDLIB)) {
     if (!have.has(path)) map[path] = src;
   }
   for (const [path, e] of Object.entries(TEMPLATE_STDLIB)) {

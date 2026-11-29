@@ -9,7 +9,7 @@ import {
   HoursTable,
 } from "@webster/ui/commerce"
 import { ContactForm, SectionTitle } from "@webster/ui/content"
-import design Forest from "@webster/themes/forest"
+import design Forest from "@webster/design/themes/forest"
 
 // Shop — a small online store: hero with a featured product, the product grid with add-to-cart buttons, a
 // checkout bar, the maker's story and a contact form. Products come from the owner's business catalog

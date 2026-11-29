@@ -1,7 +1,7 @@
 webster 1.0
 
 import { EngageBar } from "@webster/ui/social"
-import design Pastel from "@webster/themes/pastel"
+import design Pastel from "@webster/design/themes/pastel"
 
 type Scene = { emoji: string, title: string, text: string }
 

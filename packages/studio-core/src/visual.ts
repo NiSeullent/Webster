@@ -192,7 +192,7 @@ export function setSiteKind(studio: Studio, path: string, kind: 'profile' | 'sto
   return studio.edit(path, 'Set site kind', (ast) => setSiteField(ast, 'kind', kind), 'visual', { select: false });
 }
 
-/** Switch the site design to a library theme: one `import design X from "@webster/themes/x"` + `site.design: X`. */
+/** Switch the site design to a library theme: one `import design X from "@webster/design/themes/x"` + `site.design: X`. */
 export function setDesign(studio: Studio, path: string, themeId: string): EditResult {
   const theme = themeChoices().find((t) => t.id === themeId);
   const f = studio.file(path)!;

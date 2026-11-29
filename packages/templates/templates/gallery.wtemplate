@@ -8,7 +8,7 @@ import {
   QuoteCard,
 } from "@webster/ui/content"
 import { ProfileActions, SocialRow, SocialLink } from "@webster/ui/social"
-import design Paper from "@webster/themes/paper"
+import design Paper from "@webster/design/themes/paper"
 
 type Work = {
   title: string,

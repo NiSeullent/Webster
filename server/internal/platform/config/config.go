@@ -72,9 +72,9 @@ type Config struct {
 	AIDailyQuota  int    // WEBSTER_AI_DAILY_QUOTA: suggestions per user per UTC day (default 50)
 	AIMaxAttempts int    // WEBSTER_AI_MAX_ATTEMPTS: generation + repair rounds per suggestion (default 3)
 	AITimeout     time.Duration
-	ExportTTL      time.Duration
-	DeletionGrace  time.Duration
-	SeedPassword   string
+	ExportTTL     time.Duration
+	DeletionGrace time.Duration
+	SeedPassword  string
 
 	// App association (share module, A08): /.well-known/apple-app-site-association and /.well-known/assetlinks.json.
 	IOSAppIDs         []string // WEBSTER_IOS_APP_IDS: "<TeamID>.<bundle id>", comma separated; empty = no AASA (404)

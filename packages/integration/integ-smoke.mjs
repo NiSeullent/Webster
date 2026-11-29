@@ -1,11 +1,11 @@
 import { compileProject, registerStdlibModules } from '@webster/wview-lang';
-import { THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
+import { THEME_STDLIB } from '@webster/design';
 import { readFileSync } from 'node:fs';
 import { createRuntime } from '@webster/runtime';
 import { WebsterPage } from '@webster/renderer-web';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-registerStdlibModules({ ...THEME_STDLIB, ...THEME_STDLIB_DESIGN_PATHS });
+registerStdlibModules(THEME_STDLIB);
 let fails = 0;
 for (const name of Object.keys(THEME_STDLIB)) {
   const theme = name.split('/').pop();

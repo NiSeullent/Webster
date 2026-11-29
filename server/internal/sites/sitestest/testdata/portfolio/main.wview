@@ -1,7 +1,7 @@
 webster 1.0
 
 import { Project, ProjectCard } from "./cards.wcomp"
-import design Ink from "@webster/themes/ink"
+import design Ink from "@webster/design/themes/ink"
 
 site {
   title: "Sample portfolio"

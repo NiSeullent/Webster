@@ -3,11 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { compileProject, registerStdlibModules } from '@webster/wview-lang';
-import { THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
+import { THEME_STDLIB } from '@webster/design';
 import { createRuntime } from '@webster/runtime';
 import { WebsterPage } from '@webster/renderer-web';
 
-registerStdlibModules({ ...THEME_STDLIB, ...THEME_STDLIB_DESIGN_PATHS });
+registerStdlibModules(THEME_STDLIB);
 
 const host: any = {
   invoke: async () => ({ ok: true }), navigatePage: async () => ({ ok: true }), openUrl: async () => ({ ok: true }),

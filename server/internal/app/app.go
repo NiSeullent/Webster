@@ -126,7 +126,6 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 
 	// Modules: construct (Provide), defaults, policy sources, Wire.
-	bootstrap.Register(d)
 	factories := opt.Factories
 	if factories == nil {
 		factories = Factories
@@ -169,7 +168,6 @@ func New(ctx context.Context, opt Options) (*App, error) {
 			}
 		}
 	}
-	bootstrap.Wire(d)
 
 	// HTTP.
 	a.Router = httpx.NewRouter(spec)

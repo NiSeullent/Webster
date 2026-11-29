@@ -14,7 +14,7 @@ function site(opts: { title: string; description: string; theme: string; design:
   const [p0, ...rest] = opts.pages;
   return `webster 1.0
 
-import design ${opts.design} from "@webster/themes/${opts.theme}"
+import design ${opts.design} from "@webster/design/themes/${opts.theme}"
 
 site {
   title: "${opts.title}"

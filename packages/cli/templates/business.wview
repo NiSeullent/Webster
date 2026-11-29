@@ -1,6 +1,6 @@
 webster 1.0
 
-import design Corporate from "@webster/themes/corporate"
+import design Corporate from "@webster/design/themes/corporate"
 
 site {
   title: "My business"

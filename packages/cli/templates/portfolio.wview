@@ -1,6 +1,6 @@
 webster 1.0
 
-import design Ink from "@webster/themes/ink"
+import design Ink from "@webster/design/themes/ink"
 
 site {
   title: "My portfolio"

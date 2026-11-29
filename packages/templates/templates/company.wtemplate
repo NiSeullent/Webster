@@ -16,7 +16,7 @@ import {
   ContactForm,
 } from "@webster/ui/content"
 import { ProfileActions, SocialRow, SocialLink } from "@webster/ui/social"
-import design Corporate from "@webster/themes/corporate"
+import design Corporate from "@webster/design/themes/corporate"
 
 // Company — a corporate site: mission hero with key figures, what we do, history, team, careers with an
 // application form (form id `apply`) and contact.

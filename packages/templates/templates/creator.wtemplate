@@ -16,7 +16,7 @@ import {
   EngageBar,
   FollowCard,
 } from "@webster/ui/social"
-import design Neon from "@webster/themes/neon"
+import design Neon from "@webster/design/themes/neon"
 
 type Release = {
   title: string,

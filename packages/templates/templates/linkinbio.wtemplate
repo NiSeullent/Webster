@@ -7,7 +7,7 @@ import {
   SocialLink,
   ProfileActions,
 } from "@webster/ui/social"
-import design Pop from "@webster/themes/pop"
+import design Pop from "@webster/design/themes/pop"
 
 type Drop = { title: string, text: string, href: url, label: string }
 

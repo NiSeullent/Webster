@@ -33,6 +33,7 @@ import (
 
 	"webster/server/internal/app"
 	"webster/server/internal/auth"
+	"webster/server/internal/compile"
 	"webster/server/internal/kernel"
 	"webster/server/internal/moderation"
 	"webster/server/internal/platform/bus"
@@ -54,6 +55,12 @@ var (
 //
 //	func TestMain(m *testing.M) { testkit.Main(m) }
 func Main(m *testing.M) {
+	if needsCLI.Load() && os.Getenv("WEBSTER_TEST_SKIP_SANDBOX") != "1" {
+		if err := compile.CheckCLI(compile.LocateCLI(os.Getenv("WEBSTER_WV_CLI"), "")); err != nil {
+			fmt.Fprintln(os.Stderr, "testkit:", err)
+			os.Exit(1)
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	name, err := createPackageDB(ctx, packageName())
 	cancel()
@@ -66,6 +73,13 @@ func Main(m *testing.M) {
 	dropDB(name)
 	os.Exit(code)
 }
+
+var needsCLI atomic.Bool
+
+// RequireCLI makes Main fail fast, before any test runs, when packages/cli/dist/wv.mjs is missing or older than the
+// sources it bundles (compile.CheckCLI). Packages that publish or compile sites call it from init (sitestest does,
+// so importing sitestest is enough). WEBSTER_TEST_SKIP_SANDBOX=1 disables the check together with the sandbox tests.
+func RequireCLI() { needsCLI.Store(true) }
 
 func packageName() string {
 	wd, _ := os.Getwd()

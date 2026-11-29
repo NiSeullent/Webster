@@ -121,7 +121,7 @@ export interface SimpleTemplate {
 
 const PROFILE = `webster 1.0
 
-import design Sunset from "@webster/themes/sunset"
+import design Sunset from "@webster/design/themes/sunset"
 
 site {
   // @field intro.title "Site title"
@@ -169,7 +169,7 @@ page about "About" {
 
 const PORTFOLIO = `webster 1.0
 
-import design Paper from "@webster/themes/paper"
+import design Paper from "@webster/design/themes/paper"
 
 site {
   // @field intro.title "Site title"
@@ -218,7 +218,7 @@ page work "Work" {
 
 const BUSINESS = `webster 1.0
 
-import design Corporate from "@webster/themes/corporate"
+import design Corporate from "@webster/design/themes/corporate"
 
 site {
   // @field intro.title "Business name"
@@ -294,7 +294,7 @@ page contact "Contact" {
 
 const STORY = `webster 1.0
 
-import design Pastel from "@webster/themes/pastel"
+import design Pastel from "@webster/design/themes/pastel"
 
 site {
   // @field intro.title "Story title"
@@ -338,7 +338,7 @@ page three "3" {
 
 const PAGE = `webster 1.0
 
-import design Ocean from "@webster/themes/ocean"
+import design Ocean from "@webster/design/themes/ocean"
 
 site {
   // @field intro.title "Site title"

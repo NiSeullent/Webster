@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -146,7 +147,7 @@ func (s *Sandbox) doInit() error {
 	}
 	s.node = node
 	if s.cfg.CLI == "" {
-		return errors.New("compile sandbox: wv CLI not found (set WEBSTER_WV_CLI to packages/cli/dist/wv.mjs; build it with `pnpm --filter @webster/cli build`)")
+		return errors.New("compile sandbox: wv CLI not found (set WEBSTER_WV_CLI to packages/cli/dist/wv.mjs; build it with `" + CLIBuildHint + "`)")
 	}
 	src, err := os.ReadFile(s.cfg.CLI)
 	if err != nil {
@@ -243,8 +244,9 @@ type execResult struct {
 	exitCode   int // -1 when killed by a signal
 	signal     syscall.Signal
 	overflow   bool // stdout exceeded the cap
-	timedOut   bool // wall-clock deadline
+	timedOut   bool // the sandbox killed the process group because the wall-clock deadline passed
 	cancelled  bool // caller cancelled
+	killedByUs bool // the process group was SIGKILLed by the sandbox (deadline, output cap or caller cancel)
 	cpuMs      int64
 	peakRSS    int64
 	durationMs int64
@@ -355,8 +357,10 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 		attr.GidMappingsEnableSetgroups = false
 	}
 	cmd.SysProcAttr = attr
+	var killedByUs atomic.Bool
 	cmd.Cancel = func() error {
 		if cmd.Process != nil {
+			killedByUs.Store(true)
 			return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		}
 		return nil
@@ -387,12 +391,44 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 			res.exitCode = ws.ExitStatus()
 		}
 	}
+	// Only a kill the sandbox itself sent counts as a wall-clock timeout: under load Wait can return after the
+	// deadline even though the kernel already killed the process for RLIMIT_CPU (ADR-0651 §classification).
+	res.killedByUs = killedByUs.Load()
 	if ctx.Err() != nil {
 		res.cancelled = true
-	} else if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+	} else if res.killedByUs && errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		res.timedOut = true
 	}
 	return res, nil
+}
+
+// cpuKilled reports whether the kernel ended the process for RLIMIT_CPU: SIGXCPU (soft limit), or a SIGKILL the
+// sandbox did not send (hard limit; prlimit/ulimit set soft = hard, so Linux sends SIGKILL) after the process used
+// at least 90 % of the CPU budget according to getrusage. The margin absorbs tick-based CPU accounting; the
+// classification depends on consumed CPU time and on who sent the signal, never on wall-clock time, so it is the
+// same on an idle and on a heavily loaded host.
+func (s *Sandbox) cpuKilled(r *execResult) bool {
+	if r.signal == syscall.SIGXCPU {
+		return true
+	}
+	return r.signal == syscall.SIGKILL && !r.killedByUs && r.cpuMs >= int64(s.cfg.CPUSeconds)*900
+}
+
+// killReason classifies a process that the sandbox limits ended: cancelled | output_too_large | cpu | timeout
+// ("" when no limit was hit). The CPU limit is checked before the wall clock so that a process the kernel killed
+// for CPU is never reported as a wall-clock timeout.
+func (s *Sandbox) killReason(r *execResult) string {
+	switch {
+	case r.cancelled:
+		return "cancelled"
+	case r.overflow || r.signal == syscall.SIGXFSZ:
+		return "output_too_large"
+	case s.cpuKilled(r):
+		return "cpu"
+	case r.timedOut:
+		return "timeout"
+	}
+	return ""
 }
 
 // StdinInput is the `wv compile --stdin-json` document (ADR-0650).
@@ -469,15 +505,15 @@ func (s *Sandbox) Compile(ctx context.Context, in StdinInput) (*RunResult, error
 		res.Diagnostics = append(res.Diagnostics, d...)
 		return res, nil
 	}
-	switch {
-	case r.cancelled:
+	switch reason := s.killReason(r); {
+	case reason == "cancelled":
 		return fail("cancelled")
-	case r.overflow || r.signal == syscall.SIGXFSZ:
+	case reason == "output_too_large":
 		return fail("output_too_large", sandboxDiag("WV5007", fmt.Sprintf("compiler output exceeds %d MiB", s.cfg.OutputCap>>20)))
-	case r.timedOut:
-		return fail("timeout", sandboxDiag("WV5009", fmt.Sprintf("compilation exceeded %d s", int(s.cfg.WallTimeout/time.Second))))
-	case r.signal == syscall.SIGXCPU || (r.signal == syscall.SIGKILL && r.cpuMs >= int64(s.cfg.CPUSeconds)*1000-50):
+	case reason == "cpu":
 		return fail("timeout", sandboxDiag("WV5009", fmt.Sprintf("compilation exceeded the %d s CPU limit", s.cfg.CPUSeconds)))
+	case reason == "timeout":
+		return fail("timeout", sandboxDiag("WV5009", fmt.Sprintf("compilation exceeded %d s", int(s.cfg.WallTimeout/time.Second))))
 	case isOOM(r.stderr) && r.exitCode != 0 && r.exitCode != 1:
 		return fail("memory", sandboxDiag("WV0001", fmt.Sprintf("internal compiler error: the compiler exceeded its memory limit (%d MiB)", s.cfg.AddressSpace>>20)))
 	}

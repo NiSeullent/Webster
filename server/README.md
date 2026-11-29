@@ -12,10 +12,10 @@ internal/
   platform/         config, db (+migration runner), httpx, bus, cache, ratelimit, idempotency, audit, storage, search,
                     scheduler, health, ids, clock, logx, reqctx, pdata, types
   kernel/           Module contract, Deps, typed registry, hooks (provisioners, exporters, erasers), seeding
-  policy/           every access decision (+ pgsource: default relation source)
+  policy/           every access decision (relation source provided by social)
   adapters/         push (noop, log), payment (noop, log, fake)
   app/              assembly; registry.go = THE module list
-  bootstrap/        transitional defaults for Stage-B contracts (ADR-0502)
+  bootstrap/        remaining transitional defaults (dm.ShareTargets, notify.FollowerSource; ADR-0502)
   auth users media privacy moderation     Stage-A modules
   seed/ testkit/ archtest/                 demo data, test kit, boundary lint
 ```
@@ -142,9 +142,14 @@ func (m *Module) Jobs() []scheduler.Job     { return nil }
 ## Publishing sites in tests (A07, `internal/sites/sitestest`)
 
 Sites are published through the **real** API and the real sandboxed compiler — never by inserting rows. Build the
-compiler once: `pnpm --filter @webster/cli build` (writes `packages/cli/dist/wv.mjs`; found automatically upwards from
-the test's working directory, or set `WEBSTER_WV_CLI`). The sandbox needs `node` ≥ 22 and preferably `prlimit`
-(ADR-0651).
+compiler first: `pnpm turbo run build --filter=@webster/cli` (builds the workspace packages it bundles, then writes
+`packages/cli/dist/wv.mjs` and `dist/wv.sources.json`; found automatically upwards from the test's working directory,
+or set `WEBSTER_WV_CLI`). The sandbox needs `node` ≥ 22 and preferably `prlimit` (ADR-0651). Templates, stdlib and
+themes are compiled into wv.mjs, so a stale bundle would publish old output: every test binary that imports
+`sitestest` (or calls `testkit.RequireCLI()`) and the compile sandbox tests fail fast, before any test runs, when
+wv.mjs is missing or older than a source file of `packages/cli` or of any workspace package it depends on
+(`compile.CheckCLI`; files merely touched — same SHA-256 as recorded in `wv.sources.json` — do not count).
+`WEBSTER_TEST_SKIP_SANDBOX=1` disables the check together with the sandbox tests.
 
 ```go
 import "webster/server/internal/sites/sitestest"

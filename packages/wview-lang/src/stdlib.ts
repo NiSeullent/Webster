@@ -3,7 +3,7 @@
  * (design.md D-4.17).
  *
  * The compiler ships `@webster/base` (stdlib/base.wdesign). Other packages add their modules at integration time
- * without touching compiler code: `registerStdlib('@webster/themes/sunset', source)` or by importing their generated
+ * without touching compiler code: `registerStdlib('@webster/design/themes/sunset', source)` or by importing their generated
  * map and calling `registerStdlibModules(map)`. Registered modules are versioned with the compiler and never fetched
  * from the network.
  */

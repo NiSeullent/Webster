@@ -15,7 +15,7 @@ It is NOT JSX/HTML: no JavaScript, no raw HTML, no network access, no CSS.
 ```wview
 webster 1.0
 
-import design Sunset from "@webster/themes/sunset"
+import design Sunset from "@webster/design/themes/sunset"
 
 site {
   title: "Jane Doe"
@@ -83,7 +83,7 @@ page work "Work" {
 
 ## Design themes (import exactly like this)
 
-`import design Sunset from "@webster/themes/sunset"` — available: sunset (Sunset), ink (Ink), neon (Neon), forest
+`import design Sunset from "@webster/design/themes/sunset"` — available: sunset (Sunset), ink (Ink), neon (Neon), forest
 (Forest), paper (Paper), pop (Pop), corporate (Corporate), pastel (Pastel), noir (Noir), ocean (Ocean).
 
 ## Rules the compiler enforces (your output is rejected otherwise)

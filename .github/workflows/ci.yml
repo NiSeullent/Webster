@@ -12,13 +12,17 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  GOTOOLCHAIN: local
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
 jobs:
   go:
-    name: Go (vet, boundaries, tests against real services)
+    name: Go (gofmt, vet, boundaries, tests against real services)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
-      GOTOOLCHAIN: local
       # Test resources are prefixed with the namespace (databases webster_ci_*, streams CI_*, bucket webster-cit*).
       WEBSTER_NAMESPACE: ci
     steps:
@@ -40,14 +44,18 @@ jobs:
           done
           echo "SeaweedFS S3 did not come up" >&2; exit 1
       # The compile module's tests and every test that publishes a site run the real sandboxed compiler
-      # (packages/cli/dist/wv.mjs, ADR-0651).
+      # (packages/cli/dist/wv.mjs, ADR-0651). It MUST be built before `go test`: testkit fails fast when wv.mjs is
+      # missing or older than its sources (compile.CheckCLI, integration backlog #2).
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: pnpm
-      - name: Build the wv compiler CLI
-        run: pnpm install --frozen-lockfile && pnpm --filter @webster/cli... build
+      - name: Install prlimit for the compile sandbox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq util-linux
+      - run: pnpm install --frozen-lockfile
+      - name: Build the wv compiler CLI (and the workspace packages it bundles)
+        run: pnpm turbo run build --filter=@webster/cli
       - name: gofmt
         working-directory: server
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
@@ -56,7 +64,7 @@ jobs:
         run: go vet ./...
       - name: go test
         working-directory: server
-        run: go test -count=1 -timeout 20m ./...
+        run: go test -count=1 -timeout 30m ./...
       - name: Infrastructure logs (on failure)
         if: failure()
         run: docker compose -f deploy/docker-compose.dev.yml logs --tail=200
@@ -64,7 +72,7 @@ jobs:
   node:
     name: TypeScript (build, typecheck, test via Turborepo)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,14 +81,26 @@ jobs:
           node-version: "22"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm test
+      - name: One React / one React Native in the lockfile (integration backlog #1)
+        run: |
+          for p in react react-dom react-native react-test-renderer '@types/react' '@types/react-dom'; do
+            # packages: and snapshots: both list each version; count distinct versions.
+            v=$(grep -oE "^  '?${p}@[0-9][^:(']*" pnpm-lock.yaml | sed -E "s/^  '?//" | sort -u)
+            echo "$p: $(echo $v)"
+            [ "$(echo "$v" | grep -c .)" -le 1 ] || { echo "::error::several versions of $p in pnpm-lock.yaml"; exit 1; }
+          done
+      - name: build, typecheck, test
+        # The web app is built with a placeholder API origin (rewrites are resolved at build time); the E2E jobs
+        # rebuild it with the origin of their API.
+        run: pnpm turbo run build typecheck test --concurrency=3
+        env:
+          WEBSTER_API_ORIGIN: http://localhost:18000
+      - name: Mobile bundle (Expo export, Android)
+        run: pnpm --filter @webster/mobile export:android
 
   conformance:
     name: Language conformance suite
     runs-on: ubuntu-24.04
-    needs: node
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -90,14 +110,10 @@ jobs:
           node-version: "22"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run conformance (packages/conformance, A01/A10)
-        run: |
-          if [ ! -d packages/conformance ]; then
-            echo "::warning::packages/conformance does not exist yet (A01) — nothing to run"
-            exit 0
-          fi
-          pnpm turbo run build --filter=@webster/conformance...
-          pnpm conformance
+      - name: Build the compiler and its dependencies
+        run: pnpm turbo run build --filter=@webster/conformance...
+      - name: Run conformance (packages/conformance)
+        run: pnpm conformance
 
   docker:
     name: Container images (build only)
@@ -119,7 +135,6 @@ jobs:
           cp deploy/.env.example deploy/.env
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q
       - name: Build web image
-        if: hashFiles('apps/web/package.json') != ''
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -127,13 +142,96 @@ jobs:
           push: false
           tags: webster/web:ci
 
-  e2e:
-    # TODO-A10: end-to-end tests (Playwright against the compose stack) are owned by Agent 10 and NOT implemented.
-    # This job is a placeholder and is skipped; it must not be read as passing E2E coverage.
-    name: E2E (TODO-A10 — not implemented)
+  e2e-stub:
+    name: E2E smoke (Playwright, web against the OpenAPI-validating stub API)
     runs-on: ubuntu-24.04
-    if: ${{ false }}
-    needs: [go, node, docker]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: echo "TODO-A10: start deploy/docker-compose.yml, seed, run Playwright" && exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium for Playwright
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium
+          echo "PW_CHROMIUM=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Build the web app's workspace dependencies
+        run: pnpm turbo run build --filter=@webster/web^...
+      - name: Smoke suite (apps/web/tests/e2e; builds against the stub on :19080, next start on :13008)
+        run: pnpm --filter @webster/web test:e2e
+      - name: Playwright report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-stub-report
+          path: apps/web/playwright-report
+          if-no-files-found: ignore
+
+  e2e-real:
+    name: E2E full stack (${{ matrix.suite }}) — real Go API, sandboxed compiler, infra, Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: [go, node]
+    strategy:
+      fail-fast: false
+      matrix:
+        # real: player/share/deep links on mobile/tablet/desktop (A08b); a05: social/feed/explore; a06: DM/realtime/
+        # notifications/guestbook; studio: Studio edit → compile → publish (A07b); a09: commerce + marketplace.
+        suite: [real, a05, a06, studio, a09]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: server/go.sum
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Client tools (psql/createdb, redis-cli, prlimit)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client redis-tools util-linux
+      - name: Start infrastructure
+        run: docker compose -f deploy/docker-compose.dev.yml up -d --wait --wait-timeout 180
+      - name: Wait for object storage
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/ || true)
+            [ "$code" != "000" ] && exit 0
+            sleep 2
+          done
+          echo "SeaweedFS S3 did not come up" >&2; exit 1
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium for Playwright
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium
+          echo "PW_CHROMIUM=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Build the CLI and the web app's workspace dependencies
+        run: pnpm turbo run build --filter=@webster/cli --filter=@webster/web^...
+      - name: Build the server
+        working-directory: server
+        run: go build -o "$RUNNER_TEMP/webster" ./cmd/webster
+      - name: Run the ${{ matrix.suite }} suite (builds the web app against its API origin)
+        run: bash apps/web/tests/ci/e2e-suite.sh "${{ matrix.suite }}"
+        env:
+          WEBSTER_SERVER_BIN: ${{ runner.temp }}/webster
+          E2E_LOGS: ${{ runner.temp }}/e2e-logs
+      - name: Logs and screenshots (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-${{ matrix.suite }}
+          path: |
+            ${{ runner.temp }}/e2e-logs
+            apps/web/tests/studio/.logs
+            apps/web/tests/screenshots
+            apps/web/playwright-report
+          if-no-files-found: ignore
+      - name: Infrastructure logs (on failure)
+        if: failure()
+        run: docker compose -f deploy/docker-compose.dev.yml logs --tail=200

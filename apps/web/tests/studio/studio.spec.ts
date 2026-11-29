@@ -81,7 +81,7 @@ test('Studio: Simple → Visual → Code → AI → version → publish', async 
   await mode(page, 'Code');
   const code = page.locator('.cm-content');
   await expect(code).toContainText('Button(label: "Order now"');
-  await expect(code).toContainText('import design Ocean from "@webster/themes/ocean"');
+  await expect(code).toContainText('import design Ocean from "@webster/design/themes/ocean"');
 
   // edit code: Busan → Seoul (double-click selects the word)
   await page.locator('.cm-line', { hasText: 'Fresh coffee in Busan' }).first().click();

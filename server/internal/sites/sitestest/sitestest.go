@@ -1,6 +1,7 @@
 // Package sitestest publishes sites in integration tests of any module through the REAL API: create the project,
 // put the files, save a version and publish it with explicit confirmation — which runs the real sandboxed compile
-// (`node packages/cli/dist/wv.mjs compile`). Build the CLI once first: `pnpm --filter @webster/cli build`.
+// (`node packages/cli/dist/wv.mjs compile`). Build the CLI first: `pnpm turbo run build --filter=@webster/cli`
+// (importing this package makes testkit.Main fail fast when wv.mjs is missing or stale: compile.CheckCLI).
 //
 //	func TestMain(m *testing.M) { testkit.Main(m) }
 //
@@ -38,6 +39,7 @@ import (
 // are binary. Importing sitestest registers the media type so those responses validate as files.
 func init() {
 	openapi3filter.RegisterBodyDecoder(compile.BundleContentType, openapi3filter.FileBodyDecoder)
+	testkit.RequireCLI() // publishing runs the real compiler: fail fast when wv.mjs is missing or stale
 }
 
 //go:embed testdata

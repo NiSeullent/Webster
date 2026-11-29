@@ -1,11 +1,11 @@
 /**
- * Readability and contrast checks on resolved tables (design.md §7). Pure functions shared by the
- * resolver, Studio and the theme-library tests.
+ * Contrast evaluation on resolved tables (design.md §7.2) — runtime utilities for Studio and the theme-library
+ * tests. The WV40xx design diagnostics themselves are reported only by the compiler (@webster/wview-lang), which owns
+ * design resolution (integration backlog #4).
  */
-import type { DesignModeKey, TypographyRecord, WirTokenTable } from '@webster/wir';
-import { BLACK, WHITE, compositeOver, contrastRatio, formatHex, formatRatio, parseHex, type Rgba } from '../color.js';
-import { diag, type DesignDiagnostic } from './diagnostics.js';
-import { isColorValue } from '../tables.js';
+import type { DesignModeKey, WirTokenTable } from '@webster/wir';
+import { BLACK, WHITE, compositeOver, contrastRatio, formatHex, parseHex, type Rgba } from './color.js';
+import { isColorValue } from './tables.js';
 
 export const SURFACES = ['surface', 'surfaceAlt', 'surfaceRaised'] as const;
 
@@ -103,24 +103,6 @@ export function evaluateContrast(table: WirTokenTable, modeKey: DesignModeKey): 
   return results;
 }
 
-/** WV4020 / WV4021 / WV4022 for one table, messages per D-7.2. */
-export function contrastDiagnostics(table: WirTokenTable, modeKey: DesignModeKey): DesignDiagnostic[] {
-  const out: DesignDiagnostic[] = [];
-  for (const r of evaluateContrast(table, modeKey)) {
-    const head = `[${modeKey}] color.${r.fg} ${r.fgHex} on color.${r.bg} ${r.bgHex}: ${formatRatio(r.ratio)}:1`;
-    if (r.kind === 'nonText') {
-      if (r.ratio < 3) out.push(diag('WV4022', `${head} < 3:1 (non-text)`));
-    } else if (r.ratio < 3) {
-      out.push(diag('WV4021', `${head} < 3:1`));
-    } else if (r.ratio < 4.5) {
-      out.push(diag('WV4020', `${head} < 4.5:1`));
-    } else if (r.required === 7 && r.ratio < 7) {
-      out.push(diag('WV4020', `${head} < 7:1 (AAA, highContrast content pair)`));
-    }
-  }
-  return out;
-}
-
 export type TypeRole = 'heading' | 'body' | 'ui';
 
 const BASE_ROLES: Record<string, TypeRole> = {
@@ -144,40 +126,4 @@ export function typeRole(name: string): TypeRole {
   if (/^h[0-9]/.test(name) || name === 'display' || name === 'title') return 'heading';
   if (['label', 'caption', 'overline', 'badge'].includes(name) || name.endsWith('Label')) return 'ui';
   return 'body';
-}
-
-/** WV4030–WV4034 for one table (design.md §7.1). */
-export function readabilityDiagnostics(table: WirTokenTable, modeKey: DesignModeKey): DesignDiagnostic[] {
-  const out: DesignDiagnostic[] = [];
-  for (const key of Object.keys(table).sort()) {
-    if (!key.startsWith('type.')) continue;
-    const rec = table[key] as TypographyRecord;
-    const name = key.slice(5);
-    const role = typeRole(name);
-    const size = rec.size.value;
-    if (size < 10) out.push(diag('WV4032', `[${modeKey}] ${key} size ${size}px is below the 10px minimum`));
-    else if (size < 12) out.push(diag('WV4031', `[${modeKey}] ${key} size ${size}px is below 12px`));
-    else if (role === 'body' && size < 14) out.push(diag('WV4030', `[${modeKey}] body text ${key} size ${size}px is below 14px`));
-    if (rec.line < 1) out.push(diag('WV4034', `[${modeKey}] ${key} line-height ${rec.line} is below 1.0`));
-    else if (role === 'body' && rec.line < 1.3) out.push(diag('WV4033', `[${modeKey}] body text ${key} line-height ${rec.line} is below 1.3`));
-  }
-  return out;
-}
-
-/** Runs all §7 checks on every emitted table. Messages that repeat across keys are kept per key. */
-export function checkDesignTables(tables: Partial<Record<DesignModeKey, WirTokenTable>>): DesignDiagnostic[] {
-  const out: DesignDiagnostic[] = [];
-  const readSeen = new Set<string>();
-  for (const k of Object.keys(tables) as DesignModeKey[]) {
-    const t = tables[k]!;
-    out.push(...contrastDiagnostics(t, k));
-    for (const d of readabilityDiagnostics(t, k)) {
-      // type tokens rarely differ per key; report each distinct finding once
-      const id = d.code + d.message.replace(/^\[[^\]]+\] /, '');
-      if (readSeen.has(id)) continue;
-      readSeen.add(id);
-      out.push(d);
-    }
-  }
-  return out;
 }

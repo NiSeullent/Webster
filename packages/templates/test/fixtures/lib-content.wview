@@ -18,7 +18,7 @@ import {
   ContactCard,
   ContactForm,
 } from "@webster/ui/content"
-import design Corporate from "@webster/themes/corporate"
+import design Corporate from "@webster/design/themes/corporate"
 
 site {
   title: "Content blocks"
