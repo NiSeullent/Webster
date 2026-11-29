@@ -1,7 +1,7 @@
 {
   "name": "@webster/cli",
   "version": "1.0.0",
-  "description": "wv: the Webster View command line (check, fmt, compile, bundle verify/inspect, init, explain)",
+  "description": "wv: the Webster View command line (check, fmt, compile, bundle verify/inspect, init, explain, preview, lsp, login, publish)",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
@@ -17,24 +17,37 @@
     },
     "./wv.mjs": "./dist/wv.mjs"
   },
-  "files": ["dist", "templates"],
+  "files": [
+    "dist",
+    "templates"
+  ],
   "sideEffects": false,
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs test",
-    "typecheck": "node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit"
+    "typecheck": "node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit"
   },
   "dependencies": {
     "@webster/components": "workspace:*",
     "@webster/design": "workspace:*",
     "@webster/templates": "workspace:*",
+    "@webster/lsp": "workspace:*",
+    "@webster/sdk": "workspace:*",
     "@webster/wir": "workspace:*",
     "@webster/wview-lang": "workspace:*"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.15.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@webster/renderer-web": "workspace:*",
+    "@webster/runtime": "workspace:*",
+    "@webster/viewport": "workspace:*",
     "esbuild": "0.28.2",
     "fflate": "^0.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^5.8.0",
     "vitest": "^3.2.0"
   }

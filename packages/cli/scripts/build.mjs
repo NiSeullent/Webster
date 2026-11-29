@@ -5,6 +5,7 @@
 // then, when given as extra arguments, the type check and the test suite (they execute dist/wv.mjs).
 import { execSync } from 'node:child_process';
 import { chmodSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -36,5 +37,33 @@ await build({
 });
 chmodSync(outfile, 0o755);
 console.log(`dist/wv.mjs ${statSync(outfile).size} bytes`);
-if (extra.has('typecheck')) run('node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit');
+
+// 4. `wv preview` browser client: one ES module with React, the runtime, renderer-web, the viewport engine and the
+//    SDK's PlatformHost. Every `react`/`react-dom` import resolves to this package's copy (the workspace packages
+//    carry their own dev copies for tests; two Reacts in one page would break hooks).
+const req = createRequire(join(root, 'package.json'));
+const oneReact = {
+  name: 'one-react',
+  setup(b) {
+    b.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, (args) => ({ path: req.resolve(args.path) }));
+  },
+};
+const client = join(root, 'dist', 'preview-client.js');
+await build({
+  entryPoints: [join(root, 'src', 'preview', 'client.tsx')],
+  outfile: client,
+  bundle: true,
+  platform: 'browser',
+  format: 'esm',
+  target: 'es2022',
+  jsx: 'automatic',
+  minify: true,
+  conditions: ['import', 'browser'],
+  define: { 'process.env.NODE_ENV': '"production"' },
+  plugins: [oneReact],
+  legalComments: 'none',
+  logLevel: 'warning',
+});
+console.log(`dist/preview-client.js ${statSync(client).size} bytes`);
+if (extra.has('typecheck')) run('node scripts/gen-templates.mjs --check && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit');
 if (extra.has('test')) run('vitest run');

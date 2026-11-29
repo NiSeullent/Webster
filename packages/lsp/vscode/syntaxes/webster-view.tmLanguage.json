@@ -1,0 +1,97 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Webster View",
+  "scopeName": "source.webster-view",
+  "fileTypes": ["wview", "wcomp", "wdesign", "wtemplate"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#header" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#colors" },
+    { "include": "#tokens" },
+    { "include": "#keywords" },
+    { "include": "#declarations" },
+    { "include": "#components" },
+    { "include": "#arguments" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.webster-view", "match": "//.*$" },
+        { "name": "comment.block.webster-view", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "header": {
+      "match": "^\\s*(webster)\\s+([0-9]+\\.[0-9]+)",
+      "captures": {
+        "1": { "name": "keyword.other.header.webster-view" },
+        "2": { "name": "constant.numeric.version.webster-view" }
+      }
+    },
+    "strings": {
+      "name": "string.quoted.double.webster-view",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.webster-view", "match": "\\\\(?:[ntr\"\\\\{}]|u\\{[0-9A-Fa-f]{1,6}\\})" },
+        {
+          "name": "meta.interpolation.webster-view",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.webster-view" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.webster-view" } },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.webster-view",
+      "match": "\\b(?:0|[1-9][0-9_]*)(?:\\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9]+)?(?:px|%|vw|vh|svh|fr|em|ms|s|deg)?\\b"
+    },
+    "colors": {
+      "name": "constant.other.color.webster-view",
+      "match": "#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})\\b"
+    },
+    "tokens": {
+      "patterns": [
+        { "name": "variable.language.ambient.webster-view", "match": "\\$(?:event|result|viewer|site)\\b" },
+        { "name": "variable.other.constant.token.webster-view", "match": "\\$(?:color|space|radius|size|font|type|shadow|motion|opacity|z)\\.[A-Za-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "constant.language.webster-view", "match": "\\b(?:true|false|none)\\b" },
+        { "name": "keyword.control.webster-view", "match": "\\b(?:if|else|for|in|key|index|on|bind)\\b" },
+        { "name": "keyword.other.import.webster-view", "match": "\\b(?:import|from|as)\\b" },
+        { "name": "keyword.other.statement.webster-view", "match": "\\b(?:set|toggle|append|remove|navigate|open|share|copy|toast|emit|call|invoke|to|at|tone)\\b" },
+        { "name": "invalid.illegal.reserved.webster-view", "match": "\\b(?:let|fn|var|return|while|match|null|this|self|export|async|await)\\b" }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(page|component|action|event|slot|fill|template|design|type|const)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.webster-view" },
+            "2": { "name": "entity.name.function.webster-view" }
+          }
+        },
+        { "name": "storage.type.webster-view", "match": "\\b(?:site|state|mode|extends)\\b" }
+      ]
+    },
+    "components": {
+      "name": "entity.name.type.component.webster-view",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    },
+    "arguments": {
+      "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=:(?!:))",
+      "captures": { "1": { "name": "variable.parameter.argument.webster-view" } }
+    },
+    "operators": {
+      "name": "keyword.operator.webster-view",
+      "match": "\\?\\.|\\?\\?|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!?|]"
+    }
+  }
+}

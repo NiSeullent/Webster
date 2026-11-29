@@ -1,0 +1,69 @@
+{
+  "name": "webster-view",
+  "displayName": "Webster View",
+  "description": "Webster View language support (.wview, .wcomp, .wdesign, .wtemplate): highlighting and the Webster language server (diagnostics, completion, hover, definition, references, symbols, signature help, rename, formatting).",
+  "version": "1.0.0",
+  "publisher": "webster",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:webster-view"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "webster-view",
+        "aliases": [
+          "Webster View",
+          "wview"
+        ],
+        "extensions": [
+          ".wview",
+          ".wcomp",
+          ".wdesign",
+          ".wtemplate"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "webster-view",
+        "scopeName": "source.webster-view",
+        "path": "./syntaxes/webster-view.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Webster View",
+      "properties": {
+        "websterView.server.command": {
+          "type": "string",
+          "default": "wv",
+          "description": "Command that starts the language server (`wv lsp`). Use `node` with `websterView.server.args` to point at a checkout."
+        },
+        "websterView.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "lsp"
+          ],
+          "description": "Arguments of the server command."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

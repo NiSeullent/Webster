@@ -23,6 +23,7 @@ import { formatDiagnostic, hasErrors, joinPath, summarize } from './diagfmt.js';
 import { expandSourceFiles, loadTarget, selectEntry, UsageError, type LoadedDir } from './project.js';
 import { registerOfficialStdlib } from './stdlib.js';
 import { TEMPLATES } from './templates.generated.js';
+import type { SiteKind, Visibility } from './remote.js';
 
 export const CLI_VERSION = '1.0.0';
 
@@ -73,6 +74,13 @@ Usage:
                                                            business, story, and the official templates: shop, cafe, …)
   wv init --list                                           list the starters
   wv explain <code> [--json]                               explain a diagnostic code (e.g. WV4101)
+  wv preview [dir] [--port 19070] [--host 127.0.0.1]       local preview server (runtime + viewport, live reload)
+  wv lsp [--stdio]                                         Webster View language server on stdio
+  wv login --server <url> (--login <email|handle> --password-stdin | --token <wst_…>)
+  wv logout
+  wv publish [dir] [--site <sit_…>] [--create] [--title <t>] [--message <m>]
+        [--visibility public|unlisted|followers|friends|private] [--confirm] [--json]
+                                                           sync files, save a version, publish (asks for confirmation)
   wv version [--json]
 
 Exit codes: 0 ok, 1 diagnostics with errors (or verification failed), 2 usage, 3 internal error.
@@ -107,6 +115,16 @@ export async function main(argv: readonly string[], io: Io = processIo()): Promi
         return init(rest, io);
       case 'explain':
         return explain(rest, io);
+      case 'preview':
+        return await preview(rest, io);
+      case 'lsp':
+        return await lsp(rest, io);
+      case 'login':
+        return await login(rest, io);
+      case 'logout':
+        return await logout(rest, io);
+      case 'publish':
+        return await publish(rest, io);
       default:
         throw new UsageError(`unknown command "${cmd}"`);
     }
@@ -540,4 +558,179 @@ function init(argv: readonly string[], io: Io): ExitCode {
   if (!existsSync(gi)) writeFileSync(gi, 'dist/\n');
   io.out(`created ${main} (template ${name})\n\nNext:\n  wv check ${dir}\n  wv compile ${dir}\n`);
   return EXIT.ok;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// preview / lsp
+// ---------------------------------------------------------------------------------------------------------------
+
+async function preview(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, { value: ['port', 'host', 'entry'] });
+  if (helpOnly(p, io)) return EXIT.ok;
+  if (p.positional.length > 1) throw new UsageError('usage: wv preview [dir] [--port <n>] [--host <addr>]');
+  const port = Number(str(p, 'port') ?? 19070);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be 0–65535');
+  const dir = p.positional[0] ?? '.';
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new UsageError(`${dir} is not a directory`);
+  const { startPreview } = await import('./preview/server.js');
+  const entry = str(p, 'entry');
+  const srv = await startPreview({ dir, port, host: str(p, 'host') ?? '127.0.0.1', ...(entry ? { entry } : {}), log: (m) => io.err(`${m}\n`) });
+  io.out(`wv preview: ${srv.url} (Ctrl+C to stop)\n`);
+  await new Promise<void>((resolveStop) => {
+    const stop = () => {
+      void srv.close().then(() => resolveStop());
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  return EXIT.ok;
+}
+
+async function lsp(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, { bool: ['stdio'], value: ['clientProcessId'] });
+  if (helpOnly(p, io)) return EXIT.ok;
+  const { startServer } = await import('@webster/lsp');
+  return await new Promise<ExitCode>((done) => {
+    startServer({
+      input: process.stdin,
+      output: process.stdout,
+      log: (m) => io.err(`[wv lsp] ${m}\n`),
+      onExit: (code) => {
+        // release stdin so the process ends once stdout is flushed (LSP `exit`)
+        process.stdin.destroy();
+        done(code === 0 ? EXIT.ok : EXIT.usage);
+      },
+    });
+    process.stdin.on('end', () => done(EXIT.ok));
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// login / logout / publish
+// ---------------------------------------------------------------------------------------------------------------
+
+async function login(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, { bool: ['password-stdin', 'json'], value: ['server', 'login', 'token'] });
+  if (helpOnly(p, io)) return EXIT.ok;
+  // Loaded lazily: the SDK touches Node's fetch/undici, which needs WebAssembly — unavailable under the compile
+  // sandbox's --jitless (ADR-0651). Commands the sandbox runs must never load it.
+  const { client, describeError, normalizeServer, writeCredentials } = await import('./remote.js');
+  const server = normalizeServer(str(p, 'server') ?? process.env.WEBSTER_SERVER ?? 'http://localhost:18000');
+  let token = str(p, 'token');
+  let user: { id: string; handle: string };
+  try {
+    if (token) {
+      const me = await client(server, token).call('getMe');
+      user = { id: me.id, handle: me.handle };
+    } else {
+      const who = str(p, 'login');
+      if (!who) throw new UsageError('wv login needs --login <email|handle> with --password-stdin, or --token <wst_…>');
+      if (!has(p, 'password-stdin')) throw new UsageError('pass the password on stdin with --password-stdin (it is never accepted as an argument)');
+      const password = (await io.readStdin()).replace(/\r?\n$/, '');
+      if (!password) throw new UsageError('empty password on stdin');
+      const r = await client(server).call('login', { body: { login: who, password, client_kind: 'cli' } });
+      token = r.token;
+      user = { id: r.user.id, handle: r.user.handle };
+    }
+  } catch (e) {
+    if (e instanceof UsageError) throw e;
+    io.err(`wv login: ${describeError(e)}\n`);
+    return EXIT.diagnostics;
+  }
+  const path = writeCredentials({ server, token: token!, user, savedAt: new Date().toISOString() });
+  if (has(p, 'json')) io.out(JSON.stringify({ ok: true, server, user, credentials: path }) + '\n');
+  else io.out(`logged in to ${server} as @${user.handle} (credentials: ${path})\n`);
+  return EXIT.ok;
+}
+
+async function logout(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, {});
+  if (helpOnly(p, io)) return EXIT.ok;
+  const { removeCredentials } = await import('./remote.js');
+  io.out(removeCredentials() ? 'logged out\n' : 'not logged in\n');
+  return EXIT.ok;
+}
+
+const VISIBILITIES = ['public', 'unlisted', 'followers', 'friends', 'private'] as const;
+const KINDS = ['profile', 'story', 'portfolio', 'business', 'page'] as const;
+
+async function publish(argv: readonly string[], io: Io): Promise<ExitCode> {
+  const p = parseArgs(argv, { bool: ['confirm', 'create', 'json'], value: ['site', 'title', 'message', 'visibility', 'server', 'entry'] });
+  if (helpOnly(p, io)) return EXIT.ok;
+  const { client, confirmTty, describeError, normalizeServer, readCredentials, readLink, syncFiles, writeLink } = await import('./remote.js');
+  if (p.positional.length > 1) throw new UsageError('usage: wv publish [dir]');
+  const dir = p.positional[0] ?? '.';
+  const visibility = str(p, 'visibility') as Visibility | undefined;
+  if (visibility && !(VISIBILITIES as readonly string[]).includes(visibility)) throw new UsageError(`--visibility must be one of ${VISIBILITIES.join(', ')}`);
+  const creds = readCredentials();
+  if (!creds) throw new UsageError('not logged in: run `wv login --server <url> …` first');
+  const server = str(p, 'server') ? normalizeServer(str(p, 'server')!) : creds.server;
+  const color = useColor(p, io);
+  const json = has(p, 'json');
+  const say = (s: string) => {
+    if (!json) io.err(s + '\n');
+  };
+
+  // 1. local check (never upload a project that does not compile)
+  registerOfficialStdlib();
+  const proj = loadTarget(dir, str(p, 'entry'));
+  const a = analyzeProject({ files: proj.files, entry: proj.entry });
+  if (hasErrors(a.diagnostics)) {
+    printDiagnostics(io, a.diagnostics, proj.files, proj.root, color);
+    io.err(`wv publish: ${joinPath(proj.root, proj.entry)} has errors; nothing was published\n`);
+    return EXIT.diagnostics;
+  }
+  const title = str(p, 'title') ?? a.wir?.site.title ?? 'Untitled';
+  const kind = (a.wir?.site.kind ?? 'page') as SiteKind;
+  if (!(KINDS as readonly string[]).includes(kind)) throw new UsageError(`unsupported site kind ${kind}`);
+
+  // 2. which site
+  const linkDir = proj.root || dir;
+  const link = readLink(linkDir);
+  let siteId = str(p, 'site') ?? (link && link.server === server ? link.siteId : undefined);
+  if (!siteId && !has(p, 'create')) throw new UsageError('no site: pass --site <sit_…>, or --create to create one (the id is saved in .webster.json)');
+  const api = client(server, creds.token);
+  let siteTitle = title;
+  let currentVisibility: Visibility = 'private';
+  try {
+    if (siteId) {
+      const s = await api.call('getStudioSite', { path: { siteId } });
+      siteTitle = s.title;
+      currentVisibility = s.visibility;
+    }
+  } catch (e) {
+    io.err(`wv publish: ${describeError(e)}\n`);
+    return EXIT.diagnostics;
+  }
+  const audience = visibility ?? currentVisibility;
+
+  // 3. explicit confirmation before anything is changed on the server
+  if (!has(p, 'confirm')) {
+    const ok = await confirmTty(`Publish “${siteTitle}” (${siteId ?? 'new site'}) to ${server} for ${audience}?`);
+    if (!ok) {
+      io.err('wv publish: publishing needs an explicit confirmation: pass --confirm (or answer "y" on a terminal)\n');
+      return EXIT.usage;
+    }
+  }
+
+  try {
+    if (!siteId) {
+      const s = await api.call('createSite', { body: { kind, title, starter: 'blank', ...(visibility ? { visibility } : {}) } });
+      siteId = s.id;
+      writeLink(linkDir, { siteId, server });
+      say(`created site ${siteId} (saved in .webster.json)`);
+    }
+    const sync = await syncFiles(api, siteId, proj.files);
+    say(`files: ${sync.written.length} written, ${sync.deleted.length} deleted, ${sync.unchanged.length} unchanged`);
+    const v = await api.call('saveVersion', { path: { siteId }, body: { message: str(p, 'message') ?? 'Published with wv' } });
+    say(`saved version ${v.number}`);
+    const pub = await api.call('publishSite', { path: { siteId }, body: { version_id: v.id, confirm: true, ...(visibility ? { visibility } : {}) } });
+    if (json) io.out(JSON.stringify({ ok: true, siteId, versionId: v.id, version: v.number, buildId: pub.build_id, visibility: pub.visibility, shareUrl: pub.share_url, files: sync }) + '\n');
+    else io.out(`published ${siteId} (version ${v.number}, ${pub.visibility}): ${pub.share_url}\n`);
+    return EXIT.ok;
+  } catch (e) {
+    if (json) io.out(JSON.stringify({ ok: false, siteId: siteId ?? null, error: describeError(e) }) + '\n');
+    else io.err(`wv publish: ${describeError(e)}\n`);
+    return EXIT.diagnostics;
+  }
 }

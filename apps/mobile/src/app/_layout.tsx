@@ -47,6 +47,8 @@ function RootStack() {
           <Stack.Screen name="b/[businessId]" options={{ title: 'Shop' }} />
           <Stack.Screen name="marketplace/index" options={{ title: 'Marketplace' }} />
           <Stack.Screen name="marketplace/[listingId]" options={{ title: 'Listing' }} />
+          <Stack.Screen name="studio/new" options={{ title: 'New site' }} />
+          <Stack.Screen name="studio/[siteId]" options={{ title: 'Studio' }} />
         </Stack.Protected>
         {/* Auth */}
         <Stack.Protected guard={!signedIn}>

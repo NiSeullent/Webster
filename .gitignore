@@ -14,3 +14,5 @@ test-results/
 *.wvb.tmp
 .DS_Store
 .claude/
+apps/web/tests/studio/.logs/
+apps/web/tests/screenshots/

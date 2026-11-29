@@ -1,0 +1,43 @@
+{
+  "name": "@webster/studio-core",
+  "version": "1.0.0",
+  "description": "Framework-free Webster Studio editor state shared by web and mobile: one project, one AST, Visual/Code/AI modes, undo/redo, autosave, drafts, Simple templates, preview compile and language-service worker protocol",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "import": "./dist/worker.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/components": "workspace:*",
+    "@webster/design": "workspace:*",
+    "@webster/wir": "workspace:*",
+    "@webster/wview-lang": "workspace:*"
+  },
+  "devDependencies": {
+    "@webster/runtime": "workspace:*",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

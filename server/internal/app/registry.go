@@ -23,6 +23,7 @@ import (
 	"webster/server/internal/realtime"
 	// --- end A06 imports ---
 	// --- A07 imports ---
+	"webster/server/internal/ai"
 	"webster/server/internal/compile"
 	"webster/server/internal/sites"
 	// --- end A07 imports ---
@@ -65,6 +66,7 @@ var Factories = []kernel.Factory{
 	// --- A07 (sites, compile) ---
 	sites.New,
 	compile.New,
+	ai.New,
 	// --- end A07 ---
 
 	// --- A08 (share, public, well-known) ---

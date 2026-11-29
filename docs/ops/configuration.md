@@ -47,6 +47,13 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_IOS_APP_IDS` | — | Comma-separated `<TeamID>.<bundle id>` of the iOS app(s) for `/.well-known/apple-app-site-association` (paths `/s/*`, `/st/*`, `/@*`, `/c/*`). Empty: 404 (A08, ADR-0725). |
 | `WEBSTER_ANDROID_PACKAGE` | — | Android application id for `/.well-known/assetlinks.json`. Empty: 404 (A08). |
 | `WEBSTER_ANDROID_CERT_SHA256` | — | Comma-separated SHA-256 signing-certificate fingerprints (`AB:CD:…`) of the Android app (A08). |
+| `WEBSTER_AI_PROVIDER` | `local` | Studio AI Mode provider (A07b, ADR-0653): `local` = built-in deterministic, rule-based generator (not an LLM); `anthropic` = Claude via the Messages API. |
+| `WEBSTER_AI_API_KEY` | — | Anthropic API key (secret; required for `anthropic`, never logged). |
+| `WEBSTER_AI_MODEL` | `claude-opus-5-5` | Claude model id for `anthropic`. |
+| `WEBSTER_AI_BASE_URL` | — | Provider endpoint override (tests point it at an HTTP stub). |
+| `WEBSTER_AI_DAILY_QUOTA` | `50` | AI suggestions per user per UTC day (rejected ones count; provider outages do not). |
+| `WEBSTER_AI_MAX_ATTEMPTS` | `3` | Generation + repair rounds per suggestion (diagnostics are fed back). |
+| `WEBSTER_AI_TIMEOUT` | `120s` | Upper bound of one suggestion (all rounds). |
 | `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
 
 Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,

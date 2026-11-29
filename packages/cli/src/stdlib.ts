@@ -1,12 +1,12 @@
 /**
  * Registers the official standard library with the compiler before any command analyses source: the ten design
- * themes of @webster/design under `@webster/themes/<name>` and `@webster/design/themes/<name>` (ADR-0451), and the
+ * themes of @webster/design under `@webster/themes/<name>` and `@webster/design/themes/<name>` (ADR-0451), the
  * official templates and component libraries of @webster/templates under `@webster/templates/<id>` and
- * `@webster/ui/<id>` (A09). `@webster/base` is built into the compiler.
+ * `@webster/ui/<id>` (A09), and the design font catalog (A07b). `@webster/base` is built into the compiler.
  */
-import { THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
+import { CATALOG_FAMILIES, THEME_STDLIB, THEME_STDLIB_DESIGN_PATHS } from '@webster/design';
 import { TEMPLATE_STDLIB } from '@webster/templates';
-import { listStdlib, registerStdlibModules, type FileKind } from '@webster/wview-lang';
+import { listStdlib, registerFonts, registerStdlibModules, type FileKind } from '@webster/wview-lang';
 
 let done = false;
 
@@ -22,4 +22,6 @@ export function registerOfficialStdlib(): void {
     if (!have.has(path)) map[path] = { source: e.source, kind: e.kind };
   }
   registerStdlibModules(map);
+  // The @webster/design font catalog (fonts/catalog.json) extends the compiler's built-in subset (WV4035).
+  registerFonts([...CATALOG_FAMILIES]);
 }

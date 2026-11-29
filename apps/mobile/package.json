@@ -18,6 +18,7 @@
     "@webster/renderer-native": "workspace:*",
     "@webster/runtime": "workspace:*",
     "@webster/sdk": "workspace:*",
+    "@webster/studio-core": "workspace:*",
     "@webster/ui-tokens": "workspace:*",
     "@webster/viewport": "workspace:*",
     "@webster/wir": "workspace:*",
