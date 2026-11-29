@@ -586,7 +586,7 @@ func (m *Module) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			err = m.setOrderStatus(ctx, tx, v.UserID, o, "refunded")
 		default:
-			return httpx.ErrConflict("A " + o.Status + " order cannot become " + in.Status + ".").WithDetail("status", o.Status)
+			return httpx.ErrConflict("A "+o.Status+" order cannot become "+in.Status+".").WithDetail("status", o.Status)
 		}
 		if err != nil {
 			return err

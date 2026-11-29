@@ -46,19 +46,19 @@ func (m *Module) getBusiness(w http.ResponseWriter, r *http.Request) {
 }
 
 type businessUpsert struct {
-	Name            string                        `json:"name"`
-	Category        string                        `json:"category"`
-	Description     *string                       `json:"description"`
-	Phone           httpx.Optional[string]        `json:"phone"`
-	Email           httpx.Optional[string]        `json:"email"`
+	Name            string                         `json:"name"`
+	Category        string                         `json:"category"`
+	Description     *string                        `json:"description"`
+	Phone           httpx.Optional[string]         `json:"phone"`
+	Email           httpx.Optional[string]         `json:"email"`
 	Address         httpx.Optional[map[string]any] `json:"address"`
 	Hours           httpx.Optional[map[string]any] `json:"hours"`
-	Timezone        *string                       `json:"timezone"`
-	Currency        *string                       `json:"currency"`
-	SiteID          httpx.Optional[string]        `json:"site_id"`
-	Status          *string                       `json:"status"`
-	AcceptsOrders   *bool                         `json:"accepts_orders"`
-	AcceptsBookings *bool                         `json:"accepts_bookings"`
+	Timezone        *string                        `json:"timezone"`
+	Currency        *string                        `json:"currency"`
+	SiteID          httpx.Optional[string]         `json:"site_id"`
+	Status          *string                        `json:"status"`
+	AcceptsOrders   *bool                          `json:"accepts_orders"`
+	AcceptsBookings *bool                          `json:"accepts_bookings"`
 }
 
 // upsertMyBusiness creates the viewer's business or updates it. Members absent from the body keep their current value

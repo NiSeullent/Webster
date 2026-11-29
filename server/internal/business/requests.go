@@ -517,7 +517,7 @@ func (m *Module) updateBooking(w http.ResponseWriter, r *http.Request) {
 			return httpx.ErrNotFound()
 		}
 		if !allowed(bookingTransitions, x.Status, in.Status) {
-			return httpx.ErrConflict("A " + x.Status + " booking cannot become " + in.Status + ".").WithDetail("status", x.Status)
+			return httpx.ErrConflict("A "+x.Status+" booking cannot become "+in.Status+".").WithDetail("status", x.Status)
 		}
 		if in.Status == "confirmed" && x.SlotStart != nil {
 			s, err := m.serviceRow(ctx, tx, x.ServiceID)

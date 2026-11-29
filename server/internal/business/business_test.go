@@ -31,7 +31,7 @@ func newShop(t *testing.T, env *testkit.Env) shop {
 	s := shop{owner: env.NewUser()}
 	s.businessID = s.owner.Put("/v1/me/business", map[string]any{"name": "Clay & Co.", "category": "ceramics",
 		"description": "Handmade", "accepts_orders": true, "accepts_bookings": true, "phone": "02-000-0000",
-		"hours": map[string]any{"tue": []any{map[string]any{"open": "11:00", "close": "19:00"}}},
+		"hours":   map[string]any{"tue": []any{map[string]any{"open": "11:00", "close": "19:00"}}},
 		"address": map[string]any{"line1": "Seoul", "country": "KR"}}).Expect(http.StatusOK).Str("id")
 	s.p1 = s.owner.Post("/v1/me/business/products", map[string]any{"title": "Moon jar", "price_amount": 32000, "stock": 5,
 		"description": "White porcelain"}).Expect(http.StatusCreated).Str("id")
@@ -96,6 +96,27 @@ func TestCatalogBlockMatchesTemplatesFixture(t *testing.T) {
 	}
 }
 
+// TestTemplateStartersPublish: every official template starter (createSite `starter`) compiles in the sandbox and
+// publishes, with the project title written into the template's `// webster:title` argument.
+func TestTemplateStartersPublish(t *testing.T) {
+	env := testkit.Start(t)
+	kinds := map[string]string{"personal": "profile", "linkinbio": "profile", "gallery": "portfolio", "creator": "portfolio",
+		"storybook": "story", "invitation": "page", "cafe": "business", "shop": "business", "service": "business", "company": "business"}
+	for name, kind := range kinds {
+		u := env.NewUser()
+		id := u.Post("/v1/studio/sites", map[string]any{"kind": kind, "title": "My " + name + " {x}", "starter": name,
+			"visibility": "public"}).Expect(http.StatusCreated).Str("id")
+		src := u.Get("/v1/studio/sites/" + id + "/files/main.wview").Expect(http.StatusOK).Str("content")
+		if !strings.Contains(src, `"My `+name+` \{x\}",  // webster:title`) {
+			t.Fatalf("%s: title not written into the template argument:\n%s", name, src)
+		}
+		p := sitestest.PublishVersion(t, u, id, sitestest.SaveVersion(t, u, id, "starter"))
+		if len(p.Pages) < 1 {
+			t.Fatalf("%s: no pages", name)
+		}
+	}
+}
+
 func TestBusinessProfileAndCatalog(t *testing.T) {
 	env := testkit.Start(t)
 	owner, other := env.NewUser(), env.NewUser()
@@ -141,11 +162,11 @@ func TestBusinessProfileAndCatalog(t *testing.T) {
 	if len(list) != 1 || list[0].(map[string]any)["id"] != pid {
 		t.Fatalf("public list: %v", list)
 	}
-	env.Client().Get("/v1/businesses/" + id + "/products?status=draft").ExpectError(http.StatusForbidden, "forbidden")
+	env.Client().Get("/v1/businesses/"+id+"/products?status=draft").ExpectError(http.StatusForbidden, "forbidden")
 	if items := owner.Get("/v1/businesses/" + id + "/products?status=draft").Expect(http.StatusOK).Map()["items"].([]any); len(items) != 1 {
 		t.Fatalf("draft list: %v", items)
 	}
-	env.Client().Get("/v1/products/" + draft).ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/products/"+draft).ExpectError(http.StatusNotFound, "not_found")
 	other.Patch("/v1/products/"+pid, map[string]any{"title": "hijack"}).ExpectError(http.StatusForbidden, "forbidden")
 	// Variants are replaced as a set; ids keep rows.
 	v0 := p["variants"].([]any)[0].(map[string]any)["id"].(string)
@@ -166,7 +187,7 @@ func TestBusinessProfileAndCatalog(t *testing.T) {
 		t.Fatalf("pages: %v %v", page, page2)
 	}
 	owner.Delete("/v1/products/" + pid).Expect(http.StatusNoContent)
-	env.Client().Get("/v1/products/" + pid).ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/products/"+pid).ExpectError(http.StatusNotFound, "not_found")
 	if owner.Get("/v1/products/"+pid).Expect(http.StatusOK).Str("status") != "archived" {
 		t.Fatal("archived")
 	}
@@ -192,15 +213,15 @@ func TestBusinessProfileAndCatalog(t *testing.T) {
 	if loc, _ := time.LoadLocation("Asia/Seoul"); st.In(loc).Weekday() != time.Saturday || st.In(loc).Hour() != 10 || first["remaining"].(float64) != 2 {
 		t.Fatalf("slot: %v", first)
 	}
-	env.Client().Get("/v1/services/" + sid + "/availability?from=" + url.QueryEscape(from) + "&to=" +
+	env.Client().Get("/v1/services/"+sid+"/availability?from="+url.QueryEscape(from)+"&to="+
 		url.QueryEscape(time.Now().Add(60*24*time.Hour).UTC().Format(time.RFC3339))).ExpectError(http.StatusBadRequest, "validation_failed")
 	owner.Delete("/v1/services/" + sid).Expect(http.StatusNoContent)
-	env.Client().Get("/v1/services/" + sid).ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/services/"+sid).ExpectError(http.StatusNotFound, "not_found")
 
 	// A viewer blocked by the owner does not see the business.
 	env.Exec(`INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)`, owner.ID, other.ID)
-	other.Get("/v1/businesses/" + id).ExpectError(http.StatusNotFound, "not_found")
-	other.Get("/v1/businesses/" + id + "/products").ExpectError(http.StatusNotFound, "not_found")
+	other.Get("/v1/businesses/"+id).ExpectError(http.StatusNotFound, "not_found")
+	other.Get("/v1/businesses/"+id+"/products").ExpectError(http.StatusNotFound, "not_found")
 }
 
 // TestShopCrossAccount is the end-to-end commerce flow across accounts: the owner publishes a shop from the official
@@ -236,7 +257,7 @@ func TestShopCrossAccount(t *testing.T) {
 	if n := len(buyer.Get("/v1/carts").Expect(http.StatusOK).Map()["items"].([]any)); n != 1 {
 		t.Fatalf("carts: %d", n)
 	}
-	stranger.Get("/v1/carts/" + cartID).ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/carts/"+cartID).ExpectError(http.StatusNotFound, "not_found")
 	items := buyer.Get("/v1/carts/" + cartID).Expect(http.StatusOK).Map()["items"].([]any)
 	line2 := items[1].(map[string]any)["id"].(string)
 	buyer.Patch("/v1/carts/"+cartID+"/items/"+line2, map[string]any{"quantity": 3}).Expect(http.StatusOK)
@@ -250,7 +271,7 @@ func TestShopCrossAccount(t *testing.T) {
 	buyer.Post("/v1/checkout", map[string]any{"business_id": s.businessID}).ExpectError(http.StatusBadRequest, "validation_failed")
 	key := "chk-" + buyer.ID
 	res := idem(buyer, key).Post("/v1/checkout", map[string]any{"business_id": s.businessID, "via_site_id": siteID,
-		"shipping": map[string]any{"name": "Buyer", "phone": "010-0000-0000", "address": map[string]any{"line1": "Seoul", "country": "KR"}},
+		"shipping":   map[string]any{"name": "Buyer", "phone": "010-0000-0000", "address": map[string]any{"line1": "Seoul", "country": "KR"}},
 		"buyer_note": "Gift wrap please"}).Expect(http.StatusCreated)
 	out := res.Map()
 	order := out["order"].(map[string]any)
@@ -264,7 +285,7 @@ func TestShopCrossAccount(t *testing.T) {
 	}
 	// Replay: same response, no second order or charge.
 	rep := idem(buyer, key).Post("/v1/checkout", map[string]any{"business_id": s.businessID, "via_site_id": siteID,
-		"shipping": map[string]any{"name": "Buyer", "phone": "010-0000-0000", "address": map[string]any{"line1": "Seoul", "country": "KR"}},
+		"shipping":   map[string]any{"name": "Buyer", "phone": "010-0000-0000", "address": map[string]any{"line1": "Seoul", "country": "KR"}},
 		"buyer_note": "Gift wrap please"}).Expect(http.StatusCreated)
 	if rep.Header.Get("Idempotent-Replayed") != "true" || rep.Map()["order"].(map[string]any)["id"] != orderID {
 		t.Fatalf("replay: %v %s", rep.Header, rep.Body)
@@ -288,7 +309,7 @@ func TestShopCrossAccount(t *testing.T) {
 		t.Fatalf("status filter: %d", n)
 	}
 	buyer.Patch("/v1/orders/"+orderID, map[string]any{"status": "fulfilled"}).ExpectError(http.StatusForbidden, "forbidden")
-	stranger.Get("/v1/orders/" + orderID).ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/orders/"+orderID).ExpectError(http.StatusNotFound, "not_found")
 	buyer.Post("/v1/orders/"+orderID+"/cancel", nil).ExpectError(http.StatusConflict, "conflict")
 	if s.owner.Patch("/v1/orders/"+orderID, map[string]any{"status": "fulfilled"}).Expect(http.StatusOK).Str("status") != "fulfilled" {
 		t.Fatal("fulfil")
@@ -300,7 +321,7 @@ func TestShopCrossAccount(t *testing.T) {
 	payID := out["payment"].(map[string]any)["id"].(string)
 	buyer.Get("/v1/payments/" + payID).Expect(http.StatusOK)
 	s.owner.Get("/v1/payments/" + payID).Expect(http.StatusOK)
-	stranger.Get("/v1/payments/" + payID).ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/payments/"+payID).ExpectError(http.StatusNotFound, "not_found")
 	// Refund through the adapter.
 	if s.owner.Patch("/v1/orders/"+orderID, map[string]any{"status": "refunded"}).Expect(http.StatusOK).Str("status") != "refunded" {
 		t.Fatal("refund")
