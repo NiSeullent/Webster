@@ -244,14 +244,10 @@ func TestSandboxLimits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res := &RunResult{}
+		// The same classification Compile uses (killReason), plus memory and "other" for the remaining cases.
+		res := &RunResult{FailureReason: s.killReason(r)}
 		switch {
-		case r.overflow:
-			res.FailureReason = "output_too_large"
-		case r.timedOut:
-			res.FailureReason = "timeout"
-		case r.cpuMs >= int64(s.cfg.CPUSeconds)*1000-50 && r.exitCode < 0:
-			res.FailureReason = "cpu"
+		case res.FailureReason != "":
 		case isOOM(r.stderr):
 			res.FailureReason = "memory"
 		default:
@@ -259,7 +255,7 @@ func TestSandboxLimits(t *testing.T) {
 			res.Stderr = string(r.stderr)
 		}
 		res.Stats = map[string]int64{"duration_ms": r.durationMs, "cpu_ms": r.cpuMs, "peak_rss_bytes": r.peakRSS}
-		t.Logf("mode=%s exit=%d signal=%v overflow=%v timedOut=%v cpu=%dms stderr=%q", mode, r.exitCode, r.signal, r.overflow, r.timedOut, r.cpuMs, tail(r.stderr, 300))
+		t.Logf("mode=%s exit=%d signal=%v overflow=%v timedOut=%v killedByUs=%v cpu=%dms wall=%dms stderr=%q", mode, r.exitCode, r.signal, r.overflow, r.timedOut, r.killedByUs, r.cpuMs, r.durationMs, tail(r.stderr, 300))
 		return res
 	}
 	t.Run("wall clock", func(t *testing.T) {
@@ -270,8 +266,21 @@ func TestSandboxLimits(t *testing.T) {
 		}
 	})
 	t.Run("cpu", func(t *testing.T) {
-		res := run(SandboxConfig{CPUSeconds: 1, WallTimeout: 8 * time.Second}, "spin")
+		// RLIMIT_CPU = 1 s with a wall clock far beyond it: on a loaded host the spinning process gets its 1 s of CPU
+		// late, but the kernel's CPU kill (classified from getrusage and the signal, not from elapsed time) still
+		// comes long before the 60 s deadline. The limit itself is unchanged.
+		res := run(SandboxConfig{CPUSeconds: 1, WallTimeout: 60 * time.Second}, "spin")
 		if res.FailureReason != "cpu" {
+			t.Fatalf("%+v", res)
+		}
+		if res.Stats["cpu_ms"] < 900 || res.Stats["cpu_ms"] > 5000 {
+			t.Fatalf("cpu kill after %d ms of CPU (limit 1000 ms)", res.Stats["cpu_ms"])
+		}
+	})
+	t.Run("wall clock is not cpu", func(t *testing.T) {
+		// A wall-clock kill of a busy process is a timeout, even though it used CPU: the sandbox sent the SIGKILL.
+		res := run(SandboxConfig{CPUSeconds: 30, WallTimeout: 1500 * time.Millisecond}, "spin")
+		if res.FailureReason != "timeout" {
 			t.Fatalf("%+v", res)
 		}
 	})

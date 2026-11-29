@@ -61,6 +61,12 @@ non-root and `CLONE_NEWUSER` in most setups; the server image runs as non-root, 
 | caller cancelled | `cancelled` (status `cancelled`) | — |
 | exit 2/3, unparsable stdout, `WV0001`, verification failure, S3 failure | `internal` | `WV0001` |
 
+CPU vs wall clock (A10, integration backlog #3): a kill counts as the CPU limit when the signal is SIGXCPU, or SIGKILL
+that the sandbox did **not** send itself (prlimit/ulimit set soft = hard, so Linux sends SIGKILL) after the process
+used ≥ 90 % of `RLIMIT_CPU` according to `getrusage` (tick-based accounting). It counts as the wall-clock deadline only
+when the sandbox's own kill ran because the deadline passed. The CPU check comes first. Elapsed time is never used, so
+the classification is the same on a loaded host (`compile.(*Sandbox).killReason`; the tests run the same function).
+
 ### 3. Verification before storing
 
 A successful run's bundle is re-verified in Go (`compile.DecodeBundle`, the port of `decodeBundle`, wir.md §9.3) in the
