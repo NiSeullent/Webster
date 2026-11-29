@@ -26,7 +26,9 @@ type authErrKey struct{}
 // ViewerFrom returns the request viewer (anonymous when unauthenticated).
 func ViewerFrom(r *http.Request) types.Viewer { return reqctx.Viewer(r.Context()) }
 
-// TokenFrom extracts the credential: the bearer token wins over the cookie (ADR-0304).
+// TokenFrom extracts the credential: the bearer token wins over the cookie (ADR-0304). On a WebSocket upgrade the
+// subprotocol entry `bearer.<token>` is the second source, between the Authorization header and the cookie
+// (realtime.md RT-1.3, for browsers that cannot set headers).
 func TokenFrom(r *http.Request) (token, method string) {
 	if h := r.Header.Get("Authorization"); h != "" {
 		if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
@@ -34,10 +36,30 @@ func TokenFrom(r *http.Request) (token, method string) {
 		}
 		return "", "bearer-malformed"
 	}
+	if tok, ok := SubprotocolBearer(r); ok {
+		return tok, "bearer"
+	}
 	if c, err := r.Cookie(CookieName); err == nil && c.Value != "" {
 		return c.Value, "cookie"
 	}
 	return "", ""
+}
+
+// SubprotocolBearer returns the token of a `bearer.<token>` Sec-WebSocket-Protocol entry on a WebSocket upgrade
+// request (RT-1.3 #2). The entry is never echoed back nor logged.
+func SubprotocolBearer(r *http.Request) (string, bool) {
+	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		return "", false
+	}
+	for _, h := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for _, p := range strings.Split(h, ",") {
+			p = strings.TrimSpace(p)
+			if strings.HasPrefix(p, "bearer.") && len(p) > len("bearer.") {
+				return p[len("bearer."):], true
+			}
+		}
+	}
+	return "", false
 }
 
 // CSRFDeniedFunc is called when a cookie-authenticated request fails the CSRF check (for sampled auditing).

@@ -12,6 +12,10 @@ import (
 	// --- A05 imports ---
 	// --- end A05 imports ---
 	// --- A06 imports ---
+	"webster/server/internal/dm"
+	"webster/server/internal/guestbook"
+	"webster/server/internal/notify"
+	"webster/server/internal/realtime"
 	// --- end A06 imports ---
 	// --- A07 imports ---
 	// --- end A07 imports ---
@@ -37,6 +41,10 @@ var Factories = []kernel.Factory{
 	// --- end A05 ---
 
 	// --- A06 (dm, realtime, notify, guestbook) ---
+	dm.New,
+	notify.New,
+	guestbook.New,
+	realtime.New,
 	// --- end A06 ---
 
 	// --- A07 (sites, compile) ---

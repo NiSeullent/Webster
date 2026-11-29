@@ -89,6 +89,7 @@ func ProvideDefaults(d *kernel.Deps) {
 	kernel.ProvideDefault[users.ProfileSiteValidator](d.Registry, sites{d})
 	kernel.ProvideDefault[media.SiteResolver](d.Registry, sites{d})
 	kernel.ProvideDefault[moderation.Blocker](d.Registry, blocker{d})
+	provideA06Defaults(d) // a06.go
 }
 
 // Wire registers default moderation target resolvers for types without an owner yet. It runs after modules' Wire,
