@@ -57,8 +57,8 @@ func (w *World) pathParams() map[string]string {
 		"friendRequestId": w.FriendRequest, "code": w.ShareCodePrivate, "reportId": w.Report, "actionId": w.Action,
 		"role": "admin", "businessId": w.Business, "productId": w.ProductDraft, "serviceId": w.Service,
 		"orderId": w.Order, "paymentId": w.Payment, "bookingId": w.Booking, "inquiryId": w.Inquiry, "cartId": w.Cart,
-		"itemId": w.CartItem, "listingId": "lst_00000000000000000000000000", "reviewId": "rev_00000000000000000000000000",
-		"acquisitionId": "acq_00000000000000000000000000", "provider": "fake", "tag": "secret", "category": "personal",
+		"itemId": w.CartItem, "listingId": w.ListingHidden, "reviewId": w.Review,
+		"acquisitionId": w.Acquisition, "provider": "fake", "tag": "secret", "category": "personal",
 	}
 }
 
@@ -72,6 +72,7 @@ func (w *World) idByPrefix() map[string]string {
 		"biz_": w.Business, "prd_": w.ProductDraft, "svc_": w.Service, "ord_": w.Order, "pay_": w.Payment,
 		"bkr_": w.Booking, "inq_": w.Inquiry, "crt_": w.Cart, "rpt_": w.Report, "mda_": w.Action, "exp_": w.Export,
 		"frq_": w.FriendRequest, "dev_": w.Device, "ses_": w.Owner.SessionID,
+		"lst_": w.ListingHidden, "rev_": w.Review, "acq_": w.Acquisition,
 	}
 }
 
@@ -83,7 +84,9 @@ func (w *World) leakMarkers() []string {
 		w.Sites["private"].SiteID, w.Sites["removed"].SiteID, w.Sites["deleted"].SiteID, w.Draft, w.StoryFriends,
 		w.StoryExpired, w.EntryPrivate, w.EntryPending, w.CollectionPriv, w.AssetPrivate, w.Conversation, w.Message,
 		w.CommentOnFollowers, w.Order, w.Payment, w.Booking, w.Inquiry, w.Cart, w.ProductDraft, w.Export,
-		w.Notification, w.Owner.SessionID, w.Device, w.ShareCodePrivate, w.Owner.Email}
+		w.Notification, w.Owner.SessionID, w.Device, w.ShareCodePrivate, w.Owner.Email,
+		"Secret hidden listing", "Secret draft listing", "Secret review text", "Secret closed shop", "Secret closed product",
+		w.ListingHidden, w.ListingDraft, w.Acquisition, w.Review, w.ClosedBusiness, w.ClosedProduct}
 	return out
 }
 
@@ -248,7 +251,38 @@ func (w *World) bodyOverrides() map[string]any {
 		"requestBooking":         map[string]any{"slot": "2030-01-01T10:00:00Z"},
 		"createInquiry":          map[string]any{"subject": "x", "body": "y"},
 		"postFeedFeedback":       map[string]any{"target_type": "site", "target_id": priv.SiteID, "kind": "not_interested"},
+		// Self-scoped writes (the caller's own account): valid bodies, so the answer is conclusive (A10/S1 round 2).
+		"updateMyAccount":            map[string]any{"timezone": "Asia/Seoul"},
+		"updateMyProfile":            map[string]any{"bio": "sweep"},
+		"updatePrivacySettings":      map[string]any{"show_presence": true},
+		"updateNotificationSettings": notificationSettings(),
+		"upsertMyBusiness":           map[string]any{"name": "Sweep shop", "category": "ceramics"},
 	}
+}
+
+// notificationSettings is a complete NotificationSettings body (the operation replaces the whole document).
+func notificationSettings() map[string]any {
+	cats := map[string]any{}
+	for _, c := range []string{"social", "engagement", "guestbook", "messages", "commerce", "marketplace", "system"} {
+		cats[c] = map[string]any{"in_app": true, "push": true, "email": false}
+	}
+	return map[string]any{"push_enabled": true, "email_enabled": false, "quiet_hours": nil, "categories": cats}
+}
+
+// denialAnswers: the documented "not visible to you" answer of operations whose contract has no 404 for the
+// referenced resource (the reference lives in the body or query). Such an answer is a conclusive denial, not a
+// validation failure before authorisation: the same answer as for an unknown id (ExistenceOracle, ADR-0821/0822).
+var denialAnswers = map[string]struct {
+	status int
+	needle string
+}{
+	"addCartItem":   {http.StatusBadRequest, "Unknown product."},                     // the Owner's draft product
+	"getShareQr":    {http.StatusBadRequest, "Unknown target."},                      // invisible ≡ unknown target
+	"shareViaDm":    {http.StatusUnprocessableEntity, "cannot be shared"},            // invisible ≡ unknown target
+	"setMyAvatar":   {http.StatusUnprocessableEntity, "must be one of your uploads"}, // another account's asset
+	"checkout":      {http.StatusUnprocessableEntity, "cart for this business is empty"},
+	"createProduct": {http.StatusUnprocessableEntity, "Set up your business profile first."}, // caller has none
+	"createService": {http.StatusUnprocessableEntity, "Set up your business profile first."},
 }
 
 type sweepResult struct {
@@ -348,6 +382,7 @@ func testIDORSweep(t *testing.T, w *World) {
 		"changePassword": true, "revokeSession": true}
 	var inconclusive []string
 	var skipped []string
+	denied := 0
 	for _, id := range spec.OperationIDs() {
 		op, _ := spec.Operation(id)
 		if destructive[id] || id == "openRealtime" || id == "register" || id == "login" || id == "paymentWebhook" {
@@ -372,12 +407,22 @@ func testIDORSweep(t *testing.T, w *World) {
 				t.Errorf("LEAK: %s as %s → %d (%s %s) contains %q: %s", id, a.Name, r.Status, op.Method, path, m, trunc(r.Body))
 			}
 			if r.Status == http.StatusBadRequest || r.Status == http.StatusUnprocessableEntity {
+				if d, ok := denialAnswers[id]; ok && r.Status == d.status && strings.Contains(string(r.Body), d.needle) {
+					denied++
+					continue
+				}
 				inconclusive = append(inconclusive, id+"/"+a.Name+" "+fmtStatus(r)+" "+path+" "+trunc(r.Body))
 			}
 		}
 	}
 	sort.Strings(inconclusive)
+	t.Logf("documented denial answers (body/query references): %d", denied)
 	t.Logf("validation-rejected before authz (inconclusive, reviewed by hand): %d\n%s", len(inconclusive), strings.Join(inconclusive, "\n"))
+	if len(inconclusive) > 0 {
+		// Every operation must reach its authorisation decision in the sweep: add a body override or a documented
+		// denial answer for a new one rather than letting it pass unexamined.
+		t.Errorf("%d sweep calls were rejected by validation before authorisation", len(inconclusive))
+	}
 	t.Logf("skipped: %v", skipped)
 }
 

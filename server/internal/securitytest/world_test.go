@@ -62,6 +62,12 @@ type World struct {
 	// Commerce: O's business; Friend is the buyer.
 	Business, ProductActive, ProductDraft, Service   string
 	Order, Payment, Booking, Inquiry, Cart, CartItem string
+
+	// Marketplace (A10/S1 round 2): O's template listing, acquired and reviewed by Friend, then hidden by moderation;
+	// O's draft listing. A closed business of another seller (Closer) with an active product.
+	ListingHidden, ListingDraft, Acquisition, Review string
+	Closer                                           *testkit.User
+	ClosedBusiness, ClosedProduct                    string
 }
 
 // TestMatrix builds the world once (publishing runs the real compiler, so the cast is shared) and runs every suite as
@@ -217,6 +223,7 @@ func build(t *testing.T) *World {
 	w.Device = o.Post("/v1/me/devices", map[string]any{"platform": "ios", "push_provider": "apns", "push_token": "tok-" + o.ID}).
 		Expect(http.StatusCreated).Str("id")
 	buildShop(t, w)
+	buildMarket(t, w)
 
 	// Suspended: a moderator suspends the account (sessions are revoked; re-issue one so it can still call the API).
 	w.Moderator.Post("/v1/admin/actions", map[string]any{"action": "suspend_user", "target_type": "user",
@@ -256,6 +263,26 @@ func buildShop(t *testing.T, w *World) {
 		Expect(http.StatusCreated).Map()["booking"].(map[string]any)["id"].(string)
 	w.Inquiry = b.Post("/v1/businesses/"+w.Business+"/inquiries", map[string]any{"subject": "Secret inquiry", "body": "private question"}).
 		Expect(http.StatusCreated).Str("id")
+}
+
+func buildMarket(t *testing.T, w *World) {
+	t.Helper()
+	o, f, env := w.Owner, w.Friend, w.Env
+	w.ListingHidden = listingOf(t, env, o, "Secret hidden listing", "published")
+	w.ListingDraft = listingOf(t, env, o, "Secret draft listing", "draft")
+	w.Acquisition = f.Post("/v1/marketplace/listings/"+w.ListingHidden+"/acquire", nil).Expect(http.StatusCreated).Str("id")
+	w.Review = f.Post("/v1/marketplace/listings/"+w.ListingHidden+"/reviews", map[string]any{"rating": 5,
+		"body": "Secret review text"}).Expect(http.StatusCreated).Str("id")
+	w.Moderator.Post("/v1/admin/actions", map[string]any{"action": "hide_content", "target_type": "listing",
+		"target_id": w.ListingHidden, "reason": "test"}).Expect(http.StatusCreated)
+
+	w.Closer = env.NewUser()
+	w.ClosedBusiness = w.Closer.Put("/v1/me/business", map[string]any{"name": "Secret closed shop", "category": "ceramics",
+		"accepts_orders": true}).Expect(http.StatusOK).Str("id")
+	w.ClosedProduct = w.Closer.Post("/v1/me/business/products", map[string]any{"title": "Secret closed product",
+		"price_amount": 100}).Expect(http.StatusCreated).Str("id")
+	w.Closer.Put("/v1/me/business", map[string]any{"name": "Secret closed shop", "category": "ceramics",
+		"status": "closed"}).Expect(http.StatusOK)
 }
 
 func befriend(t *testing.T, a, b *testkit.User) {

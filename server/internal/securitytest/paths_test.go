@@ -83,6 +83,12 @@ func checkout(c *testkit.Client, key, biz string) *testkit.Response {
 func templateListing(t *testing.T, env *testkit.Env, title string) (*testkit.User, string) {
 	t.Helper()
 	seller := user(t, env.NewUser())
+	return seller, listingOf(t, env, seller, title, "published")
+}
+
+// listingOf creates a template listing of seller in status (draft stays unpublished).
+func listingOf(t testing.TB, env *testkit.Env, seller *testkit.User, title, status string) string {
+	t.Helper()
 	files := map[string]string{
 		"tpl/card.wtemplate": "webster 1.0\n\ntemplate NameCard(name: string) {\n  site { kind: page }\n  page home \"Home\" {\n" +
 			"    Section(fill: viewport) {\n      Heading(level: 1) { name }\n    }\n  }\n}\n",
@@ -93,8 +99,10 @@ func templateListing(t *testing.T, env *testkit.Env, title string) (*testkit.Use
 	lid := seller.Post("/v1/marketplace/listings", map[string]any{"kind": "template", "title": title,
 		"license": "personal", "source_site_id": p.SiteID, "first_version": map[string]any{"source_version_id": p.VersionID,
 			"version": "1.0.0", "entry": "NameCard", "changelog": "First"}}).Expect(http.StatusCreated).Str("id")
-	seller.Patch("/v1/marketplace/listings/"+lid, map[string]any{"status": "published"}).Expect(http.StatusOK)
-	return seller, lid
+	if status != "draft" {
+		seller.Patch("/v1/marketplace/listings/"+lid, map[string]any{"status": status}).Expect(http.StatusOK)
+	}
+	return lid
 }
 
 func testModerationPaths(t *testing.T, w *World) {
@@ -365,6 +373,44 @@ func testModerationPaths(t *testing.T, w *World) {
 		w.moderate(t, "hide_content", "listing", lid)
 		w.Anon.Get("/v1/marketplace/listings/"+lid).ExpectError(http.StatusNotFound, "not_found")
 		seller.Get("/v1/marketplace/listings/" + lid).Expect(http.StatusOK)
+	})
+
+	// The message-request path (ModerationFlags/message skips it when the conversation lands in `requested`): a
+	// removed first message is neither previewed in the requests inbox nor delivered after acceptance.
+	t.Run("message_request", func(t *testing.T) {
+		w := w.forTest(t)
+		sender, rcpt := user(t, env.NewUser()), user(t, env.NewUser())
+		rcpt.Patch("/v1/me/privacy", map[string]any{"who_can_dm": "friends"}).Expect(http.StatusOK)
+		conv := sender.Post("/v1/conversations", map[string]any{"kind": "direct", "user_ids": []string{rcpt.ID},
+			"message": map[string]any{"client_id": "mod-req-0001", "kind": "text", "body": "threatening request"}}).Map()
+		cid := conv["id"].(string)
+		if st := conv["viewer"].(map[string]any)["state"]; st != "active" && st != "requested" {
+			t.Logf("sender state %v", st)
+		}
+		msgs := sender.Get("/v1/conversations/" + cid + "/messages").Expect(http.StatusOK).Map()["items"].([]any)
+		mid := msgs[0].(map[string]any)["id"].(string)
+		reqs := rcpt.Get("/v1/message-requests").Expect(http.StatusOK)
+		if !strings.Contains(string(reqs.Body), "threatening request") {
+			t.Fatalf("fixture: the request is not previewed before moderation: %s", trunc(reqs.Body))
+		}
+		w.moderate(t, "remove_content", "message", mid)
+		reqs = rcpt.Get("/v1/message-requests").Expect(http.StatusOK)
+		if strings.Contains(string(reqs.Body), "threatening request") {
+			t.Errorf("removed message still previewed in the requests inbox: %s", trunc(reqs.Body))
+		}
+		var rid string
+		for _, x := range reqs.Map()["items"].([]any) {
+			if m := x.(map[string]any); m["conversation_id"] == cid {
+				rid = m["id"].(string)
+			}
+		}
+		if rid == "" {
+			t.Fatal("request not listed")
+		}
+		rcpt.Post("/v1/message-requests/"+rid+"/accept", nil).Expect(http.StatusOK)
+		if b := rcpt.Get("/v1/conversations/" + cid + "/messages").Expect(http.StatusOK).Body; strings.Contains(string(b), "threatening request") {
+			t.Errorf("removed message delivered after accepting the request: %s", trunc(b))
+		}
 	})
 
 	t.Run("realtime_after_access_loss", func(t *testing.T) { testRealtimeAccessLoss(t, w.forTest(t)) })
