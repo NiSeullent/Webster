@@ -1,0 +1,105 @@
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--wui-color-bg);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--wui-space-md);
+  height: calc(var(--wui-layout-header-height) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--wui-space-lg) 0;
+  border-bottom: 1px solid var(--wui-color-border);
+  min-width: 0;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wui-space-sm);
+  color: var(--wui-color-text);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  flex: none;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--wui-color-text);
+  color: var(--wui-color-bg);
+  font-weight: 900;
+}
+.owner {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wui-color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.handle {
+  color: var(--wui-color-text-secondary);
+  font-weight: 400;
+}
+.open {
+  flex: none;
+  margin-left: auto;
+  padding: 8px 14px;
+  border-radius: var(--wui-radius-full);
+  background: var(--wui-color-accent);
+  color: var(--wui-color-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.main {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--wui-space-lg);
+  padding: var(--wui-space-lg);
+  min-width: 0;
+}
+.interstitial {
+  display: grid;
+  gap: var(--wui-space-lg);
+  width: 100%;
+  max-width: 440px;
+  margin-top: var(--wui-space-xxxl);
+  padding: var(--wui-space-xxl);
+  border: 1px solid var(--wui-color-border);
+  border-radius: var(--wui-radius-xl);
+  background: var(--wui-color-bg-elevated);
+  box-shadow: var(--wui-shadow-md);
+}
+.domain {
+  margin: 0;
+  font-size: var(--wui-type-title1-size);
+  line-height: var(--wui-type-title1-line);
+  overflow-wrap: anywhere;
+}
+.fullUrl {
+  margin: 0;
+  color: var(--wui-color-text-secondary);
+  font-family: var(--wui-font-mono);
+  font-size: var(--wui-type-footnote-size);
+  overflow-wrap: anywhere;
+}
+.warn {
+  margin: 0;
+  padding: var(--wui-space-sm) var(--wui-space-md);
+  border-radius: var(--wui-radius-md);
+  background: var(--wui-color-warning-soft);
+  color: var(--wui-color-warning);
+  font-weight: 600;
+}
+.buttons {
+  display: flex;
+  gap: var(--wui-space-sm);
+  justify-content: flex-end;
+}

@@ -1,0 +1,45 @@
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wui-space-xxl);
+  min-width: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--wui-space-sm);
+  min-width: 0;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  border-radius: 50%;
+  color: var(--wui-color-text);
+  flex: none;
+}
+.back:hover {
+  background: var(--wui-color-surface);
+}
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font-size: var(--wui-type-title1-size);
+  line-height: var(--wui-type-title1-line);
+  font-weight: var(--wui-type-title1-weight);
+  overflow-wrap: anywhere;
+}
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--wui-color-text-secondary);
+}
+.actions {
+  display: flex;
+  gap: var(--wui-space-sm);
+  flex: none;
+}

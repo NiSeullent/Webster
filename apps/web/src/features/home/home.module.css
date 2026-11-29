@@ -1,0 +1,23 @@
+.ring {
+  display: flex;
+  gap: var(--wui-space-lg);
+  overflow-x: auto;
+  padding: 4px 2px var(--wui-space-xs);
+  scrollbar-width: none;
+}
+.ringItem {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 72px;
+  flex: none;
+  color: var(--wui-color-text);
+  text-decoration: none;
+  font-size: 12px;
+}
+.ringName {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

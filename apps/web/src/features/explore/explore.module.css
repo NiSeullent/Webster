@@ -1,0 +1,24 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wui-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: var(--wui-radius-full);
+  background: none;
+  color: var(--wui-color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--wui-color-surface);
+}
