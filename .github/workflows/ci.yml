@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (vet, boundaries, tests against real services)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+      # Test resources are prefixed with the namespace (databases webster_ci_*, streams CI_*, bucket webster-cit*).
+      WEBSTER_NAMESPACE: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: server/go.sum
+      - name: Start infrastructure (Postgres, Valkey, NATS JetStream, Meilisearch, SeaweedFS)
+        # Same services and credentials as local development (brief §7). Service containers cannot pass the
+        # command-line flags NATS and SeaweedFS need, so the dev compose file is used instead.
+        run: docker compose -f deploy/docker-compose.dev.yml up -d --wait --wait-timeout 180
+      - name: Wait for object storage
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/ || true)
+            [ "$code" != "000" ] && exit 0
+            sleep 2
+          done
+          echo "SeaweedFS S3 did not come up" >&2; exit 1
+      - name: gofmt
+        working-directory: server
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go vet
+        working-directory: server
+        run: go vet ./...
+      - name: go test
+        working-directory: server
+        run: go test -count=1 -timeout 20m ./...
+      - name: Infrastructure logs (on failure)
+        if: failure()
+        run: docker compose -f deploy/docker-compose.dev.yml logs --tail=200
+
+  node:
+    name: TypeScript (build, typecheck, test via Turborepo)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  conformance:
+    name: Language conformance suite
+    runs-on: ubuntu-24.04
+    needs: node
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run conformance (packages/conformance, A01/A10)
+        run: |
+          if [ ! -d packages/conformance ]; then
+            echo "::warning::packages/conformance does not exist yet (A01) — nothing to run"
+            exit 0
+          fi
+          pnpm turbo run build --filter=@webster/conformance...
+          pnpm conformance
+
+  docker:
+    name: Container images (build only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.server
+          push: false
+          tags: webster/server:ci
+          build-args: VERSION=${{ github.sha }}
+      - name: Validate production compose file
+        run: |
+          cp deploy/.env.example deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q
+      - name: Build web image
+        if: hashFiles('apps/web/package.json') != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.web
+          push: false
+          tags: webster/web:ci
+
+  e2e:
+    # TODO-A10: end-to-end tests (Playwright against the compose stack) are owned by Agent 10 and NOT implemented.
+    # This job is a placeholder and is skipped; it must not be read as passing E2E coverage.
+    name: E2E (TODO-A10 — not implemented)
+    runs-on: ubuntu-24.04
+    if: ${{ false }}
+    needs: [go, node, docker]
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TODO-A10: start deploy/docker-compose.yml, seed, run Playwright" && exit 1

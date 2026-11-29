@@ -402,6 +402,12 @@ func (m *Module) AdjustCounters(ctx context.Context, tx db.Querier, id string, d
 	return err
 }
 
+// HardDelete implements Writer. The FK actions finish the cascade (ADR-0303).
+func (m *Module) HardDelete(ctx context.Context, id string) error {
+	_, err := m.d.DB.Pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, id)
+	return err
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // HTTP
 // ---------------------------------------------------------------------------------------------------------------

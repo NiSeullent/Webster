@@ -113,6 +113,8 @@ type Writer interface {
 	Create(ctx context.Context, tx db.Querier, in CreateUser) (types.UserID, error)
 	SetStatus(ctx context.Context, tx db.Querier, id types.UserID, s Status, until *time.Time, actor bus.Actor) error
 	AdjustCounters(ctx context.Context, tx db.Querier, id types.UserID, d CounterDelta) error
+	// HardDelete runs DELETE FROM users (the final erasure step, data-model.md §8 step 7); only privacy calls it.
+	HardDelete(ctx context.Context, id types.UserID) error
 }
 
 // Profiles renders the OpenAPI Me and UserProfile objects (used by auth for getMe, register and login).

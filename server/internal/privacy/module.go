@@ -638,10 +638,7 @@ func (m *Module) EraseNow(ctx context.Context, requestID string) error {
 			return err
 		}
 	}
-	if err := step(StepDeleteUser, func() error {
-		_, err := m.d.DB.Pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
-		return err
-	}); err != nil {
+	if err := step(StepDeleteUser, func() error { return m.users.HardDelete(ctx, userID) }); err != nil {
 		return err
 	}
 	return m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
