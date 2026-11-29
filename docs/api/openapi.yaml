@@ -2081,6 +2081,8 @@ paths:
                 $ref: '#/components/schemas/SiteResolution'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/og:
@@ -2107,6 +2109,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpenGraph'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/og/image:
+    get:
+      operationId: getOpenGraphImage
+      summary: Generated Open Graph card image for a share URL path
+      tags:
+      - sites
+      description: 1200x630 PNG card (site title, owner, theme colour) used as `OpenGraph.image` when the target has no
+        anonymously visible cover. Always evaluated as an anonymous viewer; non-public targets yield the generic WEBSTER
+        card. Added by A08 (ADR-0725).
+      parameters:
+      - name: path
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 512
+          pattern: ^/(s|st|@|c)
+      security: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
         '400':
           $ref: '#/components/responses/BadRequest'
         '429':

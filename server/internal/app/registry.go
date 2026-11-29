@@ -18,6 +18,7 @@ import (
 	"webster/server/internal/sites"
 	// --- end A07 imports ---
 	// --- A08 imports ---
+	"webster/server/internal/share"
 	// --- end A08 imports ---
 	// --- A09 imports ---
 	// --- end A09 imports ---
@@ -47,6 +48,7 @@ var Factories = []kernel.Factory{
 	// --- end A07 ---
 
 	// --- A08 (share, public, well-known) ---
+	share.New,
 	// --- end A08 ---
 
 	// --- A09 (business, marketplace) ---

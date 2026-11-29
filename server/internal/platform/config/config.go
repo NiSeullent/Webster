@@ -66,6 +66,11 @@ type Config struct {
 	ExportTTL      time.Duration
 	DeletionGrace  time.Duration
 	SeedPassword   string
+
+	// App association (share module, A08): /.well-known/apple-app-site-association and /.well-known/assetlinks.json.
+	IOSAppIDs         []string // WEBSTER_IOS_APP_IDS: "<TeamID>.<bundle id>", comma separated; empty = no AASA (404)
+	AndroidPackage    string   // WEBSTER_ANDROID_PACKAGE: application id; empty = no assetlinks.json (404)
+	AndroidCertSHA256 []string // WEBSTER_ANDROID_CERT_SHA256: signing cert fingerprints "AB:CD:…", comma separated
 }
 
 // Load reads the configuration from the environment.
@@ -152,6 +157,9 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	c.ExportTTL = e.dur("WEBSTER_EXPORT_TTL", 7*24*time.Hour)
 	c.DeletionGrace = e.dur("WEBSTER_DELETION_GRACE", 14*24*time.Hour)
 	c.SeedPassword = e.str("WEBSTER_SEED_PASSWORD", "")
+	c.IOSAppIDs = e.list("WEBSTER_IOS_APP_IDS", nil)
+	c.AndroidPackage = e.str("WEBSTER_ANDROID_PACKAGE", "")
+	c.AndroidCertSHA256 = e.list("WEBSTER_ANDROID_CERT_SHA256", nil)
 
 	if c.Namespace != "" && !validNamespace(c.Namespace) {
 		e.fail("WEBSTER_NAMESPACE must match [a-z][a-z0-9]{0,15}")
