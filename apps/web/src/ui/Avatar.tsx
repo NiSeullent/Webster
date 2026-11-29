@@ -1,3 +1,4 @@
+import { avatarColor } from '@webster/ui-tokens';
 import s from './ui.module.css';
 import { cx } from './cx';
 
@@ -10,11 +11,15 @@ export interface AvatarProps {
   /** Story ring (unseen story). */
   ring?: boolean;
   className?: string;
+  /**
+   * Inside a control that already has a name (a profile link labelled "Your profile", a story ring entry): the avatar is
+   * hidden from assistive technology, so its initials never become the control's visible-but-unspoken text
+   * (WCAG 2.5.3 label in name, ADR-0838).
+   */
+  decorative?: boolean;
 }
 
-const HUES = [250, 200, 160, 30, 330, 280, 10, 120];
-
-export function Avatar({ src, name, size = 40, ring, className }: AvatarProps) {
+export function Avatar({ src, name, size = 40, ring, className, decorative }: AvatarProps) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -22,16 +27,14 @@ export function Avatar({ src, name, size = 40, ring, className }: AvatarProps) {
     .map((p) => Array.from(p)[0] ?? '')
     .join('')
     .toUpperCase();
-  const hue = HUES[Array.from(name).reduce((a, c) => a + c.codePointAt(0)!, 0) % HUES.length];
+  const bg = avatarColor(name);
   return (
     <span className={cx(s.avatar, ring && s.avatarRing, className)} style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- media-origin URLs are already sized by the API
-        <img src={src} alt={name} width={size} height={size} loading="lazy" decoding="async" />
+        <img src={src} alt={decorative ? '' : name} width={size} height={size} loading="lazy" decoding="async" />
       ) : (
-        <span role="img" aria-label={name} className={s.avatarFallback} style={{ background: `hsl(${hue} 55% 45%)` }}>
-          {initials || '?'}
-        </span>
+        <span {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })} className={s.avatarFallback} style={{ background: bg }} data-initials={initials || '?'} />
       )}
     </span>
   );

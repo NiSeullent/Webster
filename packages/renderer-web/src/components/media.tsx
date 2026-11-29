@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { AssetValue, RenderValue } from '@webster/wir';
 import { IMAGE_WIDTH_BUCKETS, blurhashAverage, colorHex, decodeBlurhash, dim, encodeQr, focalCrop, isAssetValue, isLengthValue, qrSvgPath, sizeStep, t } from '@webster/runtime';
-import { tapHandlers } from '../a11y.js';
+import { tapHandlers, trapTab } from '../a11y.js';
 import type { WebRenderCtx } from '../context.js';
 import { useElementSize } from '../hooks.js';
 import { Icon, NodeView, childPath, renderChildren, type NodeProps } from '../render.js';
@@ -287,6 +287,17 @@ export function Gallery(p: NodeProps): ReactNode {
   const radius = isLengthValue(node.props.radius) ? node.props.radius.value : 0;
   const cols = typeof node.props.columns === 'number' ? Math.max(1, Math.round(node.props.columns)) : 3;
   const [viewer, setViewer] = useState<number | null>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  // The full-screen viewer is modal: focus returns to the control that opened it (A10 Q1).
+  const opener = useRef<HTMLElement | null>(null);
+  const openViewer = (i: number): void => {
+    opener.current = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
+    setViewer(i);
+  };
+  const closeViewer = (): void => {
+    setViewer(null);
+    opener.current?.focus?.();
+  };
   const scroller = useRef<HTMLDivElement>(null);
   const index = useRef(0);
   const items = node.children.filter((c) => c.type === 'Image' || c.type === 'Video');
@@ -310,7 +321,7 @@ export function Gallery(p: NodeProps): ReactNode {
     >
       <NodeViewProxy p={{ ...p, node: c, path: childPath(path, c.key), parentDir: 'column' }} />
       {node.props.viewer !== false ? (
-        <button type="button" className="wv-sr" onClick={() => setViewer(i)}>
+        <button type="button" className="wv-sr" onClick={() => openViewer(i)}>
           {t('openViewer', ctx.uiLang)}
         </button>
       ) : null}
@@ -319,15 +330,15 @@ export function Gallery(p: NodeProps): ReactNode {
   return (
     <div role="group" data-wv-key={path} style={{ position: 'relative' }}>
       {carousel ? (
-        <div ref={scroller} className="wv-scroll-x wv-snap" data-wv-gesture="x" onScroll={onScroll} style={{ display: 'flex', gap, scrollSnapType: 'x mandatory' }} onClick={(e) => (node.props.viewer !== false && e.target instanceof Element && e.target.tagName === 'IMG' ? setViewer(index.current) : undefined)}>
+        <div ref={scroller} className="wv-scroll-x wv-snap" data-wv-gesture="x" onScroll={onScroll} style={{ display: 'flex', gap, scrollSnapType: 'x mandatory' }} onClick={(e) => (node.props.viewer !== false && e.target instanceof Element && e.target.tagName === 'IMG' ? openViewer(index.current) : undefined)}>
           {items.map(cell)}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>{items.map(cell)}</div>
       )}
       {viewer !== null && items[viewer] ? (
-        <div role="dialog" aria-modal="true" aria-label={t('itemOf', ctx.uiLang, { i: viewer + 1, n })} className="wv-dialog-layer" style={{ position: 'fixed', background: '#000000E6', justifyContent: 'center' }} onKeyDown={(e) => e.key === 'Escape' && setViewer(null)}>
-          <button type="button" autoFocus aria-label={t('close', ctx.uiLang)} onClick={() => setViewer(null)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, color: '#FFFFFFFF' }}>
+        <div role="dialog" aria-modal="true" aria-label={t('itemOf', ctx.uiLang, { i: viewer + 1, n })} className="wv-dialog-layer" style={{ position: 'fixed', background: '#000000E6', justifyContent: 'center' }} ref={viewerRef} onKeyDown={(e) => (e.key === 'Escape' ? closeViewer() : trapTab(e, viewerRef.current))}>
+          <button type="button" autoFocus aria-label={t('close', ctx.uiLang)} onClick={closeViewer} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, color: '#FFFFFFFF' }}>
             <Icon name="x" size={24} />
           </button>
           <div style={{ padding: 16 }}>{renderChildren({ ...node, children: [items[viewer]!] }, ctx, path, 'column')}</div>

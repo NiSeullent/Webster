@@ -1,0 +1,18 @@
+{
+  "$comment": "Performance budgets of the web app (docs/ops/performance.md, A10 Q1 / ADR-0840). Checked by scripts/perf-bundles.mjs (first-load JS, KiB gzip, route patterns are anchored regexes) and tests/perf/perf.spec.ts (LCP / timings, ms).",
+  "firstLoadJsKiB": {
+    "/studio/\\[siteId\\]": 420,
+    "/studio": 220,
+    "/feed": 310,
+    "/(s|st|embed/s)/.*": 310,
+    "default": 185
+  },
+  "timingsMs": {
+    "lcpFeedThrottled": 3000,
+    "lcpStandaloneThrottled": 1500,
+    "lcpServiceThrottled": 2500,
+    "nextPageFirstFrame": 100,
+    "nextSiteFirstFrame": 150,
+    "transitionSettled": 500
+  }
+}

@@ -57,7 +57,7 @@ export const colors: Record<ServiceColorScheme, ServiceColors> = {
     borderStrong: '#C8C8D2',
     text: '#111116',
     textSecondary: '#55555F',
-    textTertiary: '#6E6E78',
+    textTertiary: '#65656F',
     textInverse: '#FFFFFF',
     accent: '#4F46E5',
     accentHover: '#4338CA',
@@ -66,9 +66,9 @@ export const colors: Record<ServiceColorScheme, ServiceColors> = {
     danger: '#C62828',
     dangerSoft: '#FDECEC',
     onDanger: '#FFFFFF',
-    success: '#13803D',
+    success: '#117A3A',
     successSoft: '#E7F6EC',
-    warning: '#A15C00',
+    warning: '#975600',
     warningSoft: '#FFF3E0',
     info: '#1D5FD6',
     infoSoft: '#E8F0FE',
@@ -112,6 +112,17 @@ export const colors: Record<ServiceColorScheme, ServiceColors> = {
     onBadge: '#0B0B10',
   },
 };
+
+/**
+ * Background colors of the initials avatar fallback (white initials on top, both schemes). Every entry keeps white
+ * text at ≥ 4.5:1 (WCAG 1.4.3; ADR-0838) — the former `hsl(<hue> 55% 45%)` gave 2.7:1 on green/teal hues.
+ */
+export const avatarColors: readonly string[] = ['#34257E', '#25617E', '#1F6B53', '#7E5225', '#7E2552', '#61257E', '#7E3425', '#256B25'];
+
+/** Deterministic avatar fallback color for a display name. */
+export function avatarColor(name: string): string {
+  return avatarColors[Array.from(name).reduce((a, c) => a + c.codePointAt(0)!, 0) % avatarColors.length]!;
+}
 
 /** Spacing scale in logical px. */
 export const space = { none: 0, xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48 } as const;

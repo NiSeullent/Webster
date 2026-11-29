@@ -162,7 +162,8 @@ export function CodeEditor(props: CodeEditorProps): ReactNode {
         }
       }),
       EditorView.theme({ '&': { height: '100%' }, '.cm-scroller': { fontFamily: 'var(--studio-mono)' } }),
-      EditorView.contentAttributes.of({ 'aria-label': `Code editor: ${latest.current.path}`, 'data-testid': 'code-editor' }),
+      // An explicit tabindex: the scroller's only content is keyboard reachable (axe scrollable-region-focusable).
+      EditorView.contentAttributes.of({ 'aria-label': `Code editor: ${latest.current.path}`, 'data-testid': 'code-editor', tabindex: '0' }),
     ];
     const v = new EditorView({ state: EditorState.create({ doc: props.source, extensions }), parent: host.current! });
     view.current = v;

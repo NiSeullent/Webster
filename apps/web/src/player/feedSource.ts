@@ -15,6 +15,13 @@ export interface FeedEntry {
   feedRequestId: string | null;
 }
 
+/** The first getFeed page as primed by the server (src/player/feedPrime.ts). */
+export interface PrimedFeedPage {
+  items: Array<{ siteId: string }>;
+  feedRequestId: string;
+  nextCursor: string | null;
+}
+
 export interface FeedSource {
   readonly kind: 'api' | 'list' | 'user' | 'start';
   /** The next entry, or null at the end of the feed. */
@@ -47,9 +54,10 @@ export function userSitesFeedSource(userId: string): FeedSource {
 }
 
 /** getFeed with cursor and a session seed (stable ordering across pages). Falls back to `start` only on 501. */
-export function apiFeedSource(opts: { startSiteId?: string | null; seed: string }): FeedSource {
-  let buf: { siteId: string; feedRequestId: string }[] = [];
-  let cursor: string | null | undefined;
+export function apiFeedSource(opts: { startSiteId?: string | null; seed: string; primed?: PrimedFeedPage | null }): FeedSource {
+  // A server-primed first page (feedPrime.ts) replaces the first getFeed call.
+  let buf: { siteId: string; feedRequestId: string }[] = opts.primed ? opts.primed.items.map((it) => ({ siteId: it.siteId, feedRequestId: opts.primed!.feedRequestId })) : [];
+  let cursor: string | null | undefined = opts.primed ? opts.primed.nextCursor : undefined;
   let fallback: FeedSource | null = null;
   const src: { kind: FeedSource['kind']; notice: string | null; next(): Promise<FeedEntry | null> } = {
     kind: 'api',
@@ -84,7 +92,7 @@ export const SITE_ID_RE = /^sit_[0-9A-HJKMNP-TV-Z]{26}$/;
 export const USER_ID_RE = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** The source selected by the Feed page's query string. */
-export function feedSourceFromQuery(q: URLSearchParams, seed: string): FeedSource {
+export function feedSourceFromQuery(q: URLSearchParams, seed: string, primed: PrimedFeedPage | null = null): FeedSource {
   const sites = (q.get('sites') ?? '')
     .split(',')
     .map((x) => x.trim())
@@ -93,5 +101,5 @@ export function feedSourceFromQuery(q: URLSearchParams, seed: string): FeedSourc
   const user = q.get('user');
   if (user && USER_ID_RE.test(user)) return userSitesFeedSource(user);
   const start = q.get('start');
-  return apiFeedSource({ startSiteId: start && SITE_ID_RE.test(start) ? start : null, seed });
+  return apiFeedSource({ startSiteId: start && SITE_ID_RE.test(start) ? start : null, seed, primed });
 }

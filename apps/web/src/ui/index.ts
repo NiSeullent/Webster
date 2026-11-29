@@ -3,6 +3,7 @@
  * Never used inside the site canvas: site content is rendered by @webster/renderer-web with site tokens only.
  */
 export { Avatar, type AvatarProps } from './Avatar';
+export { BrandMark } from './BrandMark';
 export { Button, ButtonLink, IconButton, type ButtonProps, type ButtonVariant, type IconButtonProps } from './Button';
 export { Card, List, ListRow, Section, type ListRowProps } from './Card';
 export { Switch, SegmentedControl, type SwitchProps, type SegmentedControlProps } from './Controls';

@@ -14,6 +14,8 @@ export interface NodeProps {
   readonly path: string;
   readonly parentDir: ParentDir;
   readonly top?: { index: number; count: number };
+  /** Sole container child of a fill-viewport Section: grows to the section height (runtime sectionGrowChild). */
+  readonly grow?: boolean;
 }
 
 export type NativeComponent = ComponentType<NodeProps>;
@@ -33,7 +35,7 @@ function NodeViewImpl(props: NodeProps): ReactNode {
   return <C {...props} />;
 }
 
-export const NodeView = memo(NodeViewImpl, (a, b) => a.node === b.node && a.ctx === b.ctx && a.path === b.path && a.parentDir === b.parentDir && a.top?.index === b.top?.index && a.top?.count === b.top?.count);
+export const NodeView = memo(NodeViewImpl, (a, b) => a.node === b.node && a.ctx === b.ctx && a.path === b.path && a.parentDir === b.parentDir && a.top?.index === b.top?.index && a.top?.count === b.top?.count && a.grow === b.grow);
 
 /** Children of a node; `slot` selects a named slot, `null` the default slot only. */
 export function renderChildren(node: RenderNode, ctx: NativeRenderCtx, path: string, parentDir: ParentDir, slot?: string | null): ReactNode[] {

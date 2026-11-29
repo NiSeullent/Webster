@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { tabbables } from '@webster/renderer-web';
 import { IconButton } from './Button';
 import s from './ui.module.css';
 import { cx } from './cx';
@@ -14,6 +15,11 @@ export interface SheetProps {
   actions?: ReactNode;
   /** `sheet`: bottom sheet on phones, centered on larger screens. `dialog`: always centered. */
   variant?: 'sheet' | 'dialog';
+}
+
+/** One Tab-stop definition with the renderer's modal layers (media with controls, summary, … — A10 Q1 review). */
+function focusables(root: HTMLElement): HTMLElement[] {
+  return tabbables(root).filter((el) => el.getClientRects().length > 0);
 }
 
 /**
@@ -42,6 +48,23 @@ export function Sheet({ open, onClose, title, description, children, actions, va
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => {
+        // A modal <dialog> makes the page inert, but Tab past the last control still leaves the document (focus goes
+        // to the browser chrome / <body>). Wrap it inside the dialog (APG modal dialog pattern; A10 Q1, ADR-0839).
+        if (e.key !== 'Tab') return;
+        const items = focusables(e.currentTarget);
+        if (!items.length) return;
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || !e.currentTarget.contains(active))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (active === last || !e.currentTarget.contains(active))) {
+          e.preventDefault();
+          first.focus();
+        }
       }}
     >
       {open && (

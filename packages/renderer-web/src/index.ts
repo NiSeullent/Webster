@@ -8,6 +8,7 @@ export { NodeView, Icon, type NodeProps } from './render.js';
 export { STYLESHEET, rootVars, cssDim } from './styles.js';
 export type { WebRenderCtx } from './context.js';
 export { srcSet, blurhashDataUrl } from './components/media.js';
+export { TABBABLE, tabbables } from './a11y.js';
 
 /** Data attribute on elements that claim horizontal gestures (viewport.md V-7.1). Values: `x` (horizontal), `xy` (both, V-7.2). */
 export const GESTURE_ATTRIBUTE = 'data-wv-gesture';

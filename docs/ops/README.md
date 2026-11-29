@@ -11,3 +11,4 @@
 | [monitoring.md](monitoring.md) | Probes, log fields, indicators and alerts, audit trail |
 | [security.md](security.md) | DB roles, secrets, network/HTTP, media, containers, admin access |
 | [seed.md](seed.md) | Demo accounts and passwords |
+| [performance.md](performance.md) | Performance budgets, how they are measured, measured numbers |

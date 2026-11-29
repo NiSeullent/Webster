@@ -10,7 +10,7 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_HTTP_ADDR` | `:8080` | Listen address of `serve`. |
 | `WEBSTER_PUBLIC_URL` | `http://localhost:8080` | Public origin (links, public media URLs, default CORS/CSRF origin). |
 | `WEBSTER_ALLOWED_ORIGINS` | `http://localhost:3000,<public url>` | Comma-separated origins allowed for CORS and the cookie CSRF Origin check (ADR-0304). |
-| `WEBSTER_TRUSTED_PROXIES` | empty | CIDRs/IPs whose `X-Forwarded-For` is trusted for the client IP (rate limits, audit). |
+| `WEBSTER_TRUSTED_PROXIES` | empty | CIDRs/IPs whose `X-Forwarded-For` is trusted for the client IP (rate limits, audit). Include the web tier when it sits behind an edge proxy that sets the header (deploy: the docker subnet): its server-side calls forward the viewer chain (ADR-0840 §5). |
 | `WEBSTER_COOKIE_SECURE` | `true` in production | `Secure` attribute of the `wst` cookie. |
 | `WEBSTER_COOKIE_DOMAIN` | empty | Cookie domain (host-only by default). |
 | `WEBSTER_HSTS` | `true` in production with an `https://` public URL | Send `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every API response (ADR-0827). |

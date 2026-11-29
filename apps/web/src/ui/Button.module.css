@@ -100,6 +100,20 @@
   width: 52px;
   height: 52px;
 }
+/* Touch devices: every button is a ≥ 44 × 44 px target (layout.minTouchTarget, WCAG 2.5.5; A10 Q1 / ADR-0839). */
+@media (pointer: coarse) {
+  .sm,
+  .md {
+    min-height: var(--wui-layout-min-touch-target, 44px);
+  }
+  .button {
+    min-width: var(--wui-layout-min-touch-target, 44px);
+  }
+  .icon-sm {
+    width: var(--wui-layout-min-touch-target, 44px);
+    height: var(--wui-layout-min-touch-target, 44px);
+  }
+}
 .iconButton.primary {
   color: var(--wui-color-on-accent);
 }

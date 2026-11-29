@@ -112,7 +112,7 @@ const layout: ComponentSpec[] = [
     name: 'Section',
     category: 'layout',
     summary: 'Top-level vertical block of a page. `fill: viewport` makes it exactly one canvas tall (the "hero" of a page).',
-    props: [choice('fill', ['viewport', 'content'], 'content', '`viewport` = min-height of one canvas (100svh of the canvas); `content` = height of its content.'), ...BOX, ...FLOW],
+    props: [choice('fill', ['viewport', 'content'], 'content', '`viewport` = min-height of one canvas (100svh of the canvas); with the default `justify`, a sole `Stack`/`Box`/`Row` child without an explicit `height` that places its content along the height (`justify` ≠ `start`; for a row `align: center|end`) grows to that height (ADR-0841); `content` = height of its content.'), ...BOX, ...FLOW],
     events: [APPEAR, DISAPPEAR],
     children: 'any',
     a11y: { role: 'region', labelFrom: 'first Heading child', notes: 'Exposed as a region labelled by its first Heading; otherwise as a group with no name.' },

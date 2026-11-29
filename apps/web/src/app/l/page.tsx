@@ -45,10 +45,10 @@ export default async function LinkShim({ searchParams }: { searchParams: Promise
           </p>
         )}
         <div className={s.buttons}>
-          <Link href="/feed" style={{ padding: '10px 16px', fontWeight: 600 }}>
+          <Link href="/feed" className={s.shimCancel}>
             취소 / Cancel
           </Link>
-          <a href={url.href} rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" style={{ padding: '10px 18px', borderRadius: 999, background: 'var(--wui-color-accent)', color: 'var(--wui-color-on-accent)', fontWeight: 700, textDecoration: 'none' }}>
+          <a href={url.href} rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className={s.shimContinue}>
             계속 / Continue
           </a>
         </div>

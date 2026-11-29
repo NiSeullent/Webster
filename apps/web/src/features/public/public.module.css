@@ -16,6 +16,7 @@
 .brand {
   display: inline-flex;
   align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
   gap: var(--wui-space-sm);
   color: var(--wui-color-text);
   font-weight: 800;
@@ -36,6 +37,10 @@
 .owner {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: var(--wui-layout-min-touch-target);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -50,7 +55,10 @@
 .open {
   flex: none;
   margin-left: auto;
-  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
+  padding: 0 14px;
   border-radius: var(--wui-radius-full);
   background: var(--wui-color-accent);
   color: var(--wui-color-on-accent);
@@ -102,6 +110,21 @@
   display: flex;
   gap: var(--wui-space-sm);
   justify-content: flex-end;
+}
+.shimCancel,
+.shimContinue {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
+  padding: 0 18px;
+  border-radius: var(--wui-radius-full);
+  font-weight: 600;
+}
+.shimContinue {
+  background: var(--wui-color-accent);
+  color: var(--wui-color-on-accent);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 /* Player routes: the stage fills the viewport below the bar (the canvas is H = Sh, design.md §10.1). */

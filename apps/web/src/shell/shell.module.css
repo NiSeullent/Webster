@@ -49,6 +49,9 @@
 .brand {
   display: inline-flex;
   align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
+  min-width: var(--wui-layout-min-touch-target);
+  justify-content: center;
   gap: var(--wui-space-sm);
   color: var(--wui-color-text);
   text-decoration: none;
@@ -100,7 +103,10 @@
 }
 .signIn {
   margin-left: var(--wui-space-xs);
-  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wui-layout-min-touch-target);
+  padding: 0 14px;
   border-radius: var(--wui-radius-full);
   background: var(--wui-color-accent);
   color: var(--wui-color-on-accent);

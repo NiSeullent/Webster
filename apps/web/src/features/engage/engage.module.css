@@ -147,3 +147,18 @@
   display: grid;
   gap: var(--wui-space-xs);
 }
+
+/* Touch devices: reactions, tools and author links are ≥ 44 px targets (A10 Q1, ADR-0839). Last in the file so it
+   wins over the dense desktop metrics above. */
+@media (pointer: coarse) {
+  .reaction,
+  .tool {
+    min-height: var(--wui-layout-min-touch-target);
+    min-width: var(--wui-layout-min-touch-target);
+  }
+  .author {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--wui-layout-min-touch-target);
+  }
+}

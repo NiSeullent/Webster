@@ -39,7 +39,7 @@ template Shop(
       justify: between,
       gap: $space.lg,
     ) {
-      Row(justify: between, align: center) {
+      Row(justify: between, align: center, wrap: true, gap: $space.sm) {
         Badge(tone: accent, variant: soft) { eyebrow }
         ShareButton(target: site, label: "공유", variant: ghost)
       }

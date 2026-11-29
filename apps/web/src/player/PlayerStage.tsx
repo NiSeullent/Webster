@@ -13,15 +13,30 @@ export interface StageInfo {
   geometry: CanvasGeometry | null;
 }
 
+/**
+ * Width the Feed action column needs beside the canvas (200 px column + 12 px gap on each side). A column stage
+ * narrower than canvas + 2 × this (tablets: 820 − 80 px rail = 740 < 520 + 448) keeps the compact site bar over the
+ * canvas bottom instead, with its inset (V-6.4): the side column used to be cut off by the stage edge (A10 Q1).
+ */
+export const SIDE_COLUMN_SPACE = 224;
+const SITE_BAR = 56;
+
 export function useStage(feedSiteBar: boolean) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [geometry, setGeometry] = useState<CanvasGeometry | null>(null);
+  const [side, setSide] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setGeometry(computeCanvas({ stageWidth: Math.round(r.width), stageHeight: Math.round(r.height), feedSiteBar }));
+      const stageWidth = Math.round(r.width);
+      const stageHeight = Math.round(r.height);
+      const g = computeCanvas({ stageWidth, stageHeight, feedSiteBar });
+      const fits = g.presentation === 'column' && (stageWidth - g.width) / 2 >= SIDE_COLUMN_SPACE;
+      setSide(fits);
+      // Column presentation without room for the side column: the site bar overlays the canvas as on phones.
+      setGeometry(feedSiteBar && g.presentation === 'column' && !fits ? computeCanvas({ stageWidth, stageHeight, feedSiteBar, overlay: { bottom: SITE_BAR } }) : g);
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -32,7 +47,7 @@ export function useStage(feedSiteBar: boolean) {
       window.removeEventListener('resize', measure);
     };
   }, [feedSiteBar]);
-  return { ref, geometry };
+  return { ref, geometry, side };
 }
 
 export interface PlayerStageProps {
@@ -47,10 +62,12 @@ export interface PlayerStageProps {
   className?: string;
   attrs?: Record<string, string>;
   label: string;
+  /** Host chrome beside the canvas (useStage `side`); otherwise the aside overlays the canvas bottom. */
+  side?: boolean;
 }
 
-export function PlayerStage({ stageRef, geometry, surface, children, aside, overlay, className, attrs, label }: PlayerStageProps) {
-  const column = geometry?.presentation === 'column';
+export function PlayerStage({ stageRef, geometry, surface, children, aside, overlay, className, attrs, label, side }: PlayerStageProps) {
+  const column = side ?? geometry?.presentation === 'column';
   let backdrop: CSSProperties | undefined;
   if (surface) {
     try {

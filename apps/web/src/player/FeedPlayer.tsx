@@ -11,7 +11,7 @@
  * actions → SDK), as a 56 px site bar over the canvas bottom on compact stages and beside the column otherwise.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { isApiError } from '@webster/sdk';
+import { isApiError, type Schema } from '@webster/sdk';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
 import { ViewportHost, type EngineSite, type NextSiteResult, type PageChangeInfo, type PageKeyRef, type PrevSiteResult, type ViewportHandle } from '@webster/viewport/web';
 import { Avatar, Button, EmptyState, Icon, useToast } from '@/ui';
@@ -21,6 +21,7 @@ import { useHostDialogs } from './HostDialogs';
 import type { FeedEntry, FeedSource } from './feedSource';
 import { PlayerStage, useStage } from './PlayerStage';
 import { browserAppearance, browserTimeZone, createSiteSession, fetchBundle, type SessionEnv, type SiteSession } from './session';
+import { base64ToBytes } from './model';
 import { createSignalUploader } from './signals';
 import { usePlatformHostFactory } from './useWebPlatformHost';
 import s from './player.module.css';
@@ -37,6 +38,8 @@ interface Slot {
 
 export interface FeedPlayerProps {
   source: FeedSource;
+  /** First site + bundle (base64) primed by the server for the first feed entry (feedPrime.ts). */
+  primed?: { site: Schema<'PublicSite'>; bundle: string } | null;
   /** Testing hook: overrides the stage label. */
   label?: string;
 }
@@ -45,7 +48,8 @@ function envOf(): SessionEnv {
   return { locale: typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en', timeZone: browserTimeZone(), origin: window.location.origin };
 }
 
-export function FeedPlayer({ source, label }: FeedPlayerProps) {
+export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
+  const primedRef = useRef(primed);
   const factory = usePlatformHostFactory();
   const factoryRef = useRef(factory);
   factoryRef.current = factory;
@@ -54,7 +58,7 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
   const meRef = useRef(me);
   meRef.current = me;
   const toast = useToast();
-  const { ref: stageRef, geometry } = useStage(true);
+  const { ref: stageRef, geometry, side } = useStage(true);
   const handle = useRef<ViewportHandle | null>(null);
 
   const slots = useRef<Slot[]>([]);
@@ -72,9 +76,11 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     if (slot.pending) return slot.pending;
     slot.pending = (async () => {
       try {
-        const api = browserApi();
-        const site = await api.call('getPublicSite', { path: { siteId: slot.entry.siteId } });
-        const bytes = await fetchBundle(site.id, site.build.build_id);
+        const p = primedRef.current;
+        primedRef.current = null; // used once: later visits re-check access with the API
+        const usePrimed = p && p.site.id === slot.entry.siteId;
+        const site = usePrimed ? p.site : await browserApi().call('getPublicSite', { path: { siteId: slot.entry.siteId } });
+        const bytes = usePrimed ? base64ToBytes(p.bundle) : await fetchBundle(site.id, site.build.build_id);
         const sess = createSiteSession({
           site,
           bytes,
@@ -276,10 +282,11 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     <PlayerStage
       stageRef={stageRef}
       geometry={geometry}
+      side={side}
       surface={surface}
       label={label ?? (current ? `Feed: ${current.site.title}` : 'Feed')}
       attrs={{ 'data-testid': 'feed-player', 'data-state': state, 'data-site-id': current?.site.id ?? '', 'data-page': current?.context().pageId ?? '', 'data-position': String(pos.current), 'data-source': source.kind }}
-      aside={current ? <ActionColumn key={current.site.id} session={current} column={geometry?.presentation === 'column'} onChange={() => bump((n) => n + 1)} toast={toast} /> : null}
+      aside={current ? <ActionColumn key={current.site.id} session={current} column={side} onChange={() => bump((n) => n + 1)} toast={toast} /> : null}
     >
       {first ? (
         <WebsterCanvas style={{ width: '100%', height: '100%' }}>
@@ -391,8 +398,8 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
 
   return (
     <div className={s.siteBar} data-testid="feed-site-bar" role="group" aria-label={`${site.title} by ${site.owner.display_name}`}>
-      <a href={`/u/${site.owner.id}`} aria-label={`${site.owner.display_name} (@${site.owner.handle})`} style={{ display: 'inline-flex' }}>
-        <Avatar name={site.owner.display_name} src={site.owner.avatar?.url ?? null} size={32} />
+      <a href={`/u/${site.owner.id}`} aria-label={`${site.owner.display_name} (@${site.owner.handle})`} className={s.ownerLink}>
+        <Avatar name={site.owner.display_name} src={site.owner.avatar?.url ?? null} size={32} decorative />
       </a>
       <div className={s.siteBarText}>
         <span className={s.siteBarTitle}>{site.title}</span>
@@ -404,19 +411,20 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
             key={a.id}
             type="button"
             className={s.actionBtn}
-            aria-label={a.label}
+            // The name starts with the visible label and includes the visible count (WCAG 2.5.3 label in name).
+            aria-label={typeof counts[a.id] === 'number' && counts[a.id]! > 0 ? `${a.label}, ${counts[a.id]}` : a.label}
             {...(a.pressed !== undefined ? { 'aria-pressed': a.pressed } : {})}
             aria-busy={busy === a.id || undefined}
             data-action={a.id}
             onClick={a.onClick}
           >
             <Icon name={a.icon} size={20} />
+            {column && <span className={s.actionLabel}>{a.label}</span>}{' '}
             {typeof counts[a.id] === 'number' && counts[a.id]! > 0 && (
               <span className={s.actionCount} data-testid={`feed-count-${a.id}`}>
                 {counts[a.id]}
               </span>
             )}
-            {column && <span className={s.actionLabel}>{a.label}</span>}
           </button>
         ))}
       </div>

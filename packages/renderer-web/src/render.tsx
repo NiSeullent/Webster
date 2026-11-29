@@ -16,6 +16,8 @@ export interface NodeProps {
   readonly parentDir: ParentDir;
   /** Position among the page's top-level children (Section insets, design.md D-10.6). */
   readonly top?: { index: number; count: number };
+  /** Sole container child of a fill-viewport Section: grows to the section height (runtime sectionGrowChild). */
+  readonly grow?: boolean;
 }
 
 export type WebComponent = ComponentType<NodeProps>;
@@ -36,7 +38,7 @@ function NodeViewImpl(props: NodeProps): ReactNode {
 }
 
 /** Memoised node view: an unchanged RenderNode object (structural sharing) skips the whole subtree. */
-export const NodeView = memo(NodeViewImpl, (a, b) => a.node === b.node && a.ctx === b.ctx && a.path === b.path && a.parentDir === b.parentDir && a.top?.index === b.top?.index && a.top?.count === b.top?.count);
+export const NodeView = memo(NodeViewImpl, (a, b) => a.node === b.node && a.ctx === b.ctx && a.path === b.path && a.parentDir === b.parentDir && a.top?.index === b.top?.index && a.top?.count === b.top?.count && a.grow === b.grow);
 
 /** Render the children of `node` (optionally only those filling `slot`, or only default-slot content). */
 export function renderChildren(node: RenderNode, ctx: WebRenderCtx, path: string, parentDir: ParentDir, slot?: string | null): ReactNode[] {

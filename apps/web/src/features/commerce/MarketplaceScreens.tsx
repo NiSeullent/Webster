@@ -69,22 +69,24 @@ export function MarketplaceScreen() {
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="The marketplace" empty={list.items.length === 0} emptyState={{ icon: 'marketplace', title: 'No listings found' }}>
         <div className={s.grid}>
           {list.items.map((l) => (
-            <Link key={l.id} href={`/marketplace/${l.id}`} style={{ color: 'inherit', textDecoration: 'none' }} aria-label={`${l.title}, ${l.kind}, ${money(l.price)}`}>
-              <Card>
+            <Card key={l.id} className={s.linkCard}>
                 <div className={s.tile}>
                   <div className={s.swatch}>{l.cover ? <img src={l.cover.url} alt="" /> : <span aria-hidden>{l.kind}</span>}</div>
                   <div className={s.between}>
                     <Badge tone="accent">{l.kind}</Badge>
                     <span className={s.price}>{money(l.price)}</span>
                   </div>
-                  <h3 className={s.h3}>{l.title}</h3>
+                  <h3 className={s.h3}>
+                    <Link href={`/marketplace/${l.id}`} className={s.cardLink}>
+                      {l.title}
+                    </Link>
+                  </h3>
                   <p className={`${s.muted} ${s.small}`}>{l.summary}</p>
                   <p className={`${s.muted} ${s.small}`}>
                     <span className={s.stars} aria-label={l.rating.average ? `${l.rating.average} of 5` : 'No ratings'}>{stars(l.rating.average)}</span> ({l.rating.count}) · by @{l.seller.handle} · {l.acquisition_count} uses
                   </p>
                 </div>
               </Card>
-            </Link>
           ))}
         </div>
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onClick={list.loadMore} />
@@ -137,7 +139,7 @@ export function ListingScreen({ listingId }: { listingId: string }) {
                 <div className={s.between}>
                   <span className={s.row}>
                     <Avatar name={l.seller.display_name} src={l.seller.avatar?.url} size={40} />
-                    <Link href={`/u/${l.seller.id}`}>{l.seller.display_name}</Link>
+                    <Link href={`/u/${l.seller.id}`} className={s.personLink}>{l.seller.display_name}</Link>
                   </span>
                   <span className={s.price} style={{ fontSize: 20 }}>{money(l.price)}</span>
                 </div>
