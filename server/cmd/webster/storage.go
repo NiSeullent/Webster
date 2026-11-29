@@ -34,7 +34,8 @@ func storageCmd(ctx context.Context, cfg *config.Config, args []string) error {
 }
 
 func exportBucket(ctx context.Context, s *storage.S3, dir string) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	// Backups hold personal data: owner-only directories and files whatever the caller's umask (docs/ops/backup.md).
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	var index []storage.ObjectInfo
@@ -43,7 +44,7 @@ func exportBucket(ctx context.Context, s *storage.S3, dir string) error {
 			return fmt.Errorf("refusing unsafe key %q", o.Key)
 		}
 		p := filepath.Join(dir, "objects", filepath.FromSlash(o.Key))
-		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			return err
 		}
 		rc, err := s.Get(ctx, o.Key)
@@ -51,7 +52,7 @@ func exportBucket(ctx context.Context, s *storage.S3, dir string) error {
 			return err
 		}
 		defer rc.Close()
-		f, err := os.Create(p)
+		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			return err
 		}
@@ -66,7 +67,7 @@ func exportBucket(ctx context.Context, s *storage.S3, dir string) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(map[string]any{"bucket": s.Bucket(), "objects": index}, "", " ")
-	if err := os.WriteFile(filepath.Join(dir, "_index.json"), b, 0o640); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "_index.json"), b, 0o600); err != nil {
 		return err
 	}
 	fmt.Printf("exported %d objects from %s to %s\n", len(index), s.Bucket(), dir)

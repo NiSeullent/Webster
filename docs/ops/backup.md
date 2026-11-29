@@ -22,8 +22,10 @@ WEBSTER_BACKUP_MODE=direct WEBSTER_DATABASE_URL=postgres://… WEBSTER_S3_ENDPOI
 
 The dump is consistent (one snapshot); the object export runs afterwards, so objects uploaded during the backup may
 be present without a row (harmless: the asset GC removes unreferenced keys only through rows, and restore is
-row-driven). Files are created owner-only because they contain personal data — encrypt them at rest and in transit
-(e.g. `restic`, `age`, or an encrypted bucket) and restrict access to operators.
+row-driven). The script runs with `umask 077` and tightens everything it wrote at the end (files written inside the
+export container included): directories are `0700` and files `0600` (`stat -c '%a %n' <dir>/* <dir>/s3/*`), because
+they contain personal data — encrypt them at rest and in transit (e.g. `restic`, `age`, or an encrypted bucket) and
+restrict access to operators.
 
 ## What is (not) backed up
 
@@ -33,7 +35,7 @@ row-driven). Files are created owner-only because they contain personal data —
 | Object storage | yes | Media, bundles and export archives. |
 | Valkey | no | Rate-limit windows, caches, presence and replay buffers — rebuilt on demand. |
 | NATS JetStream | no | Event streams (7-day retention). Undelivered events are re-published from `event_outbox`, which is in Postgres. |
-| Meilisearch | no | Derived index; the explore indexer (A05) re-indexes from Postgres (see restore.md). |
+| Meilisearch | no | Derived index; `webster admin reindex` rebuilds every index from Postgres (restore.md). |
 
 ## Schedule and retention
 

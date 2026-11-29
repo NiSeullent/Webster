@@ -28,8 +28,13 @@ The script refuses a non-empty target. Then point `WEBSTER_DATABASE_URL` / `WEBS
 1. `GET /readyz` → `ready`; sign in with a known account.
 2. **Sessions**: tokens issued after the backup are gone (users sign in again). To force everyone out after a
    security incident instead: `UPDATE sessions SET revoked_at = now(), revoke_reason = 'admin' WHERE revoked_at IS NULL;`
-3. **Search**: rebuild the Meilisearch indexes (explore module, A05: re-index job) or let the Postgres fallback serve
-   search meanwhile.
+3. **Search**: rebuild the Meilisearch indexes from Postgres:
+   `docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm server admin reindex` (direct mode:
+   `webster admin reindex`). It drops this installation's indexes (users, sites, stories, tags, businesses, products,
+   services, listings), re-reads every candidate through its owning module and applies the listing rules (private,
+   friends-only, unlisted, removed and suspended content stays out), then rebuilds the tag counts. It is idempotent
+   and safe while the server runs. Until it has run, a Meilisearch that came back **empty** answers every search with
+   no hits (the Postgres fallback only serves while Meilisearch is unreachable).
 4. **Events**: rows of `event_outbox` with `published_at IS NULL` are published by the relay on startup. Consumers are
    idempotent (`processed_events`), so replays do not duplicate effects.
 5. **Replaying deletions**: accounts erased after the backup was taken reappear. `deletion_requests` (which has no FK to

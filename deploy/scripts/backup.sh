@@ -12,8 +12,11 @@
 #               WEBSTER_BIN selects the binary (default: webster on PATH).
 #
 # Valkey (rate limits, caches, presence) and NATS (7-day event stream) hold no authoritative data and are not backed
-# up; Meilisearch indexes are rebuilt from Postgres by the explore indexer (docs/ops/restore.md).
+# up; Meilisearch indexes are rebuilt from Postgres with `webster admin reindex` (docs/ops/restore.md).
+#
+# The backup holds personal data: everything it writes is owner-only (directories 0700, files 0600).
 set -euo pipefail
+umask 077
 
 mode=${WEBSTER_BACKUP_MODE:-compose}
 out=${1:-./backups/$(date -u +%Y%m%dT%H%M%SZ)}
@@ -46,6 +49,9 @@ direct)
 esac
 
 [ -s "$out/db.dump" ] || { echo "backup: empty database dump" >&2; exit 1; }
+# Files written inside containers (storage export) do not inherit this shell's umask: tighten everything.
+find "$out" -type d -exec chmod 700 {} +
+find "$out" -type f -exec chmod 600 {} +
 (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)
 cat >"$out/BACKUP_INFO" <<EOF
 created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -53,5 +59,6 @@ mode=$mode
 db_dump_bytes=$(wc -c <"$out/db.dump" | tr -d ' ')
 objects=$(find "$out/s3/objects" -type f 2>/dev/null | wc -l | tr -d ' ')
 EOF
+chmod 600 "$out/SHA256SUMS" "$out/BACKUP_INFO"
 log "done: $out"
 echo "$out"
