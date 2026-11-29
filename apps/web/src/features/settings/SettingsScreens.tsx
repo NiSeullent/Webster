@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 import { PageHeader, Screen } from '@/shell/PageHeader';
 import { UserRow } from '../common/items';
 import { timeAgo } from '../common/format';
+import { SingleKeyShortcutsSetting } from '@/player/preferences';
 
 export function SettingsScreen() {
   const { viewer, signOut } = useSession();
@@ -412,6 +413,7 @@ export function AppearanceScreen() {
           { value: 'dark', label: 'Dark' },
         ]}
       />
+      <SingleKeyShortcutsSetting />
     </Screen>
   );
 }

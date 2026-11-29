@@ -17,7 +17,8 @@ export type Loaded<T> =
   | { status: 'not_found' }
   /** 401 for a signed-out viewer: the age-restriction sign-in prompt (data-model.md D-5.4). */
   | { status: 'sign_in' }
-  | { status: 'unavailable'; notImplemented: boolean };
+  /** Any other failure (5xx, network): the share page's regular error state. */
+  | { status: 'unavailable' };
 
 async function load<T>(fn: () => Promise<T>): Promise<Loaded<T>> {
   try {
@@ -25,7 +26,7 @@ async function load<T>(fn: () => Promise<T>): Promise<Loaded<T>> {
   } catch (e) {
     if (isApiError(e) && (e.status === 404 || e.status === 410)) return { status: 'not_found' };
     if (isApiError(e) && e.status === 401) return { status: 'sign_in' };
-    return { status: 'unavailable', notImplemented: isApiError(e) && e.status === 501 };
+    return { status: 'unavailable' };
   }
 }
 

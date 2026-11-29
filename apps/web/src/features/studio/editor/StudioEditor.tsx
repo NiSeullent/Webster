@@ -6,6 +6,7 @@
  * preview compiled in a Web Worker and rendered by the real runtime in the viewport's Preview mode.
  */
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Diagnostic, WirNode } from '@webster/wir';
 import { uploadMedia, type Schema } from '@webster/sdk';
@@ -39,7 +40,8 @@ import { LanguageBridge, usePreviewCompile, useStudioState } from './bridge';
 // CodeMirror (~140 KiB gzip) is loaded only when Code Mode opens (docs/ops/performance.md, A10 Q1).
 const CodeEditor = lazy(() => import('./CodeEditor').then((m) => ({ default: m.CodeEditor })));
 import { AiPanel, SimplePanel } from './Panels';
-import { DEVICES, Preview, type Device } from './Preview';
+import { ManageSheet } from './ManageSheet';
+import { DEFAULT_TOOLS, DEVICES, Preview, PreviewToolbar, type Device, type PreviewTools } from './Preview';
 import { PublishDialog, SettingsSheet, VersionsSheet } from './Sheets';
 import { Inspector, VisualSidebar, type ProjectAsset } from './VisualPanel';
 import s from './studio.module.css';
@@ -206,7 +208,9 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
   const [device, setDevice] = useState<Device>('phone');
   const [page, setPage] = useState<string | null>(null);
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
-  const [sheet, setSheet] = useState<'versions' | 'publish' | 'settings' | null>(null);
+  const [sheet, setSheet] = useState<'versions' | 'publish' | 'settings' | 'manage' | null>(null);
+  const [tools, setTools] = useState<PreviewTools>(DEFAULT_TOOLS);
+  const router = useRouter();
   const [reveal, setReveal] = useState<{ offset: number; nonce: number } | null>(null);
   const [narrowPane, setNarrowPane] = useState<'edit' | 'preview'>('edit');
   const [interact, setInteract] = useState(false);
@@ -395,6 +399,28 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
     }
   }
 
+  /**
+   * Rename a project file on the server (renameSiteFile keeps its history and revision), then mirror it in the
+   * editor: one undoable transaction, both paths marked saved so autosave has nothing to redo.
+   */
+  async function renameActive(from: string) {
+    const to = window.prompt(`Rename ${from} to`, from)?.trim();
+    if (!to || to === from) return;
+    if (!isValidFilePath(to)) return onError('Use a .wview, .wcomp, .wdesign or .wtemplate path');
+    if (studio.file(to)) return onError(`${to} already exists`);
+    try {
+      await autosaver.current?.flush();
+      const source = studio.file(from)?.source ?? '';
+      const meta = await browserApi().call('renameSiteFile', { path: { siteId }, body: { from, to } });
+      studio.renameFile(from, to);
+      studio.markDeleted(from);
+      studio.markSaved(meta.path, meta.revision, source);
+      toast({ message: `Renamed to ${meta.path}`, tone: 'success' });
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  }
+
   async function onRestored(number: number) {
     const files = await loadFiles(siteId);
     const cur = studio.sources();
@@ -424,8 +450,9 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
     save.status === 'saving' ? 'Saving…' : save.status === 'pending' ? 'Unsaved changes' : save.status === 'conflict' ? 'Conflict' : save.status === 'error' ? 'Save failed' : state.dirty.length ? 'Unsaved changes' : 'All changes saved';
   const assetUrls = Object.fromEntries(assets.map((a) => [a.path, a.url]));
 
-  const preview = (selectable: boolean, max?: { w: number; h: number }) => (
+  const preview = (selectable: boolean, max?: { w: number; h: number }, withTools = false) => (
     <Preview
+      {...(withTools ? { toolState: tools } : {})}
       result={result}
       siteId={siteId}
       ownerId={site.owner_id}
@@ -467,7 +494,8 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
           {warnCount > 0 && <Badge tone="warning">{warnCount} warning{warnCount > 1 ? 's' : ''}</Badge>}
         </span>
       </div>
-      {preview(mode === 'visual', { w: Math.max(200, pane.w - 48), h: Math.max(300, pane.h - 110) })}
+      <PreviewToolbar tools={tools} onChange={setTools} />
+      {preview(mode === 'visual', { w: Math.max(200, pane.w - 48), h: Math.max(300, pane.h - 150) }, true)}
     </div>
   );
 
@@ -540,6 +568,11 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
             +
           </button>
           {active !== entry && (
+            <button type="button" className={s.fileTab} aria-label={`Rename ${active}`} data-testid="rename-file" onClick={() => void renameActive(active)}>
+              <span aria-hidden="true">✎</span>
+            </button>
+          )}
+          {active !== entry && (
             <button type="button" className={s.fileTab} aria-label={`Delete ${active}`} onClick={() => window.confirm(`Delete ${active}?`) && studio.deleteFile(active)}>
               <span aria-hidden="true">🗑</span>
             </button>
@@ -606,7 +639,10 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
           <Button size="sm" onClick={() => setSheet('versions')} data-testid="open-versions">
             Versions
           </Button>
-          <Button size="sm" onClick={() => setSheet('settings')}>
+          <Button size="sm" onClick={() => setSheet('manage')} data-testid="open-manage">
+            Manage
+          </Button>
+          <Button size="sm" onClick={() => setSheet('settings')} data-testid="open-settings">
             Settings
           </Button>
           <Button size="sm" variant="primary" onClick={() => setSheet('publish')} data-testid="open-publish">
@@ -660,7 +696,20 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
         {right && <div className={s.rightCol} data-pane={mode === 'code' ? 'preview' : 'edit'}>{right}</div>}
       </main>
       <VersionsSheet open={sheet === 'versions'} onClose={() => setSheet(null)} studio={studio} siteId={siteId} flush={flush} onRestored={onRestored} onError={onError} />
-      <SettingsSheet open={sheet === 'settings'} onClose={() => setSheet(null)} site={site} studio={studio} entry={entry} onSaved={setSite} />
+      <SettingsSheet
+        open={sheet === 'settings'}
+        onClose={() => setSheet(null)}
+        site={site}
+        studio={studio}
+        entry={entry}
+        onSaved={setSite}
+        onDeleted={() => {
+          keeper.current?.discard();
+          toast({ message: `Deleted “${site.title}” — restore it from Recently deleted within 30 days`, tone: 'success' });
+          router.push('/studio');
+        }}
+      />
+      <ManageSheet open={sheet === 'manage'} onClose={() => setSheet(null)} siteId={siteId} onError={onError} />
       <PublishDialog
         open={sheet === 'publish'}
         onClose={() => setSheet(null)}

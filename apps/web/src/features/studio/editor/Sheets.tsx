@@ -267,7 +267,67 @@ export function PublishDialog(props: {
   );
 }
 
-export function SettingsSheet(props: { open: boolean; onClose: () => void; site: StudioSite; studio: Studio; entry: string; onSaved: (s: StudioSite) => void }): ReactNode {
+/**
+ * Unpublish (the share URL answers 404 to everyone else until the next publish) and Delete (typed confirmation; the
+ * project is restorable for 30 days from Studio → Recently deleted, the public site is gone immediately) — G8.7.
+ */
+function DangerZone({ site, onSaved, onDeleted }: { site: StudioSite; onSaved: (s: StudioSite) => void; onDeleted: () => void }): ReactNode {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState<'unpublish' | 'delete' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function unpublish() {
+    if (!window.confirm(`Unpublish “${site.title}”? Its share link stops working for everyone else until you publish again.`)) return;
+    setBusy('unpublish');
+    setError(null);
+    try {
+      onSaved(await browserApi().call('unpublishSite', { path: { siteId: site.id }, body: { confirm: true } }));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function remove() {
+    setBusy('delete');
+    setError(null);
+    try {
+      await browserApi().call('deleteSite', { path: { siteId: site.id } });
+      onDeleted();
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(null);
+    }
+  }
+  return (
+    <section className={s.danger} aria-labelledby="danger-zone" data-testid="danger-zone">
+      <h3 id="danger-zone" className={s.groupTitle}>
+        Danger zone
+      </h3>
+      {error && (
+        <p role="alert" className={s.errorText}>
+          {error}
+        </p>
+      )}
+      {site.state === 'published' && (
+        <div className={s.row}>
+          <span>Take the site offline. Your project and versions stay.</span>
+          <Button size="sm" onClick={unpublish} loading={busy === 'unpublish'} data-testid="unpublish-site">
+            Unpublish
+          </Button>
+        </div>
+      )}
+      <Input label={`Type “${site.title}” to delete this site`} value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="delete-confirm-text" autoComplete="off" />
+      <div>
+        <Button variant="danger" size="sm" disabled={typed.trim() !== site.title.trim()} onClick={remove} loading={busy === 'delete'} data-testid="delete-site">
+          Delete site
+        </Button>
+      </div>
+      <p className={s.muted}>Deleting unpublishes immediately. You can restore the project from Studio → Recently deleted for 30 days.</p>
+    </section>
+  );
+}
+
+export function SettingsSheet(props: { open: boolean; onClose: () => void; site: StudioSite; studio: Studio; entry: string; onSaved: (s: StudioSite) => void; onDeleted: () => void }): ReactNode {
   const { site } = props;
   const [title, setTitle] = useState(site.title);
   const [description, setDescription] = useState(site.description);
@@ -355,6 +415,7 @@ export function SettingsSheet(props: { open: boolean; onClose: () => void; site:
           </select>
         </label>
         <Input label="Slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} hint="Used in your profile URL list; the share URL always uses the site id." />
+        <DangerZone site={site} onSaved={props.onSaved} onDeleted={props.onDeleted} />
       </div>
     </Sheet>
   );

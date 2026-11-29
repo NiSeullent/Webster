@@ -7,17 +7,23 @@
  * of 8 decoded sites (current/previous/next pinned, snapshots kept on eviction, V-10.5). The back stack holds the
  * visited sites (≥ 50) with the page the viewer was on.
  *
- * The action column (follow, react, comment, share, bookmark) uses the current site's PlatformHost (platform
+ * The action column (follow, react, comment, share, bookmark, and a More menu with "Not interested" —
+ * postFeedFeedback, then the next site — and Report site / page) uses the current site's PlatformHost (platform
  * actions → SDK), as a 56 px site bar over the canvas bottom on compact stages and beside the column otherwise.
+ * j / k follow the viewer's "Single-key shortcuts" preference (A3.12); Arrow keys and Page Up / Down always page.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isApiError, type Schema } from '@webster/sdk';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
 import { ViewportHost, type EngineSite, type NextSiteResult, type PageChangeInfo, type PageKeyRef, type PrevSiteResult, type ViewportHandle } from '@webster/viewport/web';
-import { Avatar, Button, EmptyState, Icon, useToast } from '@/ui';
+import { Avatar, Button, EmptyState, Icon, Menu, useToast, type MenuItem } from '@/ui';
 import { browserApi } from '@/lib/api/browser';
+import { errorMessage } from '@/lib/api/QueryState';
 import { useSession } from '@/lib/session';
+import { ReportSheet } from '@/features/moderation/ReportSheet';
 import { useHostDialogs } from './HostDialogs';
+import { useSingleKeyShortcuts } from './preferences';
+import { reportTargets, type ReportTarget } from './report';
 import type { FeedEntry, FeedSource } from './feedSource';
 import { PlayerStage, useStage } from './PlayerStage';
 import { browserAppearance, browserTimeZone, createSiteSession, fetchBundle, type SessionEnv, type SiteSession } from './session';
@@ -60,6 +66,10 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
   const toast = useToast();
   const { ref: stageRef, geometry, side } = useStage(true);
   const handle = useRef<ViewportHandle | null>(null);
+  const singleKey = useSingleKeyShortcuts();
+  const singleKeyRef = useRef(singleKey);
+  singleKeyRef.current = singleKey;
+  const [report, setReport] = useState<ReportTarget | null>(null);
 
   const slots = useRef<Slot[]>([]);
   const pos = useRef(0);
@@ -90,6 +100,7 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
           appearance: browserAppearance(),
           factory: (o) => factoryRef.current(o),
           snapshot: snapshots.current.get(site.build.build_id) ?? null,
+          singleKeyShortcuts: singleKeyRef.current,
         });
         slot.session = sess;
         return sess;
@@ -181,6 +192,23 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
   useEffect(() => {
     for (const sl of slots.current) sl.session?.setViewer({ me });
   }, [me]);
+  useEffect(() => {
+    for (const sl of slots.current) sl.session?.setViewer({ singleKeyShortcuts: singleKey });
+  }, [singleKey]);
+
+  /** "Not interested": tell the ranking (postFeedFeedback) and move on to the next site. */
+  const notInterested = useCallback(
+    async (sess: SiteSession) => {
+      try {
+        await browserApi().call('postFeedFeedback', { body: { target_type: 'site', target_id: sess.site.id, kind: 'not_interested' } });
+        toast({ message: 'Got it — you’ll see fewer sites like this.', tone: 'success' });
+        handle.current?.navigate('nextSite', 'a11y');
+      } catch (e) {
+        toast({ message: errorMessage(e), tone: 'danger' });
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
     if (!current) return;
@@ -262,7 +290,7 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
         <EmptyState
           icon="feed"
           title={state === 'empty' ? 'Nothing in your feed yet' : 'Can’t load the feed'}
-          description={state === 'empty' ? (source.notice ?? 'New sites appear here as people publish them.') : 'Check your connection and try again.'}
+          description={state === 'empty' ? 'New sites appear here as people publish them.' : 'Check your connection and try again.'}
           {...(state === 'error' ? { action: <Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button> } : {})}
         />
       </div>
@@ -286,10 +314,24 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
       surface={surface}
       label={label ?? (current ? `Feed: ${current.site.title}` : 'Feed')}
       attrs={{ 'data-testid': 'feed-player', 'data-state': state, 'data-site-id': current?.site.id ?? '', 'data-page': current?.context().pageId ?? '', 'data-position': String(pos.current), 'data-source': source.kind }}
-      aside={current ? <ActionColumn key={current.site.id} session={current} column={side} onChange={() => bump((n) => n + 1)} toast={toast} /> : null}
+      aside={
+        current ? (
+          <ActionColumn
+            key={current.site.id}
+            session={current}
+            column={side}
+            onChange={() => bump((n) => n + 1)}
+            toast={toast}
+            signedIn={Boolean(me)}
+            onNotInterested={() => void notInterested(current)}
+            onReport={setReport}
+          />
+        ) : null
+      }
     >
+      {report && <ReportSheet open onClose={() => setReport(null)} target={report.target} subject={report.subject} />}
       {first ? (
-        <WebsterCanvas style={{ width: '100%', height: '100%' }}>
+        <WebsterCanvas instance={current?.rt} pageKey={current?.context().pageId} style={{ width: '100%', height: '100%' }}>
           <ViewportHost
             mode="feed"
             site={first}
@@ -298,7 +340,8 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
             locale={envOf().locale}
             hasPrevSite={hasPrev}
             hasNextSite
-            modal={dialogs.open}
+            modal={dialogs.open || report !== null}
+            singleKeyShortcuts={singleKey}
             captureSelector='[data-wv-gesture="xy"],[data-wv-gesture="both"]'
             anchorAttribute="data-wv-key"
             onRequestNextSite={onRequestNextSite}
@@ -317,7 +360,17 @@ export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
   );
 }
 
-function ActionColumn({ session, column, onChange, toast }: { session: SiteSession; column: boolean; onChange: () => void; toast: ReturnType<typeof useToast> }) {
+interface ActionColumnProps {
+  session: SiteSession;
+  column: boolean;
+  onChange: () => void;
+  toast: ReturnType<typeof useToast>;
+  signedIn: boolean;
+  onNotInterested: () => void;
+  onReport: (t: ReportTarget) => void;
+}
+
+function ActionColumn({ session, column, onChange, toast, signedIn, onNotInterested, onReport }: ActionColumnProps) {
   const site = session.site;
   const [following, setFollowing] = useState(site.viewer?.following_owner ?? false);
   const [liked, setLiked] = useState(site.viewer?.reactions.includes('like') ?? false);
@@ -395,6 +448,11 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
         }),
     },
   ].filter(Boolean) as { id: string; label: string; icon: 'users' | 'heart' | 'comment' | 'share' | 'bookmark'; pressed: boolean | undefined; onClick: () => void }[];
+  const more: MenuItem[] = [
+    ...(signedIn && !isOwner ? [{ key: 'not-interested', label: 'Not interested', icon: 'block' as const, onSelect: onNotInterested }] : []),
+    ...(signedIn && !isOwner ? reportTargets(site, session.context().pageId, null).map((t) => ({ key: `report-${t.target.target_type}`, label: t.label, icon: 'flag' as const, danger: true, onSelect: () => onReport(t) })) : []),
+    { key: 'open', label: 'Open site page', icon: 'external' as const, onSelect: () => window.open(site.share_url.replace(/^https?:\/\/[^/]+/, ''), '_blank', 'noopener') },
+  ];
 
   return (
     <div className={s.siteBar} data-testid="feed-site-bar" role="group" aria-label={`${site.title} by ${site.owner.display_name}`}>
@@ -427,6 +485,7 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
             )}
           </button>
         ))}
+        <Menu label="More" items={more} />
       </div>
     </div>
   );

@@ -96,8 +96,10 @@ test('register → signed-in shell; logout; login', async ({ page }) => {
   const cookies = await page.context().cookies();
   const wst = cookies.find((c) => c.name === 'wst');
   expect(wst?.httpOnly).toBe(true);
-  // getHome is not implemented by the stub → graceful "Coming soon"
-  await expect(page.getByText('Coming soon').first()).toBeVisible();
+  // getHome is not implemented by the stub (501) → the regular error state with a retry, never "coming soon" (G8.10)
+  await expect(page.getByText(/^Couldn’t load/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible();
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0);
   // Realtime: /v1/ws through the same-origin proxy, cookie auth, hello received
   await expect(page.locator('html')).toHaveAttribute('data-realtime', 'open');
   // Header entry points; unread count from getUnreadNotificationCount
@@ -152,7 +154,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   });
 }
 
-test('every section renders with loading/empty/not-implemented states and no overflow (desktop + mobile)', async ({ page }) => {
+test('every section renders with loading/empty/error states and no overflow (desktop + mobile)', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.desktop);
   await login(page);
   for (const viewport of [VIEWPORTS.desktop, VIEWPORTS.mobile]) {
@@ -160,8 +162,9 @@ test('every section renders with loading/empty/not-implemented states and no ove
     for (const [route, heading] of SECTIONS) {
       await page.goto(route);
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      // never a crash: no Next error overlay / error boundary text
+      // never a crash: no Next error overlay / error boundary text; a 501 is the regular error state (G8.10)
       await expect(page.getByText('Application error')).toHaveCount(0);
+      await expect(page.getByText(/coming soon/i)).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
     }
   }

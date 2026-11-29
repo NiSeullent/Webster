@@ -7,15 +7,22 @@
  * - URL follows the page (`history.replaceState` to `/s/<siteId>/<pageSlug>`, V-6.8) — not for stories (`/st/…`).
  * - End card: Follow / Share / Replay / "Open in WEBSTER feed" (`/feed?start=<siteId>`; Embed opens a new tab).
  * - Signals are batched and uploaded (never in preview); `?intent=` hand-offs resume after a confirmation.
+ * - Stories (`/st/<id>`): every story page view is recorded (recordStoryView, completed on the last page), never for
+ *   the owner (storyViews.ts).
+ * - Standalone: a More menu in the share-page header (Share, Report site / page / story → ReportSheet).
  */
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
 import { ViewportHost, type EndCardAction, type EndCardFollow, type PageChangeInfo, type PageKeyRef, type ViewportHandle } from '@webster/viewport/web';
 import type { PlatformActionName } from '@webster/wir';
-import { Button, useToast } from '@/ui';
+import { Button, Menu, useToast, type MenuItem } from '@/ui';
 import { useSession } from '@/lib/session';
+import { ReportSheet } from '@/features/moderation/ReportSheet';
 import { useHostDialogs } from './HostDialogs';
+import { reportTargets, type ReportTarget } from './report';
+import { createStoryViewRecorder } from './storyViews';
 import { base64ToBytes, initialPageKey, pageSlugOf, type PublicSite, type Story } from './model';
 import { PlayerStage, useStage } from './PlayerStage';
 import { browserAppearance, browserTimeZone, claim, createSiteSession, fetchBundle, scheduleDispose, type SessionEnv, type SiteSession } from './session';
@@ -61,6 +68,13 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
   const [, setVersion] = useState(0);
   const handle = useRef<ViewportHandle | null>(null);
   const { ref: stageRef, geometry } = useStage(false);
+  const [report, setReport] = useState<ReportTarget | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setActionsSlot(mode === 'standalone' ? document.getElementById('wv-player-actions') : null), [mode]);
+  const storyViews = useMemo(
+    () => (story && typeof window !== 'undefined' ? createStoryViewRecorder(story.id, { viewerId: me?.id ?? null, ownerId: story.owner.id }) : null),
+    [story, me?.id],
+  );
 
   const session = useMemo<SiteSession | null>(
     () =>
@@ -138,6 +152,14 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
   const onPageChange = useCallback(
     (info: PageChangeInfo) => {
       if (!session) return;
+      if (storyViews) {
+        if (info.surface === 'endCard') storyViews.end();
+        else if (info.pageId) {
+          const linear = info.site.pages.filter((p) => !p.hidden);
+          const i = linear.findIndex((p) => p.id === info.pageId);
+          if (i >= 0) storyViews.page(i, linear.length);
+        }
+      }
       if (info.surface === 'page' && info.pageId) {
         session.setPage(info.pageId);
         setPageKey(info.pageId);
@@ -148,7 +170,7 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
         }
       }
     },
-    [session, mode, story, site],
+    [session, mode, story, site, storyViews],
   );
 
   const renderPage = useCallback(
@@ -205,8 +227,19 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
     'data-status': session ? session.rt.status : loadError !== null ? 'error' : 'loading',
   };
 
+  const more: MenuItem[] = [
+    { key: 'share', label: story ? 'Share story' : 'Share', icon: 'share', onSelect: () => void session?.host.share(story ? { kind: 'story' } : { kind: 'site' }) },
+    ...(me && !site.viewer?.is_owner
+      ? reportTargets(site, current, story).map((t) => ({ key: `report-${t.target.target_type}`, label: t.label, icon: 'flag' as const, danger: true, onSelect: () => setReport(t) }))
+      : !me
+        ? [{ key: 'sign-in', label: 'Sign in to report', icon: 'flag' as const, onSelect: () => router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`) }]
+        : []),
+  ];
+
   return (
     <PlayerStage stageRef={stageRef} geometry={geometry} surface={surface} label={label ?? `Site: ${site.title}`} attrs={attrs} className={mode === 'embed' ? s.embed : undefined}>
+      {actionsSlot && createPortal(<Menu label={story ? 'More story actions' : 'More site actions'} items={more} />, actionsSlot)}
+      {report && <ReportSheet open onClose={() => setReport(null)} target={report.target} subject={report.subject} />}
       {session ? (
         <WebsterCanvas instance={session.rt} pageKey={current} style={{ width: '100%', height: '100%' }}>
           <ViewportHost
@@ -216,7 +249,7 @@ export function SitePlayer({ mode, site, story = null, initialPageSlug, intent, 
             renderPage={renderPage}
             handleRef={handle}
             locale={env.locale}
-            modal={dialogs.open}
+            modal={dialogs.open || report !== null}
             wheelPaging={Boolean(wheelPaging)}
             captureSelector='[data-wv-gesture="xy"],[data-wv-gesture="both"]'
             anchorAttribute="data-wv-key"

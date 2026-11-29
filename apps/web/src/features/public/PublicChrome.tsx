@@ -17,6 +17,8 @@ export function PublicChrome({ children, owner, fill }: { children: ReactNode; o
             {owner.display_name} <span className={s.handle}>@{owner.handle}</span>
           </Link>
         )}
+        {/* The site player's More menu (Share, Report) is portalled here (src/player/SitePlayer.tsx). */}
+        {fill && <div id="wv-player-actions" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />}
         <Link href="/feed" className={s.open}>
           Open feed
         </Link>
