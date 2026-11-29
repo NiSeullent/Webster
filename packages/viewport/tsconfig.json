@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "paths": {
+      "@webster/viewport": ["./src/index.ts"],
+      "@webster/viewport/web": ["./src/web/index.ts"]
+    }
+  },
+  "include": ["src", "test", "demo", "e2e"],
+  "exclude": ["src/native", "test/native"]
+}

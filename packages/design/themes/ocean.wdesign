@@ -1,0 +1,51 @@
+webster 1.0
+
+// Ocean — deep sea blues, surf teal and sand. Fresh and expansive: travel, surf schools, cafes, portfolios.
+// Display: DM Serif Display · Body: DM Sans · Medium radius, cool layered shadows, flowing motion.
+design Ocean extends base {
+  color {
+    primary: #035E8C, onPrimary: #FFFFFF
+    secondary: #0E7490, onSecondary: #FFFFFF
+    accent: #9C4A06, onAccent: #FFFFFF
+    surface: #F5FAFC, onSurface: #0B2230
+    surfaceAlt: #E3F1F6, onSurfaceAlt: #0B2230
+    surfaceRaised: #FFFFFF, onSurfaceRaised: #0B2230
+    muted: #48606D
+    outline: #64808E
+    divider: #CFE3EB
+    link: #035A86
+    focus: $color.primary
+    sand: #F4E7D3
+    shadow: #0B223024
+  }
+  font { body: "DM Sans", display: "DM Serif Display" }
+  type {
+    display: { family: $font.display, size: 54px, weight: 400, line: 1.02, tracking: -0.01em }
+    h1: { family: $font.display, size: 42px, weight: 400, line: 1.08 }
+    h2: { family: $font.display, size: 31px, weight: 400, line: 1.15 }
+    h3: { family: $font.display, size: 24px, weight: 400, line: 1.22 }
+    body: { family: $font.body, size: 16px, weight: 400, line: 1.55 }
+  }
+  radius { sm: 8px, md: 14px, lg: 22px, xl: 30px }
+  shadow {
+    card: [{ x: 0px, y: 2px, blur: 4px, spread: 0px, color: $color.shadow }, { x: 0px, y: 12px, blur: 28px, spread: -10px, color: $color.shadow }]
+  }
+  motion { page: 360ms, base: 240ms, easeStandard: cubic-bezier(0.25, 0, 0.1, 1) }
+
+  mode dark {
+    color {
+      primary: #6CCBF5, onPrimary: #022233
+      secondary: #67D7EE, onSecondary: #022730
+      accent: #F6B26B, onAccent: #2B1400
+      surface: #06141D, onSurface: #E6F3F8
+      surfaceAlt: #0B1E2A, onSurfaceAlt: #E6F3F8
+      surfaceRaised: #122938, onSurfaceRaised: #E6F3F8
+      muted: #9BB6C3
+      outline: #5F7D8C
+      divider: #1B3444
+      link: #7AD1F7
+      sand: #3A2E1E
+      shadow: #00000080
+    }
+  }
+}

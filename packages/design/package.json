@@ -1,0 +1,35 @@
+{
+  "name": "@webster/design",
+  "version": "1.0.0",
+  "description": "Webster design: base theme, .wdesign reference resolver, theme library, token to CSS / React Native utilities, contrast, canvas geometry, motion, fonts, images",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./site": { "types": "./dist/site.d.ts", "import": "./dist/site.js" },
+    "./service": { "types": "./dist/service.d.ts", "import": "./dist/service.js" },
+    "./themes": { "types": "./dist/themes.d.ts", "import": "./dist/themes.js" },
+    "./fonts/catalog.json": "./fonts/catalog.json",
+    "./themes/*": "./themes/*",
+    "./base/base.wdesign": "./base/base.wdesign"
+  },
+  "files": ["dist", "themes", "base", "fonts"],
+  "sideEffects": false,
+  "scripts": {
+    "gen": "node scripts/gen-sources.mjs",
+    "build": "node scripts/gen-sources.mjs && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "node scripts/gen-sources.mjs --check && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/wir": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.15.0"
+  }
+}

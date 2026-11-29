@@ -1,0 +1,51 @@
+webster 1.0
+
+// Pastel — story mode: lilac, peach and mint, round and soft. Daily stories, diaries, fan pages.
+// Display: Jua · Body: Gowun Dodum (Hangul-first, rounded) · Pill radius, airy shadows, bouncy-light motion.
+design Pastel extends base {
+  color {
+    primary: #7A3FC4, onPrimary: #FFFFFF
+    secondary: #B23A6E, onSecondary: #FFFFFF
+    accent: #1F7A5C, onAccent: #FFFFFF
+    surface: #FFF7FB, onSurface: #2A1E33
+    surfaceAlt: #F3EAFF, onSurfaceAlt: #2A1E33
+    surfaceRaised: #FFFFFF, onSurfaceRaised: #2A1E33
+    muted: #66587A
+    outline: #85769A
+    divider: #EADCF5
+    link: #6D34B8
+    focus: $color.primary
+    blush: #FFD9E8
+    mint: #D6F5E9
+    shadow: #7A3FC41F
+  }
+  font { body: "Gowun Dodum", display: "Jua" }
+  type {
+    display: { family: $font.display, size: 50px, weight: 400, line: 1.1 }
+    h1: { family: $font.display, size: 40px, weight: 400, line: 1.15 }
+    h2: { family: $font.display, size: 30px, weight: 400, line: 1.2 }
+    h3: { family: $font.display, size: 24px, weight: 400, line: 1.25 }
+    body: { family: $font.body, size: 17px, weight: 400, line: 1.6 }
+  }
+  radius { sm: 12px, md: 20px, lg: 28px, xl: 36px }
+  shadow { card: { x: 0px, y: 8px, blur: 28px, spread: -6px, color: $color.shadow } }
+  motion { page: 360ms, base: 240ms, easeStandard: cubic-bezier(0.2, 0.9, 0.3, 1) }
+
+  mode dark {
+    color {
+      primary: #CDA8FF, onPrimary: #24083F
+      secondary: #FF9CC4, onSecondary: #3A0620
+      accent: #7EE2BE, onAccent: #06281C
+      surface: #1B1522, onSurface: #F7EEFF
+      surfaceAlt: #241C2E, onSurfaceAlt: #F7EEFF
+      surfaceRaised: #2D2438, onSurfaceRaised: #F7EEFF
+      muted: #BEB0D0
+      outline: #85779A
+      divider: #3A2F48
+      link: #D4B3FF
+      blush: #4A2236
+      mint: #163A2E
+      shadow: #00000080
+    }
+  }
+}

@@ -1,0 +1,53 @@
+webster 1.0
+
+// Noir — cinematic black and white with a single blood-red cut. Film, photography, fashion lookbooks.
+// Display: Bebas Neue (tall condensed caps) · Body: Inter · Hard edges, deep shadows, slow dramatic pages.
+design Noir extends base {
+  color {
+    primary: #0A0A0A, onPrimary: #FFFFFF
+    secondary: #2B2B2B, onSecondary: #FFFFFF
+    accent: #B00020, onAccent: #FFFFFF
+    surface: #FFFFFF, onSurface: #0A0A0A
+    surfaceAlt: #EDEDED, onSurfaceAlt: #0A0A0A
+    surfaceRaised: #FFFFFF, onSurfaceRaised: #0A0A0A
+    muted: #4D4D4D
+    outline: #6E6E6E
+    divider: #D4D4D4
+    link: #A3001D
+    focus: #0A0A0A
+    overlay: #000000A6
+    shadow: #00000033
+  }
+  font { body: "Inter", display: "Bebas Neue" }
+  type {
+    display: { family: $font.display, size: 72px, weight: 400, line: 1.0, tracking: 0.01em }
+    h1: { family: $font.display, size: 56px, weight: 400, line: 1.0, tracking: 0.01em }
+    h2: { family: $font.display, size: 40px, weight: 400, line: 1.05, tracking: 0.015em }
+    h3: { family: $font.display, size: 30px, weight: 400, line: 1.1, tracking: 0.02em }
+    label: { family: $font.body, size: 13px, weight: 600, line: 1.3, tracking: 0.12em }
+  }
+  radius { xs: 0px, sm: 0px, md: 2px, lg: 2px, xl: 4px }
+  shadow {
+    card: { x: 0px, y: 12px, blur: 32px, spread: -8px, color: $color.shadow }
+    lg: { x: 0px, y: 24px, blur: 64px, spread: -12px, color: $color.shadow }
+  }
+  motion { page: 420ms, base: 280ms, slow: 600ms, easeStandard: cubic-bezier(0.7, 0, 0.2, 1) }
+
+  mode dark {
+    color {
+      primary: #F5F5F5, onPrimary: #0A0A0A
+      secondary: #D0D0D0, onSecondary: #0A0A0A
+      accent: #FF4D5E, onAccent: #1F0005
+      surface: #000000, onSurface: #F5F5F5
+      surfaceAlt: #111111, onSurfaceAlt: #F5F5F5
+      surfaceRaised: #1A1A1A, onSurfaceRaised: #F5F5F5
+      muted: #A6A6A6
+      outline: #7A7A7A
+      divider: #262626
+      link: #FF6B78
+      focus: #F5F5F5
+      overlay: #000000BF
+      shadow: #000000CC
+    }
+  }
+}
