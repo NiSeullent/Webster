@@ -64,7 +64,8 @@ type ViewerEngagementSource interface {
 	ViewerEngagement(ctx context.Context, v types.Viewer, siteID types.SiteID) (reactions []string, bookmarked bool, err error)
 }
 
-// SiteGuestbookSource is provided by the guestbook module (A06): the site guestbook of a non-profile site. Without it
+// SiteGuestbookSource: the site guestbook of a non-profile site. share adapts guestbook.Reader (A06) when no module
+// provides it (guestbooks.go). Without either
 // (or before the guestbook exists) PublicSite.guestbook_id falls back to the owner's user guestbook.
 type SiteGuestbookSource interface {
 	SiteGuestbookID(ctx context.Context, siteID types.SiteID) (id string, ok bool, err error)

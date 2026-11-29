@@ -23,6 +23,7 @@ import (
 	"webster/server/internal/platform/ids"
 	"webster/server/internal/platform/scheduler"
 	"webster/server/internal/platform/storage"
+	"webster/server/internal/realtime"
 )
 
 // BundleContentType is the media type of .wvb bundles.
@@ -61,6 +62,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Service](d.Registry, "compile", m)
 	kernel.Provide[Reader](d.Registry, "compile", m)
 	kernel.Provide[Purger](d.Registry, "compile", m)
+	kernel.Provide[realtime.BuildRenderer](d.Registry, "compile", m) // realtime.go: build.completed frames
 	return m, nil
 }
 

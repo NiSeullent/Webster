@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"webster/server/internal/dm"
+	"webster/server/internal/guestbook"
 	"webster/server/internal/kernel"
 	"webster/server/internal/share"
 	"webster/server/internal/sites/sitestest"
@@ -27,8 +28,8 @@ func TestProvidedSources(t *testing.T) {
 	if _, ok := kernel.Lookup[share.ViewerEngagementSource](env.Deps.Registry); !ok {
 		t.Error("engage must provide share.ViewerEngagementSource")
 	}
-	if _, ok := kernel.Lookup[share.SiteGuestbookSource](env.Deps.Registry); !ok {
-		t.Error("guestbook must provide share.SiteGuestbookSource")
+	if _, ok := kernel.Lookup[guestbook.Reader](env.Deps.Registry); !ok { // share adapts it (guestbooks.go)
+		t.Error("guestbook.Reader missing")
 	}
 	st, ok := kernel.Lookup[dm.ShareTargets](env.Deps.Registry)
 	if !ok {
@@ -90,9 +91,9 @@ func TestStoriesInShare(t *testing.T) {
 
 	// Deleted story: page data, bundle, link and card are gone.
 	owner.Delete("/v1/stories/" + storyID).Expect(http.StatusNoContent)
-	viewer.Get("/v1/sites/" + siteID).ExpectError(http.StatusNotFound, "not_found")
+	viewer.Get("/v1/sites/"+siteID).ExpectError(http.StatusNotFound, "not_found")
 	viewer.Get(bundlePath(siteID, buildID)).ExpectError(http.StatusNotFound, "not_found")
-	env.Client().Get("/v1/share/links/" + code).ExpectError(http.StatusNotFound, "not_found")
+	env.Client().Get("/v1/share/links/"+code).ExpectError(http.StatusNotFound, "not_found")
 	og = env.Client().Get("/v1/og?path=" + url.QueryEscape("/st/"+storyID)).Expect(http.StatusOK).Map()
 	if og["title"] != "WEBSTER" || og["robots"] != "noindex" {
 		t.Fatalf("deleted story og: %v", og)
@@ -101,7 +102,7 @@ func TestStoriesInShare(t *testing.T) {
 	// An expired story is not found either (read-time expiry).
 	s2, site2, _ := postStory(t, owner, "public")
 	env.Exec(`UPDATE stories SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 minute' WHERE id = $1`, s2)
-	viewer.Get("/v1/sites/" + site2).ExpectError(http.StatusNotFound, "not_found")
+	viewer.Get("/v1/sites/"+site2).ExpectError(http.StatusNotFound, "not_found")
 	og = env.Client().Get("/v1/og?path=" + url.QueryEscape("/st/"+s2)).Expect(http.StatusOK).Map()
 	if og["title"] != "WEBSTER" {
 		t.Fatalf("expired story og: %v", og)
