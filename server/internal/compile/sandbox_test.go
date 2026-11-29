@@ -295,6 +295,8 @@ func denied(rep map[string]any, k string) bool {
 func TestSandboxNetworkWithoutNamespaces(t *testing.T) {
 	cli := hostile(t)
 	sock := unixListener(t)
+	// Without the permission model the hostile probe can write /tmp (that layer is what the policy requires).
+	t.Cleanup(func() { _ = os.Remove("/tmp/hostile-was-here") })
 	cases := []struct {
 		name       string
 		netMode    string

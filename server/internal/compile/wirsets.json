@@ -1,0 +1,1148 @@
+{
+ "generatedFrom": "@webster/wir + @webster/components (server/internal/compile/gen/wirsets.mjs)",
+ "wirVersion": "1.0",
+ "platformActions": [
+  "webster.follow",
+  "webster.unfollow",
+  "webster.friend.request",
+  "webster.react",
+  "webster.bookmark",
+  "webster.collection.add",
+  "webster.comment.open",
+  "webster.guestbook.open",
+  "webster.guestbook.sign",
+  "webster.dm.open",
+  "webster.form.submit",
+  "webster.cart.add",
+  "webster.checkout",
+  "webster.booking.request",
+  "webster.site.open",
+  "webster.profile.open",
+  "webster.story.open"
+ ],
+ "builtins": {
+  "len": [
+   1,
+   1
+  ],
+  "upper": [
+   1,
+   1
+  ],
+  "lower": [
+   1,
+   1
+  ],
+  "trim": [
+   1,
+   1
+  ],
+  "concat": [
+   2,
+   16
+  ],
+  "join": [
+   1,
+   2
+  ],
+  "split": [
+   2,
+   2
+  ],
+  "contains": [
+   2,
+   2
+  ],
+  "starts_with": [
+   2,
+   2
+  ],
+  "ends_with": [
+   2,
+   2
+  ],
+  "replace": [
+   3,
+   3
+  ],
+  "slice": [
+   2,
+   3
+  ],
+  "reverse": [
+   1,
+   1
+  ],
+  "min": [
+   1,
+   16
+  ],
+  "max": [
+   1,
+   16
+  ],
+  "abs": [
+   1,
+   1
+  ],
+  "round": [
+   1,
+   2
+  ],
+  "floor": [
+   1,
+   1
+  ],
+  "ceil": [
+   1,
+   1
+  ],
+  "clamp": [
+   3,
+   3
+  ],
+  "format_number": [
+   1,
+   3
+  ],
+  "format_date": [
+   1,
+   2
+  ],
+  "now": [
+   0,
+   0
+  ],
+  "today": [
+   0,
+   0
+  ],
+  "url": [
+   1,
+   1
+  ],
+  "rgba": [
+   3,
+   4
+  ],
+  "mix": [
+   3,
+   3
+  ],
+  "if_none": [
+   2,
+   2
+  ],
+  "is_none": [
+   1,
+   1
+  ],
+  "range": [
+   1,
+   3
+  ],
+  "keys": [
+   1,
+   1
+  ],
+  "values": [
+   1,
+   1
+  ],
+  "count": [
+   1,
+   3
+  ],
+  "sum": [
+   1,
+   2
+  ],
+  "sort": [
+   1,
+   2
+  ],
+  "sort_by": [
+   2,
+   3
+  ],
+  "filter_by": [
+   3,
+   3
+  ],
+  "first": [
+   1,
+   1
+  ],
+  "last": [
+   1,
+   1
+  ],
+  "str": [
+   1,
+   1
+  ],
+  "to_int": [
+   1,
+   1
+  ],
+  "to_float": [
+   1,
+   1
+  ],
+  "px": [
+   1,
+   1
+  ]
+ },
+ "tokenCategories": [
+  "color",
+  "space",
+  "radius",
+  "size",
+  "font",
+  "type",
+  "shadow",
+  "motion",
+  "opacity",
+  "z"
+ ],
+ "lengthUnits": [
+  "px",
+  "%",
+  "vw",
+  "vh",
+  "svh",
+  "fr",
+  "em"
+ ],
+ "binaryOps": [
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+  "&&",
+  "||",
+  "??"
+ ],
+ "siteKinds": [
+  "profile",
+  "story",
+  "portfolio",
+  "business",
+  "page"
+ ],
+ "visibilities": [
+  "public",
+  "unlisted",
+  "followers",
+  "friends",
+  "private"
+ ],
+ "transitions": [
+  "auto",
+  "none",
+  "slide",
+  "fade",
+  "zoom"
+ ],
+ "limits": {
+  "maxBundleBytes": 2097152,
+  "maxUncompressedBytes": 16777216,
+  "maxJsonDepth": 256,
+  "maxNodeDepth": 64,
+  "maxExprDepth": 64,
+  "maxTotalNodes": 200000,
+  "maxPages": 50,
+  "maxComponents": 500,
+  "maxAssets": 1000,
+  "maxTokens": 2000,
+  "maxStringLength": 65536
+ },
+ "components": {
+  "Section": {
+   "props": {
+    "fill": "\"viewport\" | \"content\"",
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [
+    "appear",
+    "disappear"
+   ],
+   "slots": []
+  },
+  "Box": {
+   "props": {
+    "direction": "\"column\" | \"row\"",
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\"",
+    "wrap": "bool"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "Stack": {
+   "props": {
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Row": {
+   "props": {
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\"",
+    "wrap": "bool"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Grid": {
+   "props": {
+    "columns": "int",
+    "minColumnWidth": "length?",
+    "rowGap": "length?",
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Layer": {
+   "props": {
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Spacer": {
+   "props": {
+    "size": "length?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Divider": {
+   "props": {
+    "orientation": "\"horizontal\" | \"vertical\"",
+    "thickness": "length",
+    "color": "color?",
+    "inset": "length"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Scroll": {
+   "props": {
+    "axis": "\"horizontal\" | \"vertical\"",
+    "snap": "bool",
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Card": {
+   "props": {
+    "variant": "\"elevated\" | \"outlined\" | \"filled\"",
+    "label": "string?",
+    "padding": "length",
+    "paddingX": "length?",
+    "paddingY": "length?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "minHeight": "length?",
+    "maxWidth": "length?",
+    "background": "color?",
+    "backgroundImage": "image?",
+    "radius": "length",
+    "shadow": "shadow?",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float",
+    "gap": "length",
+    "align": "\"start\" | \"center\" | \"end\" | \"stretch\"",
+    "justify": "\"start\" | \"center\" | \"end\" | \"between\" | \"around\" | \"evenly\""
+   },
+   "events": [
+    "tap",
+    "longpress"
+   ],
+   "slots": [
+    "media"
+   ]
+  },
+  "Text": {
+   "props": {
+    "variant": "\"body\" | \"lead\" | \"caption\" | \"label\" | \"small\" | \"mono\"",
+    "color": "color?",
+    "textAlign": "\"start\" | \"center\" | \"end\"",
+    "textStyle": "textstyle?",
+    "maxLines": "int?",
+    "weight": "\"regular\" | \"medium\" | \"bold\"",
+    "selectable": "bool"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Heading": {
+   "props": {
+    "level": "int",
+    "color": "color?",
+    "textAlign": "\"start\" | \"center\" | \"end\"",
+    "textStyle": "textstyle?",
+    "maxLines": "int?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "RichText": {
+   "props": {
+    "color": "color?",
+    "textAlign": "\"start\" | \"center\" | \"end\"",
+    "textStyle": "textstyle?",
+    "linkColor": "color?"
+   },
+   "events": [
+    "link"
+   ],
+   "slots": []
+  },
+  "Quote": {
+   "props": {
+    "cite": "string?",
+    "color": "color?",
+    "textAlign": "\"start\" | \"center\" | \"end\"",
+    "textStyle": "textstyle?",
+    "maxLines": "int?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Stat": {
+   "props": {
+    "value": "string",
+    "label": "string",
+    "delta": "string?",
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\"",
+    "textAlign": "\"start\" | \"center\" | \"end\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "List": {
+   "props": {
+    "ordered": "bool",
+    "marker": "\"bullet\" | \"number\" | \"check\" | \"none\"",
+    "gap": "length"
+   },
+   "events": [],
+   "slots": []
+  },
+  "ListItem": {
+   "props": {
+    "icon": "string?",
+    "trailing": "string?",
+    "label": "string?"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "Timeline": {
+   "props": {
+    "gap": "length",
+    "color": "color?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "TimelineItem": {
+   "props": {
+    "title": "string",
+    "date": "string?",
+    "icon": "string?",
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Badge": {
+   "props": {
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\"",
+    "variant": "\"solid\" | \"soft\" | \"outline\""
+   },
+   "events": [],
+   "slots": []
+  },
+  "Tag": {
+   "props": {
+    "selected": "bool",
+    "icon": "string?",
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\""
+   },
+   "events": [
+    "tap",
+    "change"
+   ],
+   "slots": []
+  },
+  "Icon": {
+   "props": {
+    "name": "string",
+    "size": "length",
+    "color": "color?",
+    "label": "string?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Image": {
+   "props": {
+    "src": "image",
+    "alt": "string?",
+    "decorative": "bool",
+    "fit": "\"cover\" | \"contain\"",
+    "ratio": "float?",
+    "focal": "{ x: float, y: float }?",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "radius": "length",
+    "border": "length",
+    "borderColor": "color?",
+    "opacity": "float"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "Video": {
+   "props": {
+    "src": "video",
+    "poster": "image?",
+    "alt": "string?",
+    "decorative": "bool",
+    "autoplay": "bool",
+    "muted": "bool",
+    "loop": "bool",
+    "controls": "bool",
+    "captions": "asset?",
+    "fit": "\"cover\" | \"contain\"",
+    "ratio": "float?",
+    "radius": "length"
+   },
+   "events": [
+    "play",
+    "pause",
+    "end"
+   ],
+   "slots": []
+  },
+  "Audio": {
+   "props": {
+    "src": "audio",
+    "title": "string",
+    "artist": "string?",
+    "autoplay": "bool",
+    "loop": "bool"
+   },
+   "events": [
+    "play",
+    "pause",
+    "end"
+   ],
+   "slots": []
+  },
+  "Gallery": {
+   "props": {
+    "layout": "\"carousel\" | \"grid\"",
+    "columns": "int",
+    "gap": "length",
+    "ratio": "float?",
+    "radius": "length",
+    "viewer": "bool"
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "Avatar": {
+   "props": {
+    "src": "image?",
+    "alt": "string?",
+    "decorative": "bool",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\"",
+    "ring": "bool"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "QRCode": {
+   "props": {
+    "value": "string",
+    "size": "length",
+    "color": "color?",
+    "background": "color?",
+    "label": "string"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Link": {
+   "props": {
+    "href": "url?",
+    "page": "string?",
+    "color": "color?",
+    "underline": "bool"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "Button": {
+   "props": {
+    "label": "string",
+    "variant": "\"primary\" | \"secondary\" | \"ghost\" | \"danger\"",
+    "size": "\"sm\" | \"md\" | \"lg\"",
+    "icon": "string?",
+    "disabled": "bool",
+    "loading": "bool",
+    "full": "bool"
+   },
+   "events": [
+    "tap",
+    "longpress"
+   ],
+   "slots": []
+  },
+  "IconButton": {
+   "props": {
+    "icon": "string",
+    "label": "string",
+    "variant": "\"primary\" | \"secondary\" | \"ghost\" | \"danger\"",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\"",
+    "disabled": "bool"
+   },
+   "events": [
+    "tap",
+    "longpress"
+   ],
+   "slots": []
+  },
+  "Tabs": {
+   "props": {
+    "selected": "int",
+    "variant": "\"underline\" | \"pill\""
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "Tab": {
+   "props": {
+    "label": "string",
+    "icon": "string?",
+    "badge": "string?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Accordion": {
+   "props": {
+    "multiple": "bool",
+    "gap": "length"
+   },
+   "events": [],
+   "slots": []
+  },
+  "AccordionItem": {
+   "props": {
+    "title": "string",
+    "open": "bool"
+   },
+   "events": [
+    "toggle"
+   ],
+   "slots": []
+  },
+  "Sheet": {
+   "props": {
+    "open": "bool",
+    "title": "string",
+    "detent": "\"auto\" | \"half\" | \"full\""
+   },
+   "events": [
+    "open",
+    "close"
+   ],
+   "slots": [
+    "trigger"
+   ]
+  },
+  "PageIndicator": {
+   "props": {
+    "style": "\"dots\" | \"bar\" | \"count\"",
+    "color": "color?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "NextHint": {
+   "props": {
+    "label": "string?",
+    "color": "color?"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "Form": {
+   "props": {
+    "id": "string",
+    "submitLabel": "string?",
+    "gap": "length"
+   },
+   "events": [
+    "submit"
+   ],
+   "slots": []
+  },
+  "TextField": {
+   "props": {
+    "label": "string",
+    "value": "string",
+    "placeholder": "string?",
+    "kind": "\"text\" | \"email\" | \"tel\" | \"url\" | \"number\" | \"search\"",
+    "name": "string?",
+    "required": "bool",
+    "maxLength": "int?",
+    "helper": "string?",
+    "error": "string?",
+    "disabled": "bool"
+   },
+   "events": [
+    "change",
+    "submit",
+    "focus",
+    "blur"
+   ],
+   "slots": []
+  },
+  "TextArea": {
+   "props": {
+    "label": "string",
+    "value": "string",
+    "placeholder": "string?",
+    "rows": "int",
+    "name": "string?",
+    "required": "bool",
+    "maxLength": "int?",
+    "helper": "string?",
+    "error": "string?",
+    "disabled": "bool"
+   },
+   "events": [
+    "change",
+    "focus",
+    "blur"
+   ],
+   "slots": []
+  },
+  "Toggle": {
+   "props": {
+    "label": "string",
+    "value": "bool",
+    "name": "string?",
+    "disabled": "bool"
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "Checkbox": {
+   "props": {
+    "label": "string",
+    "value": "bool",
+    "name": "string?",
+    "required": "bool",
+    "disabled": "bool"
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "Select": {
+   "props": {
+    "label": "string",
+    "value": "string?",
+    "placeholder": "string?",
+    "name": "string?",
+    "required": "bool",
+    "disabled": "bool"
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "Option": {
+   "props": {
+    "value": "string",
+    "label": "string",
+    "disabled": "bool"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Slider": {
+   "props": {
+    "label": "string",
+    "value": "float",
+    "min": "float",
+    "max": "float",
+    "step": "float?",
+    "name": "string?",
+    "disabled": "bool"
+   },
+   "events": [
+    "change"
+   ],
+   "slots": []
+  },
+  "FollowButton": {
+   "props": {
+    "user": "string?",
+    "variant": "\"primary\" | \"secondary\"",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\""
+   },
+   "events": [
+    "tap",
+    "change"
+   ],
+   "slots": []
+  },
+  "ShareButton": {
+   "props": {
+    "target": "\"site\" | \"page\" | \"story\" | \"url\"",
+    "url": "url?",
+    "label": "string?",
+    "variant": "\"primary\" | \"secondary\" | \"ghost\""
+   },
+   "events": [
+    "tap",
+    "shared"
+   ],
+   "slots": []
+  },
+  "ReactionBar": {
+   "props": {
+    "kinds": "list<string>",
+    "target": "\"site\" | \"page\"",
+    "showCounts": "bool"
+   },
+   "events": [
+    "react"
+   ],
+   "slots": []
+  },
+  "GuestbookWidget": {
+   "props": {
+    "limit": "int",
+    "allowSign": "bool",
+    "title": "string?"
+   },
+   "events": [
+    "signed"
+   ],
+   "slots": []
+  },
+  "CommentsWidget": {
+   "props": {
+    "target": "\"site\" | \"page\"",
+    "preview": "int"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "SocialLinks": {
+   "props": {
+    "links": "list<{ kind: string, url: url, label: string? }>",
+    "style": "\"icons\" | \"buttons\"",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\"",
+    "gap": "length"
+   },
+   "events": [
+    "open"
+   ],
+   "slots": []
+  },
+  "ProfileHeader": {
+   "props": {
+    "name": "string",
+    "handle": "string?",
+    "avatar": "image?",
+    "cover": "image?",
+    "bio": "string?",
+    "verified": "bool"
+   },
+   "events": [],
+   "slots": [
+    "actions"
+   ]
+  },
+  "StoryRing": {
+   "props": {
+    "user": "string?",
+    "src": "image?",
+    "alt": "string",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\""
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "ProductCard": {
+   "props": {
+    "productId": "string",
+    "title": "string",
+    "image": "image?",
+    "price": "int",
+    "currency": "string",
+    "compareAt": "int?",
+    "badge": "string?",
+    "alt": "string?"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "PriceTag": {
+   "props": {
+    "amount": "int",
+    "currency": "string",
+    "compareAt": "int?",
+    "size": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\"",
+    "color": "color?"
+   },
+   "events": [],
+   "slots": []
+  },
+  "BuyButton": {
+   "props": {
+    "productId": "string",
+    "quantity": "int",
+    "variantId": "string?",
+    "label": "string",
+    "variant": "\"primary\" | \"secondary\"",
+    "disabled": "bool"
+   },
+   "events": [
+    "tap",
+    "added"
+   ],
+   "slots": []
+  },
+  "ServiceItem": {
+   "props": {
+    "serviceId": "string",
+    "title": "string",
+    "duration": "duration?",
+    "price": "int?",
+    "currency": "string",
+    "description": "string?"
+   },
+   "events": [
+    "tap"
+   ],
+   "slots": []
+  },
+  "BookingButton": {
+   "props": {
+    "serviceId": "string",
+    "slot": "string?",
+    "label": "string",
+    "variant": "\"primary\" | \"secondary\"",
+    "disabled": "bool"
+   },
+   "events": [
+    "tap",
+    "requested"
+   ],
+   "slots": []
+  },
+  "Countdown": {
+   "props": {
+    "to": "int | string",
+    "format": "\"dhms\" | \"hms\" | \"ms\" | \"days\"",
+    "label": "string?",
+    "endText": "string?",
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\""
+   },
+   "events": [
+    "end"
+   ],
+   "slots": []
+  },
+  "Progress": {
+   "props": {
+    "value": "float",
+    "label": "string",
+    "shape": "\"bar\" | \"ring\"",
+    "tone": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"accent\"",
+    "showValue": "bool"
+   },
+   "events": [],
+   "slots": []
+  },
+  "Skeleton": {
+   "props": {
+    "shape": "\"text\" | \"rect\" | \"circle\"",
+    "lines": "int",
+    "width": "length | \"auto\" | \"fill\"",
+    "height": "length | \"auto\" | \"fill\"",
+    "radius": "length"
+   },
+   "events": [],
+   "slots": []
+  },
+  "EmptyState": {
+   "props": {
+    "title": "string",
+    "message": "string?",
+    "icon": "string?"
+   },
+   "events": [],
+   "slots": []
+  }
+ }
+}
