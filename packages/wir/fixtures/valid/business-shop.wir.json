@@ -1,0 +1,854 @@
+{
+  "wir": "1.0",
+  "lang": "1.0",
+  "site": {
+    "title": "Moonbean Coffee",
+    "kind": "business",
+    "lang": "ko-KR",
+    "visibility": "public"
+  },
+  "design": {
+    "name": "Sunset",
+    "chain": [
+      "base",
+      "Sunset"
+    ],
+    "baseVersion": "1.0",
+    "supports": {
+      "dark": true
+    },
+    "colorMode": "auto",
+    "fonts": [
+      {
+        "family": "Inter",
+        "source": "catalog",
+        "weights": [
+          400
+        ],
+        "italic": false
+      },
+      {
+        "family": "Fraunces",
+        "source": "catalog",
+        "weights": [
+          700
+        ],
+        "italic": false
+      }
+    ],
+    "tokens": {
+      "color.primary": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "color.onPrimary": {
+        "$t": "color",
+        "hex": "#FFFFFFFF"
+      },
+      "color.surface": {
+        "$t": "color",
+        "hex": "#FFF8F2FF"
+      },
+      "color.onSurface": {
+        "$t": "color",
+        "hex": "#1C1B1AFF"
+      },
+      "color.muted": {
+        "$t": "color",
+        "hex": "#8A817CFF"
+      },
+      "color.accent": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "space.xs": {
+        "$t": "length",
+        "value": 4,
+        "unit": "px"
+      },
+      "space.sm": {
+        "$t": "length",
+        "value": 8,
+        "unit": "px"
+      },
+      "space.md": {
+        "$t": "length",
+        "value": 16,
+        "unit": "px"
+      },
+      "space.lg": {
+        "$t": "length",
+        "value": 24,
+        "unit": "px"
+      },
+      "space.xl": {
+        "$t": "length",
+        "value": 40,
+        "unit": "px"
+      },
+      "radius.sm": {
+        "$t": "length",
+        "value": 6,
+        "unit": "px"
+      },
+      "radius.md": {
+        "$t": "length",
+        "value": 14,
+        "unit": "px"
+      },
+      "radius.full": {
+        "$t": "length",
+        "value": 999,
+        "unit": "px"
+      },
+      "font.body": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "font.display": [
+        "Fraunces",
+        "serif"
+      ],
+      "type.body": {
+        "family": [
+          "Inter",
+          "system-ui",
+          "sans-serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 16,
+          "unit": "px"
+        },
+        "weight": 400,
+        "line": 1.5,
+        "tracking": {
+          "$t": "length",
+          "value": 0,
+          "unit": "em"
+        },
+        "italic": false
+      },
+      "type.h1": {
+        "family": [
+          "Fraunces",
+          "serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 40,
+          "unit": "px"
+        },
+        "weight": 700,
+        "line": 1.1,
+        "tracking": {
+          "$t": "length",
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "shadow.card": [
+        {
+          "x": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "y": {
+            "$t": "length",
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "$t": "length",
+            "value": 20,
+            "unit": "px"
+          },
+          "spread": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "color": {
+            "$t": "color",
+            "hex": "#00000014"
+          }
+        }
+      ],
+      "motion.fast": {
+        "$t": "duration",
+        "ms": 120
+      },
+      "motion.base": {
+        "$t": "duration",
+        "ms": 220
+      },
+      "motion.slow": {
+        "$t": "duration",
+        "ms": 400
+      },
+      "motion.standard": "cubic-bezier(0.2,0,0,1)",
+      "opacity.disabled": 0.4,
+      "z.overlay": 10
+    },
+    "modes": {
+      "dark": {
+        "color.surface": {
+          "$t": "color",
+          "hex": "#121110FF"
+        },
+        "color.onSurface": {
+          "$t": "color",
+          "hex": "#F4EEE9FF"
+        }
+      }
+    }
+  },
+  "types": {
+    "Product": {
+      "t": "record",
+      "fields": {
+        "id": {
+          "t": "string"
+        },
+        "name": {
+          "t": "string"
+        },
+        "price": {
+          "t": "int"
+        },
+        "image": {
+          "t": "image"
+        }
+      }
+    }
+  },
+  "consts": [
+    {
+      "name": "products",
+      "type": {
+        "t": "list",
+        "of": {
+          "t": "ref",
+          "name": "Product"
+        }
+      },
+      "value": {
+        "k": "list",
+        "items": [
+          {
+            "k": "rec",
+            "fields": {
+              "id": {
+                "k": "lit",
+                "t": "string",
+                "v": "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4"
+              },
+              "name": {
+                "k": "lit",
+                "t": "string",
+                "v": "아메리카노"
+              },
+              "price": {
+                "k": "lit",
+                "t": "int",
+                "v": 4500
+              },
+              "image": {
+                "k": "asset",
+                "id": "a0"
+              }
+            }
+          },
+          {
+            "k": "rec",
+            "fields": {
+              "id": {
+                "k": "lit",
+                "t": "string",
+                "v": "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C5"
+              },
+              "name": {
+                "k": "lit",
+                "t": "string",
+                "v": "라떼"
+              },
+              "price": {
+                "k": "lit",
+                "t": "int",
+                "v": 5000
+              },
+              "image": {
+                "k": "asset",
+                "id": "a1"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "state": [],
+  "actions": [],
+  "components": {},
+  "pages": [
+    {
+      "id": "shop",
+      "title": "Shop",
+      "slug": "shop",
+      "state": [
+        {
+          "name": "cartCount",
+          "type": {
+            "t": "int"
+          },
+          "init": {
+            "k": "lit",
+            "t": "int",
+            "v": 0
+          }
+        }
+      ],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "md"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 1
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "Moonbean"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Stack",
+              "props": {
+                "gap": {
+                  "k": "tok",
+                  "cat": "space",
+                  "name": "md"
+                }
+              },
+              "children": [
+                {
+                  "n": "for",
+                  "each": {
+                    "k": "var",
+                    "scope": "const",
+                    "name": "products"
+                  },
+                  "as": "p",
+                  "key": {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "scope": "local",
+                      "name": "p"
+                    },
+                    "key": "id"
+                  },
+                  "body": [
+                    {
+                      "n": "el",
+                      "type": "ProductCard",
+                      "props": {
+                        "title": {
+                          "k": "get",
+                          "obj": {
+                            "k": "var",
+                            "scope": "local",
+                            "name": "p"
+                          },
+                          "key": "name"
+                        },
+                        "image": {
+                          "k": "get",
+                          "obj": {
+                            "k": "var",
+                            "scope": "local",
+                            "name": "p"
+                          },
+                          "key": "image"
+                        },
+                        "price": {
+                          "k": "get",
+                          "obj": {
+                            "k": "var",
+                            "scope": "local",
+                            "name": "p"
+                          },
+                          "key": "price"
+                        },
+                        "currency": {
+                          "k": "lit",
+                          "t": "string",
+                          "v": "KRW"
+                        },
+                        "productId": {
+                          "k": "get",
+                          "obj": {
+                            "k": "var",
+                            "scope": "local",
+                            "name": "p"
+                          },
+                          "key": "id"
+                        }
+                      },
+                      "key": {
+                        "k": "get",
+                        "obj": {
+                          "k": "var",
+                          "scope": "local",
+                          "name": "p"
+                        },
+                        "key": "id"
+                      },
+                      "children": [
+                        {
+                          "n": "el",
+                          "type": "BuyButton",
+                          "props": {
+                            "productId": {
+                              "k": "get",
+                              "obj": {
+                                "k": "var",
+                                "scope": "local",
+                                "name": "p"
+                              },
+                              "key": "id"
+                            },
+                            "label": {
+                              "k": "lit",
+                              "t": "string",
+                              "v": "담기"
+                            }
+                          },
+                          "on": {
+                            "tap": [
+                              {
+                                "s": "invoke",
+                                "action": "webster.cart.add",
+                                "args": {
+                                  "productId": {
+                                    "k": "get",
+                                    "obj": {
+                                      "k": "var",
+                                      "scope": "local",
+                                      "name": "p"
+                                    },
+                                    "key": "id"
+                                  },
+                                  "quantity": {
+                                    "k": "lit",
+                                    "t": "int",
+                                    "v": 1
+                                  }
+                                }
+                              },
+                              {
+                                "s": "if",
+                                "branches": [
+                                  {
+                                    "test": {
+                                      "k": "get",
+                                      "obj": {
+                                        "k": "result"
+                                      },
+                                      "key": "ok"
+                                    },
+                                    "body": [
+                                      {
+                                        "s": "set",
+                                        "target": {
+                                          "scope": "page",
+                                          "name": "cartCount"
+                                        },
+                                        "value": {
+                                          "k": "bin",
+                                          "op": "??",
+                                          "l": {
+                                            "k": "get",
+                                            "obj": {
+                                              "k": "get",
+                                              "obj": {
+                                                "k": "result"
+                                              },
+                                              "key": "data"
+                                            },
+                                            "key": "itemCount",
+                                            "opt": true
+                                          },
+                                          "r": {
+                                            "k": "var",
+                                            "scope": "page",
+                                            "name": "cartCount"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "s": "toast",
+                                        "message": {
+                                          "k": "str",
+                                          "parts": [
+                                            {
+                                              "k": "get",
+                                              "obj": {
+                                                "k": "var",
+                                                "scope": "local",
+                                                "name": "p"
+                                              },
+                                              "key": "name"
+                                            },
+                                            " 담았어요"
+                                          ]
+                                        },
+                                        "tone": "success"
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "else": [
+                                  {
+                                    "s": "toast",
+                                    "message": {
+                                      "k": "bin",
+                                      "op": "??",
+                                      "l": {
+                                        "k": "get",
+                                        "obj": {
+                                          "k": "result"
+                                        },
+                                        "key": "message"
+                                      },
+                                      "r": {
+                                        "k": "lit",
+                                        "t": "string",
+                                        "v": "실패했어요"
+                                      }
+                                    },
+                                    "tone": "danger"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "if",
+              "branches": [
+                {
+                  "test": {
+                    "k": "bin",
+                    "op": ">",
+                    "l": {
+                      "k": "var",
+                      "scope": "page",
+                      "name": "cartCount"
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "int",
+                      "v": 0
+                    }
+                  },
+                  "body": [
+                    {
+                      "n": "el",
+                      "type": "Button",
+                      "props": {
+                        "label": {
+                          "k": "str",
+                          "parts": [
+                            "결제하기 (",
+                            {
+                              "k": "call",
+                              "fn": "format_number",
+                              "args": [
+                                {
+                                  "k": "var",
+                                  "scope": "page",
+                                  "name": "cartCount"
+                                }
+                              ]
+                            },
+                            ")"
+                          ]
+                        },
+                        "variant": {
+                          "k": "lit",
+                          "t": "enum",
+                          "v": "primary"
+                        }
+                      },
+                      "on": {
+                        "tap": [
+                          {
+                            "s": "invoke",
+                            "action": "webster.checkout",
+                            "args": {}
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "Contact",
+      "slug": "contact",
+      "state": [
+        {
+          "name": "visitor",
+          "type": {
+            "t": "string"
+          },
+          "init": {
+            "k": "lit",
+            "t": "string",
+            "v": ""
+          }
+        },
+        {
+          "name": "note",
+          "type": {
+            "t": "string"
+          },
+          "init": {
+            "k": "lit",
+            "t": "string",
+            "v": ""
+          }
+        }
+      ],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "md"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 2
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "문의하기"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Form",
+              "props": {
+                "id": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "contact"
+                },
+                "submitLabel": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "보내기"
+                }
+              },
+              "on": {
+                "submit": [
+                  {
+                    "s": "invoke",
+                    "action": "webster.form.submit",
+                    "args": {
+                      "formId": {
+                        "k": "lit",
+                        "t": "string",
+                        "v": "contact"
+                      },
+                      "fields": {
+                        "k": "get",
+                        "obj": {
+                          "k": "event"
+                        },
+                        "key": "values"
+                      }
+                    }
+                  },
+                  {
+                    "s": "if",
+                    "branches": [
+                      {
+                        "test": {
+                          "k": "get",
+                          "obj": {
+                            "k": "result"
+                          },
+                          "key": "ok"
+                        },
+                        "body": [
+                          {
+                            "s": "toast",
+                            "message": {
+                              "k": "lit",
+                              "t": "string",
+                              "v": "보냈어요"
+                            },
+                            "tone": "success"
+                          }
+                        ]
+                      }
+                    ],
+                    "else": [
+                      {
+                        "s": "toast",
+                        "message": {
+                          "k": "bin",
+                          "op": "??",
+                          "l": {
+                            "k": "get",
+                            "obj": {
+                              "k": "result"
+                            },
+                            "key": "message"
+                          },
+                          "r": {
+                            "k": "lit",
+                            "t": "string",
+                            "v": "실패했어요"
+                          }
+                        },
+                        "tone": "danger"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "n": "el",
+                  "type": "TextField",
+                  "props": {
+                    "label": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "이름"
+                    },
+                    "name": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "name"
+                    },
+                    "value": {
+                      "k": "bind",
+                      "target": {
+                        "scope": "page",
+                        "name": "visitor"
+                      }
+                    }
+                  }
+                },
+                {
+                  "n": "el",
+                  "type": "TextArea",
+                  "props": {
+                    "label": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "내용"
+                    },
+                    "name": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "message"
+                    },
+                    "value": {
+                      "k": "bind",
+                      "target": {
+                        "scope": "page",
+                        "name": "note"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a0",
+      "path": "americano.jpg",
+      "kind": "image"
+    },
+    {
+      "id": "a1",
+      "path": "latte.jpg",
+      "kind": "image"
+    }
+  ]
+}

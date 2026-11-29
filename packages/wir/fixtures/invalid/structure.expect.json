@@ -1,0 +1,34 @@
+[
+  {
+    "path": "/wir",
+    "contains": "unsupported WIR version"
+  },
+  {
+    "path": "/site/extra",
+    "contains": "unknown property \"extra\""
+  },
+  {
+    "path": "/assets/0/path",
+    "contains": "project-relative"
+  },
+  {
+    "path": "/design/tokens/space.md/$t",
+    "contains": "$t must be \"length\""
+  },
+  {
+    "path": "/pages/0/body/0/props/background/v",
+    "contains": "invalid format"
+  },
+  {
+    "path": "/pages/1/body/1/n",
+    "contains": "unknown node kind \"html\""
+  },
+  {
+    "path": "/pages/2/slug",
+    "contains": "invalid format"
+  },
+  {
+    "path": "/pages/2/body/0/children/4/on/tap/0/s",
+    "contains": "unknown statement kind \"eval\""
+  }
+]

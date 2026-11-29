@@ -1,0 +1,64 @@
+webster 1.0
+
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "Moonbean Coffee"
+  kind: business
+  lang: "ko-KR"
+  visibility: public
+  design: Sunset
+}
+
+type Product = { id: string, name: string, price: int, image: image }
+
+const products: list<Product> = [
+  { id: "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4", name: "아메리카노", price: 4500, image: asset("americano.jpg") },
+  { id: "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C5", name: "라떼", price: 5000, image: asset("latte.jpg") },
+]
+
+page shop "Shop" {
+  state { cartCount: int = 0 }
+  Section(fill: viewport, padding: $space.md) {
+    Heading(level: 1) { "Moonbean" }
+    Stack(gap: $space.md) {
+      for p in products key p.id {
+        ProductCard(title: p.name, image: p.image, price: p.price, currency: "KRW", productId: p.id) {
+          BuyButton(productId: p.id, label: "담기", on tap: {
+            invoke webster.cart.add(productId: p.id, quantity: 1)
+            if $result.ok {
+              set cartCount = $result.data?.itemCount ?? cartCount
+              toast "{p.name} 담았어요" tone success
+            } else {
+              toast $result.message ?? "실패했어요" tone danger
+            }
+          })
+        }
+      }
+    }
+    if cartCount > 0 {
+      Button(label: "결제하기 ({format_number(cartCount)})", variant: primary, on tap: invoke webster.checkout())
+    }
+  }
+}
+
+page contact "Contact" {
+  state {
+    visitor: string = ""
+    note: string = ""
+  }
+  Section(fill: viewport, padding: $space.md) {
+    Heading(level: 2) { "문의하기" }
+    Form(id: "contact", submitLabel: "보내기", on submit: {
+      invoke webster.form.submit(formId: "contact", fields: $event.values)
+      if $result.ok {
+        toast "보냈어요" tone success
+      } else {
+        toast $result.message ?? "실패했어요" tone danger
+      }
+    }) {
+      TextField(label: "이름", name: "name", value: bind visitor)
+      TextArea(label: "내용", name: "message", value: bind note)
+    }
+  }
+}

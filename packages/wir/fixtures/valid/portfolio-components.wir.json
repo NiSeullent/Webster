@@ -1,0 +1,911 @@
+{
+  "wir": "1.0",
+  "lang": "1.0",
+  "site": {
+    "title": "Jane Doe — Product Designer",
+    "description": "Seoul-based designer",
+    "kind": "portfolio",
+    "lang": "en",
+    "tags": [
+      "design",
+      "ux"
+    ]
+  },
+  "design": {
+    "name": "Sunset",
+    "chain": [
+      "base",
+      "Sunset"
+    ],
+    "baseVersion": "1.0",
+    "supports": {
+      "dark": true
+    },
+    "colorMode": "auto",
+    "fonts": [
+      {
+        "family": "Inter",
+        "source": "catalog",
+        "weights": [
+          400
+        ],
+        "italic": false
+      },
+      {
+        "family": "Fraunces",
+        "source": "catalog",
+        "weights": [
+          700
+        ],
+        "italic": false
+      }
+    ],
+    "tokens": {
+      "color.primary": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "color.onPrimary": {
+        "$t": "color",
+        "hex": "#FFFFFFFF"
+      },
+      "color.surface": {
+        "$t": "color",
+        "hex": "#FFF8F2FF"
+      },
+      "color.onSurface": {
+        "$t": "color",
+        "hex": "#1C1B1AFF"
+      },
+      "color.muted": {
+        "$t": "color",
+        "hex": "#8A817CFF"
+      },
+      "color.accent": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "space.xs": {
+        "$t": "length",
+        "value": 4,
+        "unit": "px"
+      },
+      "space.sm": {
+        "$t": "length",
+        "value": 8,
+        "unit": "px"
+      },
+      "space.md": {
+        "$t": "length",
+        "value": 16,
+        "unit": "px"
+      },
+      "space.lg": {
+        "$t": "length",
+        "value": 24,
+        "unit": "px"
+      },
+      "space.xl": {
+        "$t": "length",
+        "value": 40,
+        "unit": "px"
+      },
+      "radius.sm": {
+        "$t": "length",
+        "value": 6,
+        "unit": "px"
+      },
+      "radius.md": {
+        "$t": "length",
+        "value": 14,
+        "unit": "px"
+      },
+      "radius.full": {
+        "$t": "length",
+        "value": 999,
+        "unit": "px"
+      },
+      "font.body": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "font.display": [
+        "Fraunces",
+        "serif"
+      ],
+      "type.body": {
+        "family": [
+          "Inter",
+          "system-ui",
+          "sans-serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 16,
+          "unit": "px"
+        },
+        "weight": 400,
+        "line": 1.5,
+        "tracking": {
+          "$t": "length",
+          "value": 0,
+          "unit": "em"
+        },
+        "italic": false
+      },
+      "type.h1": {
+        "family": [
+          "Fraunces",
+          "serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 40,
+          "unit": "px"
+        },
+        "weight": 700,
+        "line": 1.1,
+        "tracking": {
+          "$t": "length",
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "shadow.card": [
+        {
+          "x": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "y": {
+            "$t": "length",
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "$t": "length",
+            "value": 20,
+            "unit": "px"
+          },
+          "spread": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "color": {
+            "$t": "color",
+            "hex": "#00000014"
+          }
+        }
+      ],
+      "motion.fast": {
+        "$t": "duration",
+        "ms": 120
+      },
+      "motion.base": {
+        "$t": "duration",
+        "ms": 220
+      },
+      "motion.slow": {
+        "$t": "duration",
+        "ms": 400
+      },
+      "motion.standard": "cubic-bezier(0.2,0,0,1)",
+      "opacity.disabled": 0.4,
+      "z.overlay": 10
+    },
+    "modes": {
+      "dark": {
+        "color.surface": {
+          "$t": "color",
+          "hex": "#121110FF"
+        },
+        "color.onSurface": {
+          "$t": "color",
+          "hex": "#F4EEE9FF"
+        }
+      }
+    }
+  },
+  "types": {
+    "cards::Project": {
+      "t": "record",
+      "fields": {
+        "id": {
+          "t": "string"
+        },
+        "title": {
+          "t": "string"
+        },
+        "year": {
+          "t": "int"
+        },
+        "cover": {
+          "t": "image"
+        },
+        "link": {
+          "t": "optional",
+          "of": {
+            "t": "url"
+          }
+        }
+      }
+    }
+  },
+  "consts": [
+    {
+      "name": "projects",
+      "type": {
+        "t": "list",
+        "of": {
+          "t": "ref",
+          "name": "cards::Project"
+        }
+      },
+      "value": {
+        "k": "list",
+        "items": [
+          {
+            "k": "rec",
+            "fields": {
+              "id": {
+                "k": "lit",
+                "t": "string",
+                "v": "wave"
+              },
+              "title": {
+                "k": "lit",
+                "t": "string",
+                "v": "Wave"
+              },
+              "year": {
+                "k": "lit",
+                "t": "int",
+                "v": 2025
+              },
+              "cover": {
+                "k": "asset",
+                "id": "a0"
+              },
+              "link": {
+                "k": "lit",
+                "t": "none",
+                "v": null
+              }
+            }
+          },
+          {
+            "k": "rec",
+            "fields": {
+              "id": {
+                "k": "lit",
+                "t": "string",
+                "v": "tide"
+              },
+              "title": {
+                "k": "lit",
+                "t": "string",
+                "v": "Tide"
+              },
+              "year": {
+                "k": "lit",
+                "t": "int",
+                "v": 2024
+              },
+              "cover": {
+                "k": "asset",
+                "id": "a1"
+              },
+              "link": {
+                "k": "lit",
+                "t": "url",
+                "v": "https://example.com/tide"
+              }
+            }
+          },
+          {
+            "k": "rec",
+            "fields": {
+              "id": {
+                "k": "lit",
+                "t": "string",
+                "v": "calm"
+              },
+              "title": {
+                "k": "lit",
+                "t": "string",
+                "v": "Calm"
+              },
+              "year": {
+                "k": "lit",
+                "t": "int",
+                "v": 2023
+              },
+              "cover": {
+                "k": "asset",
+                "id": "a0"
+              },
+              "link": {
+                "k": "lit",
+                "t": "none",
+                "v": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "state": [
+    {
+      "name": "current",
+      "type": {
+        "t": "optional",
+        "of": {
+          "t": "string"
+        }
+      },
+      "init": {
+        "k": "lit",
+        "t": "none",
+        "v": null
+      }
+    }
+  ],
+  "actions": [],
+  "components": {
+    "cards::ProjectCard": {
+      "name": "cards::ProjectCard",
+      "params": [
+        {
+          "name": "project",
+          "type": {
+            "t": "ref",
+            "name": "cards::Project"
+          }
+        },
+        {
+          "name": "compact",
+          "type": {
+            "t": "bool"
+          },
+          "default": {
+            "k": "lit",
+            "t": "bool",
+            "v": false
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "select",
+          "params": [
+            {
+              "name": "id",
+              "type": {
+                "t": "string"
+              }
+            }
+          ]
+        }
+      ],
+      "slots": [
+        "default"
+      ],
+      "state": [
+        {
+          "name": "hover",
+          "type": {
+            "t": "bool"
+          },
+          "init": {
+            "k": "lit",
+            "t": "bool",
+            "v": false
+          }
+        }
+      ],
+      "actions": [
+        {
+          "name": "pick",
+          "params": [],
+          "body": [
+            {
+              "s": "emit",
+              "event": "select",
+              "payload": {
+                "id": {
+                  "k": "get",
+                  "obj": {
+                    "k": "var",
+                    "scope": "prop",
+                    "name": "project"
+                  },
+                  "key": "id"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "body": [
+        {
+          "n": "el",
+          "type": "Card",
+          "props": {
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "md"
+            },
+            "radius": {
+              "k": "tok",
+              "cat": "radius",
+              "name": "md"
+            },
+            "shadow": {
+              "k": "tok",
+              "cat": "shadow",
+              "name": "card"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Image",
+              "props": {
+                "src": {
+                  "k": "get",
+                  "obj": {
+                    "k": "var",
+                    "scope": "prop",
+                    "name": "project"
+                  },
+                  "key": "cover"
+                },
+                "alt": {
+                  "k": "get",
+                  "obj": {
+                    "k": "var",
+                    "scope": "prop",
+                    "name": "project"
+                  },
+                  "key": "title"
+                },
+                "ratio": {
+                  "k": "lit",
+                  "t": "float",
+                  "v": 1.5
+                }
+              }
+            },
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 3
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "scope": "prop",
+                      "name": "project"
+                    },
+                    "key": "title"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "if",
+              "branches": [
+                {
+                  "test": {
+                    "k": "un",
+                    "op": "!",
+                    "x": {
+                      "k": "var",
+                      "scope": "prop",
+                      "name": "compact"
+                    }
+                  },
+                  "body": [
+                    {
+                      "n": "el",
+                      "type": "Text",
+                      "props": {
+                        "variant": {
+                          "k": "lit",
+                          "t": "enum",
+                          "v": "caption"
+                        }
+                      },
+                      "children": [
+                        {
+                          "n": "text",
+                          "value": {
+                            "k": "str",
+                            "parts": [
+                              {
+                                "k": "call",
+                                "fn": "str",
+                                "args": [
+                                  {
+                                    "k": "get",
+                                    "obj": {
+                                      "k": "var",
+                                      "scope": "prop",
+                                      "name": "project"
+                                    },
+                                    "key": "year"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "n": "slot",
+              "name": "default"
+            },
+            {
+              "n": "el",
+              "type": "Button",
+              "props": {
+                "label": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "View"
+                },
+                "variant": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "secondary"
+                }
+              },
+              "on": {
+                "tap": [
+                  {
+                    "s": "call",
+                    "scope": "comp",
+                    "action": "pick",
+                    "args": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "source": 1
+    }
+  },
+  "pages": [
+    {
+      "id": "home",
+      "title": "Home",
+      "slug": "home",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "background": {
+              "k": "tok",
+              "cat": "color",
+              "name": "surface"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 1
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "Selected work"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Text",
+              "props": {},
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "str",
+                    "parts": [
+                      {
+                        "k": "call",
+                        "fn": "len",
+                        "args": [
+                          {
+                            "k": "var",
+                            "scope": "const",
+                            "name": "projects"
+                          }
+                        ]
+                      },
+                      " projects"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {},
+          "children": [
+            {
+              "n": "el",
+              "type": "Grid",
+              "props": {
+                "columns": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 2
+                },
+                "gap": {
+                  "k": "tok",
+                  "cat": "space",
+                  "name": "sm"
+                }
+              },
+              "children": [
+                {
+                  "n": "for",
+                  "each": {
+                    "k": "call",
+                    "fn": "sort_by",
+                    "args": [
+                      {
+                        "k": "var",
+                        "scope": "const",
+                        "name": "projects"
+                      },
+                      {
+                        "k": "lit",
+                        "t": "string",
+                        "v": "year"
+                      },
+                      {
+                        "k": "lit",
+                        "t": "enum",
+                        "v": "desc"
+                      }
+                    ]
+                  },
+                  "as": "p",
+                  "index": "i",
+                  "key": {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "scope": "local",
+                      "name": "p"
+                    },
+                    "key": "id"
+                  },
+                  "body": [
+                    {
+                      "n": "use",
+                      "component": "cards::ProjectCard",
+                      "key": {
+                        "k": "get",
+                        "obj": {
+                          "k": "var",
+                          "scope": "local",
+                          "name": "p"
+                        },
+                        "key": "id"
+                      },
+                      "props": {
+                        "project": {
+                          "k": "var",
+                          "scope": "local",
+                          "name": "p"
+                        },
+                        "compact": {
+                          "k": "bin",
+                          "op": ">",
+                          "l": {
+                            "k": "var",
+                            "scope": "local",
+                            "name": "i"
+                          },
+                          "r": {
+                            "k": "lit",
+                            "t": "int",
+                            "v": 1
+                          }
+                        }
+                      },
+                      "on": {
+                        "select": [
+                          {
+                            "s": "set",
+                            "target": {
+                              "scope": "site",
+                              "name": "current"
+                            },
+                            "value": {
+                              "k": "get",
+                              "obj": {
+                                "k": "event"
+                              },
+                              "key": "id"
+                            }
+                          },
+                          {
+                            "s": "navigate",
+                            "to": "page",
+                            "page": "detail"
+                          }
+                        ]
+                      },
+                      "slots": {
+                        "default": [
+                          {
+                            "n": "el",
+                            "type": "Tag",
+                            "props": {},
+                            "children": [
+                              {
+                                "n": "text",
+                                "value": {
+                                  "k": "get",
+                                  "obj": {
+                                    "k": "var",
+                                    "scope": "local",
+                                    "name": "p"
+                                  },
+                                  "key": "title"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "slug": "detail",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 2
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "bin",
+                    "op": "??",
+                    "l": {
+                      "k": "var",
+                      "scope": "site",
+                      "name": "current"
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "Nothing selected"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Button",
+              "props": {
+                "label": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "Back"
+                }
+              },
+              "on": {
+                "tap": [
+                  {
+                    "s": "navigate",
+                    "to": "prev"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "options": {
+        "transition": "slide"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "a0",
+      "path": "wave.jpg",
+      "kind": "image"
+    },
+    {
+      "id": "a1",
+      "path": "tide.jpg",
+      "kind": "image",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 1234,
+      "mime": "image/jpeg"
+    }
+  ],
+  "sources": [
+    "main.wview",
+    "cards.wcomp"
+  ]
+}

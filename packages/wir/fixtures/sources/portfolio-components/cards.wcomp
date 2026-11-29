@@ -1,0 +1,17 @@
+webster 1.0
+
+type Project = { id: string, title: string, year: int, cover: image, link: url? }
+
+component ProjectCard(project: Project, compact: bool = false) {
+  state { hover: bool = false }
+  event select(id: string)
+  action pick() { emit select(project.id) }
+
+  Card(padding: $space.md, radius: $radius.md, shadow: $shadow.card) {
+    Image(src: project.cover, alt: project.title, ratio: 1.5)
+    Heading(level: 3) { project.title }
+    if !compact { Text(variant: caption) { "{str(project.year)}" } }
+    slot
+    Button(label: "View", variant: secondary, on tap: pick())
+  }
+}

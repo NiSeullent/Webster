@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/actions/0/body/0/target/scope",
+    "contains": "cannot assign to page state"
+  },
+  {
+    "path": "/actions/0/body/0/value",
+    "contains": "$event is only available"
+  },
+  {
+    "path": "/pages/0/body/1/value/name",
+    "contains": "unknown site variable \"missing\""
+  },
+  {
+    "path": "/pages/0/body/2/value",
+    "contains": "$event is only available"
+  },
+  {
+    "path": "/pages/0/body/3/props/color",
+    "contains": "unknown design token $color.nope"
+  },
+  {
+    "path": "/pages/0/body/3/children/0/value/name",
+    "contains": "unknown local variable \"p\""
+  }
+]

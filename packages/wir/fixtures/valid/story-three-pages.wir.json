@@ -1,0 +1,698 @@
+{
+  "wir": "1.0",
+  "lang": "1.0",
+  "site": {
+    "title": "제주 여행",
+    "kind": "story",
+    "lang": "ko-KR",
+    "storyHours": 24,
+    "visibility": "followers"
+  },
+  "design": {
+    "name": "Sunset",
+    "chain": [
+      "base",
+      "Sunset"
+    ],
+    "baseVersion": "1.0",
+    "supports": {
+      "dark": true
+    },
+    "colorMode": "auto",
+    "fonts": [
+      {
+        "family": "Inter",
+        "source": "catalog",
+        "weights": [
+          400
+        ],
+        "italic": false
+      },
+      {
+        "family": "Fraunces",
+        "source": "catalog",
+        "weights": [
+          700
+        ],
+        "italic": false
+      }
+    ],
+    "tokens": {
+      "color.primary": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "color.onPrimary": {
+        "$t": "color",
+        "hex": "#FFFFFFFF"
+      },
+      "color.surface": {
+        "$t": "color",
+        "hex": "#FFF8F2FF"
+      },
+      "color.onSurface": {
+        "$t": "color",
+        "hex": "#1C1B1AFF"
+      },
+      "color.muted": {
+        "$t": "color",
+        "hex": "#8A817CFF"
+      },
+      "color.accent": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "space.xs": {
+        "$t": "length",
+        "value": 4,
+        "unit": "px"
+      },
+      "space.sm": {
+        "$t": "length",
+        "value": 8,
+        "unit": "px"
+      },
+      "space.md": {
+        "$t": "length",
+        "value": 16,
+        "unit": "px"
+      },
+      "space.lg": {
+        "$t": "length",
+        "value": 24,
+        "unit": "px"
+      },
+      "space.xl": {
+        "$t": "length",
+        "value": 40,
+        "unit": "px"
+      },
+      "radius.sm": {
+        "$t": "length",
+        "value": 6,
+        "unit": "px"
+      },
+      "radius.md": {
+        "$t": "length",
+        "value": 14,
+        "unit": "px"
+      },
+      "radius.full": {
+        "$t": "length",
+        "value": 999,
+        "unit": "px"
+      },
+      "font.body": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "font.display": [
+        "Fraunces",
+        "serif"
+      ],
+      "type.body": {
+        "family": [
+          "Inter",
+          "system-ui",
+          "sans-serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 16,
+          "unit": "px"
+        },
+        "weight": 400,
+        "line": 1.5,
+        "tracking": {
+          "$t": "length",
+          "value": 0,
+          "unit": "em"
+        },
+        "italic": false
+      },
+      "type.h1": {
+        "family": [
+          "Fraunces",
+          "serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 40,
+          "unit": "px"
+        },
+        "weight": 700,
+        "line": 1.1,
+        "tracking": {
+          "$t": "length",
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "shadow.card": [
+        {
+          "x": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "y": {
+            "$t": "length",
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "$t": "length",
+            "value": 20,
+            "unit": "px"
+          },
+          "spread": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "color": {
+            "$t": "color",
+            "hex": "#00000014"
+          }
+        }
+      ],
+      "motion.fast": {
+        "$t": "duration",
+        "ms": 120
+      },
+      "motion.base": {
+        "$t": "duration",
+        "ms": 220
+      },
+      "motion.slow": {
+        "$t": "duration",
+        "ms": 400
+      },
+      "motion.standard": "cubic-bezier(0.2,0,0,1)",
+      "opacity.disabled": 0.4,
+      "z.overlay": 10
+    },
+    "modes": {
+      "dark": {
+        "color.surface": {
+          "$t": "color",
+          "hex": "#121110FF"
+        },
+        "color.onSurface": {
+          "$t": "color",
+          "hex": "#F4EEE9FF"
+        }
+      }
+    }
+  },
+  "types": {},
+  "consts": [],
+  "state": [],
+  "actions": [],
+  "components": {},
+  "pages": [
+    {
+      "id": "p1",
+      "title": "Day 1",
+      "slug": "p1",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "background": {
+              "k": "tok",
+              "cat": "color",
+              "name": "primary"
+            },
+            "justify": {
+              "k": "lit",
+              "t": "enum",
+              "v": "end"
+            },
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "lg"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Image",
+              "props": {
+                "src": {
+                  "k": "asset",
+                  "id": "a0"
+                },
+                "alt": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "Day 1"
+                },
+                "fit": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "cover"
+                }
+              }
+            },
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 1
+                },
+                "color": {
+                  "k": "tok",
+                  "cat": "color",
+                  "name": "onPrimary"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "Day 1"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "PageIndicator",
+              "props": {}
+            },
+            {
+              "n": "el",
+              "type": "Text",
+              "props": {
+                "variant": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "caption"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "str",
+                    "parts": [
+                      {
+                        "k": "bin",
+                        "op": "+",
+                        "l": {
+                          "k": "get",
+                          "obj": {
+                            "k": "siteinfo"
+                          },
+                          "key": "pageIndex"
+                        },
+                        "r": {
+                          "k": "lit",
+                          "t": "int",
+                          "v": 1
+                        }
+                      },
+                      " / ",
+                      {
+                        "k": "get",
+                        "obj": {
+                          "k": "siteinfo"
+                        },
+                        "key": "pageCount"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Button",
+              "props": {
+                "label": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "다음"
+                }
+              },
+              "on": {
+                "tap": [
+                  {
+                    "s": "navigate",
+                    "to": "next"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "options": {
+        "transition": "auto"
+      }
+    },
+    {
+      "id": "p2",
+      "title": "Day 2",
+      "slug": "p2",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "background": {
+              "k": "lit",
+              "t": "color",
+              "v": "#1C1B1AFF"
+            },
+            "justify": {
+              "k": "lit",
+              "t": "enum",
+              "v": "end"
+            },
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "lg"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Image",
+              "props": {
+                "src": {
+                  "k": "asset",
+                  "id": "a1"
+                },
+                "alt": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "Day 2"
+                },
+                "fit": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "cover"
+                }
+              }
+            },
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 1
+                },
+                "color": {
+                  "k": "tok",
+                  "cat": "color",
+                  "name": "onPrimary"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "Day 2"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "PageIndicator",
+              "props": {}
+            },
+            {
+              "n": "el",
+              "type": "Text",
+              "props": {
+                "variant": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "caption"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "str",
+                    "parts": [
+                      {
+                        "k": "bin",
+                        "op": "+",
+                        "l": {
+                          "k": "get",
+                          "obj": {
+                            "k": "siteinfo"
+                          },
+                          "key": "pageIndex"
+                        },
+                        "r": {
+                          "k": "lit",
+                          "t": "int",
+                          "v": 1
+                        }
+                      },
+                      " / ",
+                      {
+                        "k": "get",
+                        "obj": {
+                          "k": "siteinfo"
+                        },
+                        "key": "pageCount"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Button",
+              "props": {
+                "label": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "다음"
+                }
+              },
+              "on": {
+                "tap": [
+                  {
+                    "s": "navigate",
+                    "to": "next"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "options": {
+        "transition": "fade"
+      }
+    },
+    {
+      "id": "p3",
+      "title": "Day 3",
+      "slug": "p3",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "background": {
+              "k": "tok",
+              "cat": "color",
+              "name": "accent"
+            },
+            "justify": {
+              "k": "lit",
+              "t": "enum",
+              "v": "end"
+            },
+            "padding": {
+              "k": "tok",
+              "cat": "space",
+              "name": "lg"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Image",
+              "props": {
+                "src": {
+                  "k": "asset",
+                  "id": "a2"
+                },
+                "alt": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "Day 3"
+                },
+                "fit": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "cover"
+                }
+              }
+            },
+            {
+              "n": "el",
+              "type": "Heading",
+              "props": {
+                "level": {
+                  "k": "lit",
+                  "t": "int",
+                  "v": 1
+                },
+                "color": {
+                  "k": "tok",
+                  "cat": "color",
+                  "name": "onPrimary"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "lit",
+                    "t": "string",
+                    "v": "Day 3"
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "PageIndicator",
+              "props": {}
+            },
+            {
+              "n": "el",
+              "type": "Text",
+              "props": {
+                "variant": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "caption"
+                }
+              },
+              "children": [
+                {
+                  "n": "text",
+                  "value": {
+                    "k": "str",
+                    "parts": [
+                      {
+                        "k": "bin",
+                        "op": "+",
+                        "l": {
+                          "k": "get",
+                          "obj": {
+                            "k": "siteinfo"
+                          },
+                          "key": "pageIndex"
+                        },
+                        "r": {
+                          "k": "lit",
+                          "t": "int",
+                          "v": 1
+                        }
+                      },
+                      " / ",
+                      {
+                        "k": "get",
+                        "obj": {
+                          "k": "siteinfo"
+                        },
+                        "key": "pageCount"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "n": "el",
+              "type": "Button",
+              "props": {
+                "label": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "처음으로"
+                }
+              },
+              "on": {
+                "tap": [
+                  {
+                    "s": "navigate",
+                    "to": "first"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "options": {
+        "transition": "fade"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "a0",
+      "path": "d1.jpg",
+      "kind": "image"
+    },
+    {
+      "id": "a1",
+      "path": "d2.jpg",
+      "kind": "image"
+    },
+    {
+      "id": "a2",
+      "path": "d3.jpg",
+      "kind": "image"
+    }
+  ]
+}

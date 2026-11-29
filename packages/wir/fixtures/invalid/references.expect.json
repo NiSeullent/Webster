@@ -1,0 +1,50 @@
+[
+  {
+    "path": "/components/ProjectCard",
+    "contains": "recursive component use"
+  },
+  {
+    "path": "/pages/1/body/0/children/2/on/tap/0/page",
+    "contains": "unknown page \"nowhere\""
+  },
+  {
+    "path": "/pages/1/body/0/children/2/on/tap/1/action",
+    "contains": "platform action must be one of"
+  },
+  {
+    "path": "/pages/1/body/0/children/2/on/tap/2/action",
+    "contains": "unknown site action \"nope\""
+  },
+  {
+    "path": "/pages/1/body/0/children/2/on/tap/3/url/v",
+    "contains": "disallowed or missing scheme"
+  },
+  {
+    "path": "/pages/1/body/0/children/3/component",
+    "contains": "unknown component \"Missing\""
+  },
+  {
+    "path": "/pages/1/body/0/children/4/props/bogus",
+    "contains": "has no param \"bogus\""
+  },
+  {
+    "path": "/pages/1/body/0/children/4/props",
+    "contains": "missing required param \"project\""
+  },
+  {
+    "path": "/pages/1/body/0/children/4/on/explode",
+    "contains": "unknown event \"explode\""
+  },
+  {
+    "path": "/pages/1/body/0/children/5/children/0/value/args",
+    "contains": "len() takes 1 argument"
+  },
+  {
+    "path": "/pages/1/body/0/children/5/children/1/value/fn",
+    "contains": "builtin must be one of"
+  },
+  {
+    "path": "/pages/1/body/0/children/5/children/2/value/args/1",
+    "contains": "must be a string literal field name"
+  }
+]

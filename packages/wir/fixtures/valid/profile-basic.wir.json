@@ -1,0 +1,597 @@
+{
+  "wir": "1.0",
+  "lang": "1.0",
+  "site": {
+    "title": "Jane Doe",
+    "description": "Seoul-based designer",
+    "kind": "profile",
+    "lang": "ko-KR",
+    "visibility": "public",
+    "cover": {
+      "k": "asset",
+      "id": "a0"
+    }
+  },
+  "design": {
+    "name": "Sunset",
+    "chain": [
+      "base",
+      "Sunset"
+    ],
+    "baseVersion": "1.0",
+    "supports": {
+      "dark": true
+    },
+    "colorMode": "auto",
+    "fonts": [
+      {
+        "family": "Inter",
+        "source": "catalog",
+        "weights": [
+          400
+        ],
+        "italic": false
+      },
+      {
+        "family": "Fraunces",
+        "source": "catalog",
+        "weights": [
+          700
+        ],
+        "italic": false
+      }
+    ],
+    "tokens": {
+      "color.primary": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "color.onPrimary": {
+        "$t": "color",
+        "hex": "#FFFFFFFF"
+      },
+      "color.surface": {
+        "$t": "color",
+        "hex": "#FFF8F2FF"
+      },
+      "color.onSurface": {
+        "$t": "color",
+        "hex": "#1C1B1AFF"
+      },
+      "color.muted": {
+        "$t": "color",
+        "hex": "#8A817CFF"
+      },
+      "color.accent": {
+        "$t": "color",
+        "hex": "#FF5A36FF"
+      },
+      "space.xs": {
+        "$t": "length",
+        "value": 4,
+        "unit": "px"
+      },
+      "space.sm": {
+        "$t": "length",
+        "value": 8,
+        "unit": "px"
+      },
+      "space.md": {
+        "$t": "length",
+        "value": 16,
+        "unit": "px"
+      },
+      "space.lg": {
+        "$t": "length",
+        "value": 24,
+        "unit": "px"
+      },
+      "space.xl": {
+        "$t": "length",
+        "value": 40,
+        "unit": "px"
+      },
+      "radius.sm": {
+        "$t": "length",
+        "value": 6,
+        "unit": "px"
+      },
+      "radius.md": {
+        "$t": "length",
+        "value": 14,
+        "unit": "px"
+      },
+      "radius.full": {
+        "$t": "length",
+        "value": 999,
+        "unit": "px"
+      },
+      "font.body": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "font.display": [
+        "Fraunces",
+        "serif"
+      ],
+      "type.body": {
+        "family": [
+          "Inter",
+          "system-ui",
+          "sans-serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 16,
+          "unit": "px"
+        },
+        "weight": 400,
+        "line": 1.5,
+        "tracking": {
+          "$t": "length",
+          "value": 0,
+          "unit": "em"
+        },
+        "italic": false
+      },
+      "type.h1": {
+        "family": [
+          "Fraunces",
+          "serif"
+        ],
+        "size": {
+          "$t": "length",
+          "value": 40,
+          "unit": "px"
+        },
+        "weight": 700,
+        "line": 1.1,
+        "tracking": {
+          "$t": "length",
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "shadow.card": [
+        {
+          "x": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "y": {
+            "$t": "length",
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "$t": "length",
+            "value": 20,
+            "unit": "px"
+          },
+          "spread": {
+            "$t": "length",
+            "value": 0,
+            "unit": "px"
+          },
+          "color": {
+            "$t": "color",
+            "hex": "#00000014"
+          }
+        }
+      ],
+      "motion.fast": {
+        "$t": "duration",
+        "ms": 120
+      },
+      "motion.base": {
+        "$t": "duration",
+        "ms": 220
+      },
+      "motion.slow": {
+        "$t": "duration",
+        "ms": 400
+      },
+      "motion.standard": "cubic-bezier(0.2,0,0,1)",
+      "opacity.disabled": 0.4,
+      "z.overlay": 10
+    },
+    "modes": {
+      "dark": {
+        "color.surface": {
+          "$t": "color",
+          "hex": "#121110FF"
+        },
+        "color.onSurface": {
+          "$t": "color",
+          "hex": "#F4EEE9FF"
+        }
+      }
+    }
+  },
+  "types": {},
+  "consts": [
+    {
+      "name": "links",
+      "type": {
+        "t": "list",
+        "of": {
+          "t": "record",
+          "fields": {
+            "label": {
+              "t": "string"
+            },
+            "href": {
+              "t": "url"
+            }
+          }
+        }
+      },
+      "value": {
+        "k": "list",
+        "items": [
+          {
+            "k": "rec",
+            "fields": {
+              "label": {
+                "k": "lit",
+                "t": "string",
+                "v": "Instagram"
+              },
+              "href": {
+                "k": "lit",
+                "t": "url",
+                "v": "https://instagram.com/jane"
+              }
+            }
+          },
+          {
+            "k": "rec",
+            "fields": {
+              "label": {
+                "k": "lit",
+                "t": "string",
+                "v": "Mail"
+              },
+              "href": {
+                "k": "lit",
+                "t": "url",
+                "v": "mailto:jane@example.com"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "state": [
+    {
+      "name": "liked",
+      "type": {
+        "t": "bool"
+      },
+      "init": {
+        "k": "lit",
+        "t": "bool",
+        "v": false
+      }
+    }
+  ],
+  "actions": [],
+  "components": {},
+  "pages": [
+    {
+      "id": "home",
+      "title": "Home",
+      "slug": "home",
+      "state": [],
+      "actions": [],
+      "body": [
+        {
+          "n": "el",
+          "type": "Section",
+          "props": {
+            "fill": {
+              "k": "lit",
+              "t": "enum",
+              "v": "viewport"
+            },
+            "background": {
+              "k": "tok",
+              "cat": "color",
+              "name": "surface"
+            }
+          },
+          "children": [
+            {
+              "n": "el",
+              "type": "Stack",
+              "props": {
+                "gap": {
+                  "k": "tok",
+                  "cat": "space",
+                  "name": "md"
+                },
+                "align": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "center"
+                },
+                "justify": {
+                  "k": "lit",
+                  "t": "enum",
+                  "v": "center"
+                }
+              },
+              "children": [
+                {
+                  "n": "el",
+                  "type": "Avatar",
+                  "props": {
+                    "src": {
+                      "k": "asset",
+                      "id": "a0"
+                    },
+                    "size": {
+                      "k": "lit",
+                      "t": "enum",
+                      "v": "xl"
+                    },
+                    "alt": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": "Jane"
+                    }
+                  }
+                },
+                {
+                  "n": "el",
+                  "type": "Heading",
+                  "props": {
+                    "level": {
+                      "k": "lit",
+                      "t": "int",
+                      "v": 1
+                    }
+                  },
+                  "children": [
+                    {
+                      "n": "text",
+                      "value": {
+                        "k": "lit",
+                        "t": "string",
+                        "v": "Jane Doe"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "n": "el",
+                  "type": "Text",
+                  "props": {
+                    "variant": {
+                      "k": "lit",
+                      "t": "enum",
+                      "v": "lead"
+                    }
+                  },
+                  "children": [
+                    {
+                      "n": "text",
+                      "value": {
+                        "k": "str",
+                        "parts": [
+                          "Designing calm software · ",
+                          {
+                            "k": "call",
+                            "fn": "len",
+                            "args": [
+                              {
+                                "k": "var",
+                                "scope": "const",
+                                "name": "links"
+                              }
+                            ]
+                          },
+                          " links"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "n": "el",
+                  "type": "Row",
+                  "props": {
+                    "gap": {
+                      "k": "tok",
+                      "cat": "space",
+                      "name": "sm"
+                    }
+                  },
+                  "children": [
+                    {
+                      "n": "el",
+                      "type": "FollowButton",
+                      "props": {}
+                    },
+                    {
+                      "n": "el",
+                      "type": "ShareButton",
+                      "props": {
+                        "target": {
+                          "k": "lit",
+                          "t": "enum",
+                          "v": "site"
+                        }
+                      }
+                    },
+                    {
+                      "n": "el",
+                      "type": "Button",
+                      "props": {
+                        "label": {
+                          "k": "cond",
+                          "test": {
+                            "k": "var",
+                            "scope": "site",
+                            "name": "liked"
+                          },
+                          "then": {
+                            "k": "lit",
+                            "t": "string",
+                            "v": "Liked"
+                          },
+                          "else": {
+                            "k": "lit",
+                            "t": "string",
+                            "v": "Like"
+                          }
+                        }
+                      },
+                      "on": {
+                        "tap": [
+                          {
+                            "s": "toggle",
+                            "target": {
+                              "scope": "site",
+                              "name": "liked"
+                            }
+                          },
+                          {
+                            "s": "if",
+                            "branches": [
+                              {
+                                "test": {
+                                  "k": "var",
+                                  "scope": "site",
+                                  "name": "liked"
+                                },
+                                "body": [
+                                  {
+                                    "s": "toast",
+                                    "message": {
+                                      "k": "lit",
+                                      "t": "string",
+                                      "v": "고마워요!"
+                                    },
+                                    "tone": "success"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "n": "if",
+                  "branches": [
+                    {
+                      "test": {
+                        "k": "var",
+                        "scope": "site",
+                        "name": "liked"
+                      },
+                      "body": [
+                        {
+                          "n": "el",
+                          "type": "Badge",
+                          "props": {
+                            "tone": {
+                              "k": "lit",
+                              "t": "enum",
+                              "v": "success"
+                            }
+                          },
+                          "children": [
+                            {
+                              "n": "text",
+                              "value": {
+                                "k": "lit",
+                                "t": "string",
+                                "v": "Thanks!"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "n": "if",
+                  "branches": [
+                    {
+                      "test": {
+                        "k": "get",
+                        "obj": {
+                          "k": "viewer"
+                        },
+                        "key": "isOwner"
+                      },
+                      "body": [
+                        {
+                          "n": "el",
+                          "type": "Text",
+                          "props": {
+                            "variant": {
+                              "k": "lit",
+                              "t": "enum",
+                              "v": "caption"
+                            }
+                          },
+                          "children": [
+                            {
+                              "n": "text",
+                              "value": {
+                                "k": "lit",
+                                "t": "string",
+                                "v": "내 프로필"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "span": [
+                0,
+                22,
+                5
+              ]
+            }
+          ],
+          "span": [
+            0,
+            21,
+            3
+          ]
+        }
+      ],
+      "span": [
+        0,
+        20,
+        1
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a0",
+      "path": "me.jpg",
+      "kind": "image",
+      "mime": "image/jpeg",
+      "width": 800,
+      "height": 800
+    }
+  ],
+  "sources": [
+    "main.wview"
+  ]
+}

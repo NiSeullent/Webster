@@ -1,0 +1,49 @@
+webster 1.0
+
+import { Project, ProjectCard } from "./cards.wcomp"
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "Jane Doe — Product Designer"
+  description: "Seoul-based designer"
+  kind: portfolio
+  lang: "en"
+  tags: ["design", "ux"]
+  design: Sunset
+}
+
+const projects: list<Project> = [
+  { id: "wave", title: "Wave", year: 2025, cover: asset("wave.jpg"), link: none },
+  { id: "tide", title: "Tide", year: 2024, cover: asset("tide.jpg"), link: "https://example.com/tide" },
+  { id: "calm", title: "Calm", year: 2023, cover: asset("wave.jpg"), link: none },
+]
+
+state {
+  current: string? = none
+}
+
+page home "Home" {
+  Section(fill: viewport, background: $color.surface) {
+    Heading(level: 1) { "Selected work" }
+    Text { "{len(projects)} projects" }
+  }
+  Section {
+    Grid(columns: 2, gap: $space.sm) {
+      for p in sort_by(projects, "year", desc) key p.id index i {
+        ProjectCard(project: p, compact: i > 1, on select: {
+          set current = $event.id
+          navigate detail
+        }) {
+          Tag { p.title }
+        }
+      }
+    }
+  }
+}
+
+page detail "Detail" (transition: slide) {
+  Section(fill: viewport) {
+    Heading(level: 2) { current ?? "Nothing selected" }
+    Button(label: "Back", on tap: navigate prev)
+  }
+}
