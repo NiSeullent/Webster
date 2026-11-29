@@ -25,7 +25,9 @@ type StudioBuildStatus struct {
 
 const buildStatusTTL = 30 * 24 * time.Hour
 
-func (m *Module) buildStatusKey(siteID string) string { return m.d.Cache.Key("sites", "studio_build", siteID) }
+func (m *Module) buildStatusKey(siteID string) string {
+	return m.d.Cache.Key("sites", "studio_build", siteID)
+}
 
 // onCompileCompleted stores the build summary unless a newer build (ULIDs sort by time) is already recorded.
 func (m *Module) onCompileCompleted(ctx context.Context, ev bus.Event) error {
