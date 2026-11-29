@@ -44,6 +44,6 @@
    entry (409 otherwise), one live reply per entry, inherit the entry's visibility. Pins: approved top-level entries,
    max 3 (serialised with `SELECT … FOR UPDATE` on the guestbook). Rejecting unpins.
 4. Status transitions: approve from pending or rejected, reject from pending or approved; same status → 409.
-5. Entry visibility is policy's `CanViewGuestbookEntry` (viewer ↔ owner and viewer ↔ author). A third party still sees
-   entries of an author the owner has blocked; the owner can delete them. (Policy change proposal for A10: also hide
-   entries whose author and owner block each other.)
+5. Entry visibility is policy's `CanViewGuestbookEntry` (viewer ↔ owner and viewer ↔ author). Stage C (A10, ADR-0820)
+   adopted the proposal: entries whose author and owner block each other (either direction) are hidden from third
+   parties and anonymous visitors as well; they reappear after an unblock.

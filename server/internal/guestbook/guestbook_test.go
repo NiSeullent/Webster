@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"webster/server/internal/guestbook"
 	"webster/server/internal/kernel"
 	"webster/server/internal/moderation"
 	"webster/server/internal/platform/bus"
@@ -262,11 +263,24 @@ func TestSiteGuestbookAndBlocks(t *testing.T) {
 		t.Fatal("owner sees the blocked author's entry")
 	}
 	e2 := a.Post("/v1/guestbooks/"+gid+"/entries", map[string]any{"body": "from A"}).Expect(http.StatusCreated).Map()
-	// Policy (CanViewGuestbookEntry) relates the viewer to the owner and to the author only: a third party still
-	// sees B's entry although the owner blocks B.
+	// ADR-0602 refinement (A10): entries whose author and owner block each other are hidden from third parties and
+	// anonymous visitors too — only A's entry remains visible.
 	c := env.NewUser()
-	if l := items(c.Get("/v1/guestbooks/" + gid + "/entries")); len(l) != 2 {
+	if l := items(c.Get("/v1/guestbooks/" + gid + "/entries")); len(l) != 1 || l[0]["id"] != e2["id"] {
 		t.Fatalf("third party list: %v", l)
+	}
+	if l := items(env.Client().Get("/v1/guestbooks/" + gid + "/entries")); len(l) != 1 || l[0]["id"] != e2["id"] {
+		t.Fatalf("anonymous list: %v", l)
+	}
+	// The entry itself is not readable by third parties (EntryForViewer goes through the same policy).
+	gr, _ := kernel.MustLookup[guestbook.Reader](env.Deps.Registry)
+	if _, err := gr.EntryForViewer(context.Background(), e["id"].(string), c.ID); err == nil {
+		t.Fatal("blocked author's entry readable by a third party")
+	}
+	// After an unblock the entry is visible again.
+	env.Exec(`DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, owner.ID, b.ID)
+	if l := items(c.Get("/v1/guestbooks/" + gid + "/entries")); len(l) != 2 {
+		t.Fatalf("third party list after unblock: %v", l)
 	}
 	// A viewer who blocks the author does not see the author's entries.
 	c2 := env.NewUser()
