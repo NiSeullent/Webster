@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ActivityScreen } from '@/features/library/LibraryScreens';
+import { ActivityScreen } from '@/features/activity/ActivityScreen';
 
 export const metadata: Metadata = { title: 'Activity' };
 

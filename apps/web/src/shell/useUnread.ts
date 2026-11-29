@@ -13,12 +13,17 @@ export function useUnreadNotifications(enabled: boolean): number {
       return;
     }
     let live = true;
-    browserApi()
-      .call('getUnreadNotificationCount')
-      .then((r) => live && setCount(r.count))
-      .catch(() => undefined);
+    const load = () =>
+      browserApi()
+        .call('getUnreadNotificationCount')
+        .then((r) => live && setCount(r.count))
+        .catch(() => undefined);
+    void load();
+    // Mark-read actions on the notifications screen (A06) ask for a refresh.
+    window.addEventListener('webster:notifications-changed', load);
     return () => {
       live = false;
+      window.removeEventListener('webster:notifications-changed', load);
     };
   }, [enabled]);
   useEffect(() => {

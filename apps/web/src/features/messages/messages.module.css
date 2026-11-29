@@ -10,6 +10,20 @@
   font-size: 12px;
   font-weight: 700;
 }
+.rowMeta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--wui-color-text-tertiary);
+}
+.strong {
+  font-weight: 700;
+}
+.muted {
+  color: var(--wui-color-text-tertiary);
+  font-weight: 400;
+}
 .thread {
   display: grid;
   gap: var(--wui-space-sm);
@@ -20,27 +34,204 @@
 .mine,
 .theirs {
   display: grid;
-  max-width: 80%;
+  max-width: 85%;
   gap: 2px;
+  justify-items: start;
 }
 .mine {
   justify-self: end;
   justify-items: end;
 }
+.sender {
+  font-size: 12px;
+  color: var(--wui-color-text-secondary);
+  padding: 0 6px;
+}
+.bubbleRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+}
+.mine .bubbleRow {
+  flex-direction: row-reverse;
+}
 .bubble {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   padding: 10px 14px;
   border-radius: 20px;
   background: var(--wui-color-surface-alt);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.body {
+  white-space: pre-wrap;
 }
 .mine .bubble {
   background: var(--wui-color-accent);
   color: var(--wui-color-on-accent);
 }
+.deleted {
+  opacity: 0.8;
+}
+.system {
+  justify-self: center;
+  padding: 4px 10px;
+  border-radius: var(--wui-radius-full);
+  background: var(--wui-color-surface-alt);
+  color: var(--wui-color-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
 .time {
   color: var(--wui-color-text-tertiary);
   font-size: 11px;
+}
+.seen,
+.typing {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--wui-color-text-tertiary);
+  font-size: 12px;
+  text-align: end;
+}
+.typing {
+  text-align: start;
+  font-style: italic;
+}
+.shareCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: min(240px, 60vw);
+  padding: 8px;
+  border-radius: var(--wui-radius-lg);
+  background: var(--wui-color-bg-elevated);
+  color: var(--wui-color-text);
+  text-decoration: none;
+  border: 1px solid var(--wui-color-border);
+}
+.shareImage,
+.shareImageFallback {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--wui-radius-md);
+  object-fit: cover;
+}
+.shareImageFallback {
+  display: grid;
+  place-items: center;
+  background: var(--wui-color-accent);
+  color: var(--wui-color-on-accent);
+  font-weight: 700;
+  font-size: 20px;
+}
+.shareText {
+  display: grid;
+  min-width: 0;
+}
+.shareKind {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wui-color-text-tertiary);
+}
+.shareTitle {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shareOwner {
+  font-size: 12px;
+  color: var(--wui-color-text-secondary);
+}
+.shareUnavailable {
+  font-size: 13px;
+  color: var(--wui-color-text-secondary);
+}
+.attachments {
+  display: grid;
+  gap: 4px;
+}
+.attachment {
+  display: block;
+  width: min(240px, 60vw);
+}
+.attachment img,
+video.attachment {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  min-height: 80px;
+  object-fit: cover;
+  border-radius: var(--wui-radius-md);
+  background: var(--wui-color-surface-alt);
+}
+.banner {
+  display: grid;
+  gap: var(--wui-space-sm);
+  padding: var(--wui-space-md);
+  border: 1px solid var(--wui-color-border);
+  border-radius: var(--wui-radius-lg);
+  background: var(--wui-color-bg-elevated);
+}
+.banner p {
+  margin: 0;
+}
+.bannerActions {
+  display: flex;
+  gap: var(--wui-space-sm);
+  flex-wrap: wrap;
+}
+.form {
+  display: grid;
+  gap: var(--wui-space-md);
+}
+.inline {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wui-space-sm);
+  flex-wrap: wrap;
+}
+.inline > :first-child {
+  flex: 1 1 180px;
+}
+.requests {
+  display: grid;
+  gap: var(--wui-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.request {
+  display: grid;
+  gap: var(--wui-space-sm);
+  padding: var(--wui-space-sm) var(--wui-space-md);
+  border: 1px solid var(--wui-color-border);
+  border-radius: var(--wui-radius-lg);
+}
+.requestLink {
+  display: flex;
+  align-items: center;
+  gap: var(--wui-space-sm);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+.requestText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.requestPreview {
+  color: var(--wui-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .composer {
   position: sticky;
@@ -54,8 +245,9 @@
   background: var(--wui-color-bg-elevated);
   box-shadow: var(--wui-shadow-sm);
 }
-.composer > :first-child {
+.composer > div {
   flex: 1;
+  min-width: 0;
 }
 .composer textarea {
   min-height: 44px;
