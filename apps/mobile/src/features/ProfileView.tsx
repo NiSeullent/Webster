@@ -1,5 +1,7 @@
 import { View } from 'react-native';
-import { List, QueryState, Text, useTokens } from '@/ui';
+import { router } from 'expo-router';
+import { Button, List, QueryState, Text, useTokens } from '@/ui';
+import { useSession } from '@/lib/session';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { SiteRow } from './SiteRow';
 
@@ -9,6 +11,7 @@ export function ProfileView({ userId }: { userId: string }) {
   const profile = useApiQuery('getUser', { path: { userId } });
   const sites = useCursorList('listUserSites', { path: { userId } });
   const p = profile.data;
+  const { viewer } = useSession();
   return (
     <>
       <QueryState loading={profile.loading} error={profile.error} onRetry={profile.reload} feature="Profiles">
@@ -24,6 +27,12 @@ export function ProfileView({ userId }: { userId: string }) {
             </Text>
             <Text secondary>@{p.handle}</Text>
             {p.bio ? <Text>{p.bio}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Guestbook" icon="guestbook" onPress={() => router.push(`/guestbook/${p.id}`)} />
+              {viewer && viewer.id !== p.id && p.relationship?.can_dm !== false ? (
+                <Button title="Message" icon="message" onPress={() => router.push(`/messages/new?user=${p.id}`)} />
+              ) : null}
+            </View>
             {p.counts ? (
               <Text variant="footnote" secondary>
                 {p.counts.followers} followers · {p.counts.following} following · {p.counts.friends} friends

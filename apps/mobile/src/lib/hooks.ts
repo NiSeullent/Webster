@@ -78,5 +78,15 @@ export function useCursorList<I extends PagedOperationId>(operationId: I, init?:
       .catch(setError)
       .finally(() => setLoadingMore(false));
   }, [cursor, loadingMore, fetchPage]);
-  return { items, error, loading, loadingMore, hasMore: Boolean(cursor), loadMore, reload: useCallback(() => setNonce((n) => n + 1), []) };
+  return {
+    items,
+    error,
+    loading,
+    loadingMore,
+    hasMore: Boolean(cursor),
+    loadMore,
+    reload: useCallback(() => setNonce((n) => n + 1), []),
+    /** Local updates (realtime inserts, optimistic changes). */
+    setItems: useCallback((fn: (items: PageItem<I>[]) => PageItem<I>[]) => setItems(fn), []),
+  };
 }
