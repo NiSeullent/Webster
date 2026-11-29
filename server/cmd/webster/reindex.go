@@ -25,7 +25,9 @@ var candidates = map[string]string{
 }
 
 // reindexAll implements `webster admin reindex`: drop this namespace's search indexes and rebuild every one of them
-// (users, sites, stories, tags, businesses, products, services, listings) from Postgres. Idempotent; safe while
+// (the registered document types: users, sites, stories, tags, businesses, products, services) from Postgres. The
+// "listing" enumerator only takes effect once a module registers a listing document source (today listings are
+// searched in Postgres by the marketplace module, CONFORMANCE.md D8). Idempotent; safe while
 // the server runs (the explore-indexer keeps applying new events meanwhile).
 func reindexAll(ctx context.Context, a *app.App, out io.Writer) error {
 	rx, err := kernel.MustLookup[explore.Reindexer](a.Deps.Registry)
