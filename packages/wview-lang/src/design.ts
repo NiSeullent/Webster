@@ -9,7 +9,7 @@ import type * as A from './ast.js';
 import { DiagnosticBag } from './diagnostics.js';
 import type { Span } from './source.js';
 import { isCatalogFont } from './stdlib.js';
-import { T_BOOL, T_COLOR, T_DURATION, T_FLOAT, T_INT, T_LENGTH, T_SHADOW, T_STRING, T_TEXTSTYLE, T_UNKNOWN, type Type } from './types.js';
+import { T_COLOR, T_DURATION, T_FLOAT, T_INT, T_LENGTH, T_SHADOW, T_STRING, T_TEXTSTYLE, T_UNKNOWN, type Type } from './types.js';
 
 export const BASE_VERSION = '1.0';
 export const CATEGORIES = ['color', 'space', 'radius', 'size', 'font', 'type', 'shadow', 'motion', 'opacity', 'z'] as const;
@@ -1002,4 +1002,3 @@ export function resolveDesign(input: ResolveDesignInput, baseFallback?: Map<stri
   };
 }
 
-export { T_BOOL };

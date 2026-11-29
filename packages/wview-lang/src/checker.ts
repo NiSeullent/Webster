@@ -53,7 +53,9 @@ import { contrastRatio, composite, resolveDesign, type ChainEntry, type Resolved
 import { DiagnosticBag, snippet } from './diagnostics.js';
 import { RESERVED_WORDS, TOKEN_CATEGORY_NAMES } from './lexer.js';
 import { PLATFORM_ACTION_SPECS, SLUG_RE, checkConstActionArg, isPlatformAction } from './platform.js';
+import { parse } from './parser.js';
 import type { LoadedProject, Module } from './project.js';
+import { getStdlib, stdlibGeneration } from './stdlib.js';
 import type { Span } from './source.js';
 import { utf8Length } from './source.js';
 import {
@@ -3371,8 +3373,6 @@ function tokenText(v: WirTokenValue | undefined): string {
 // The resolved base table is used as the fallback for erroneous tokens (design.md D-4.16).
 let baseCache: Map<string, WirTokenValue> | undefined;
 let baseCacheGen = -1;
-import { getStdlib, stdlibGeneration } from './stdlib.js';
-import { parse } from './parser.js';
 function baseTable(): Map<string, WirTokenValue> | undefined {
   if (baseCache && baseCacheGen === stdlibGeneration()) return baseCache;
   const s = getStdlib('@webster/base');
