@@ -21,7 +21,9 @@ func testNotificationSubjects(t *testing.T, w *World) {
 	author := user(t, env.NewUser())
 	fan := user(t, env.NewUser())
 	fan.Put("/v1/users/"+author.ID+"/follow", nil).Expect(http.StatusOK)
-	notes := func(u *testkit.User) string { return string(u.Get("/v1/notifications?limit=50").Expect(http.StatusOK).Body) }
+	notes := func(u *testkit.User) string {
+		return string(u.Get("/v1/notifications?limit=50").Expect(http.StatusOK).Body)
+	}
 
 	for _, change := range []string{"private", "removed"} {
 		title := "Quasar " + change
