@@ -1,0 +1,98 @@
+/** System component name → React Native implementation. Must cover every component of @webster/components (parity test). */
+import type { ComponentType } from 'react';
+import type { NodeProps } from './render.js';
+import { Box, Card, Divider, Grid, Layer, Row, Scroll, Section, Spacer, Stack } from './components/layout.js';
+import { Badge, Heading, IconNode, List, ListItem, Quote, RichText, Stat, Tag, Text, Timeline, TimelineItem } from './components/content.js';
+import { Audio, Avatar, Gallery, Image, QRCode, Video } from './components/media.js';
+import { Accordion, AccordionItem, Button, IconButton, Link, NextHint, PageIndicator, Sheet, Tab, Tabs } from './components/navigation.js';
+import { Checkbox, Form, Option, Select, Slider, TextArea, TextField, Toggle } from './components/input.js';
+import {
+  BookingButton,
+  BuyButton,
+  CommentsWidget,
+  Countdown,
+  EmptyState,
+  FollowButton,
+  GuestbookWidget,
+  PriceTag,
+  ProductCard,
+  ProfileHeader,
+  Progress,
+  ReactionBar,
+  ServiceItem,
+  ShareButton,
+  Skeleton,
+  SocialLinks,
+  StoryRing,
+} from './components/social.js';
+
+export const NATIVE_COMPONENTS: Readonly<Record<string, ComponentType<NodeProps>>> = {
+  Section,
+  Box,
+  Stack,
+  Row,
+  Grid,
+  Layer,
+  Spacer,
+  Divider,
+  Scroll,
+  Card,
+  Text,
+  Heading,
+  RichText,
+  Quote,
+  Stat,
+  List,
+  ListItem,
+  Timeline,
+  TimelineItem,
+  Badge,
+  Tag,
+  Icon: IconNode,
+  Image,
+  Video,
+  Audio,
+  Gallery,
+  Avatar,
+  QRCode,
+  Link,
+  Button,
+  IconButton,
+  Tabs,
+  Tab,
+  Accordion,
+  AccordionItem,
+  Sheet,
+  PageIndicator,
+  NextHint,
+  Form,
+  TextField,
+  TextArea,
+  Toggle,
+  Checkbox,
+  Select,
+  Option,
+  Slider,
+  FollowButton,
+  ShareButton,
+  ReactionBar,
+  GuestbookWidget,
+  CommentsWidget,
+  SocialLinks,
+  ProfileHeader,
+  StoryRing,
+  ProductCard,
+  PriceTag,
+  BuyButton,
+  ServiceItem,
+  BookingButton,
+  Countdown,
+  Progress,
+  Skeleton,
+  EmptyState,
+};
+
+/** Capability check for runtime.md §3.2 step 5 (`createRuntime({ supportsComponent })`). */
+export function nativeSupportsComponent(name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(NATIVE_COMPONENTS, name);
+}

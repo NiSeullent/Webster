@@ -1,0 +1,47 @@
+{
+  "name": "@webster/renderer-native",
+  "version": "1.0.0",
+  "description": "React Native (Expo-compatible) renderer of the Webster system components",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@webster/components": "workspace:*",
+    "@webster/runtime": "workspace:*",
+    "@webster/wir": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-native": ">=0.79.0",
+    "react-native-svg": ">=15.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "19.3.3",
+    "@types/react-test-renderer": "19.3.1",
+    "@webster/renderer-web": "workspace:*",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-svg": "15.16.0",
+    "react-test-renderer": "19.3.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}
