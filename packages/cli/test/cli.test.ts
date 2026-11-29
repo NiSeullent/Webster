@@ -317,6 +317,23 @@ describe('fmt', () => {
     expect(bad.err).toMatch(/error\[WV[12]\d{3}\]/);
     expect(run(['fmt', '--check', '--write']).code).toBe(2);
   });
+
+  it('allows the lowercase design name of the stdlib base module only (G1.2.7a)', () => {
+    const base = readFileSync(join(pkg, '..', 'wview-lang', 'stdlib', 'base.wdesign'), 'utf8');
+    const stdlib = join(work, 'fmt-base', 'packages', 'wview-lang', 'stdlib');
+    mkdirSync(stdlib, { recursive: true });
+    writeFileSync(join(stdlib, 'base.wdesign'), base);
+    const ok = run(['fmt', '--check', join(stdlib, 'base.wdesign')]);
+    expect(ok.err).not.toMatch(/WV2001/);
+    expect(ok.code).toBe(0); // the shipped base module is in canonical form
+    // The same source anywhere else is an ordinary design: lowercase names stay WV2001.
+    const other = join(work, 'fmt-base', 'mine');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'base.wdesign'), base);
+    const bad = run(['fmt', '--check', '--no-color', join(other, 'base.wdesign')]);
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatch(/error\[WV2001\]/);
+  });
 });
 
 describe('self-contained build', () => {

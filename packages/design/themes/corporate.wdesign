@@ -4,12 +4,18 @@ webster 1.0
 // Company pages, services, B2B, finance. Body and display: Inter · Restrained radius, crisp shadows.
 design Corporate extends base {
   color {
-    primary: #0B3D91, onPrimary: #FFFFFF
-    secondary: #334155, onSecondary: #FFFFFF
-    accent: #0F766E, onAccent: #FFFFFF
-    surface: #FFFFFF, onSurface: #0F172A
-    surfaceAlt: #F1F5F9, onSurfaceAlt: #0F172A
-    surfaceRaised: #FFFFFF, onSurfaceRaised: #0F172A
+    primary: #0B3D91
+    onPrimary: #FFFFFF
+    secondary: #334155
+    onSecondary: #FFFFFF
+    accent: #0F766E
+    onAccent: #FFFFFF
+    surface: #FFFFFF
+    onSurface: #0F172A
+    surfaceAlt: #F1F5F9
+    onSurfaceAlt: #0F172A
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #0F172A
     muted: #475569
     outline: #7B8794
     divider: #E2E8F0
@@ -17,29 +23,81 @@ design Corporate extends base {
     focus: #0B4FB8
     shadow: #0F172A1F
   }
-  font { body: "Inter", display: "Inter", mono: "IBM Plex Mono" }
-  type {
-    display: { family: $font.display, size: 48px, weight: 800, line: 1.05, tracking: -0.03em }
-    h1: { family: $font.display, size: 38px, weight: 700, line: 1.1, tracking: -0.025em }
-    h2: { family: $font.display, size: 28px, weight: 700, line: 1.2, tracking: -0.015em }
-    h3: { family: $font.display, size: 22px, weight: 600, line: 1.3, tracking: -0.01em }
-    label: { family: $font.body, size: 14px, weight: 600, line: 1.3, tracking: 0em }
+  font {
+    body: "Inter"
+    display: "Inter"
+    mono: "IBM Plex Mono"
   }
-  radius { xs: 3px, sm: 4px, md: 8px, lg: 12px, xl: 16px }
+  type {
+    display: {
+      family: $font.display,
+      size: 48px,
+      weight: 800,
+      line: 1.05,
+      tracking: -0.03em,
+    }
+    h1: {
+      family: $font.display,
+      size: 38px,
+      weight: 700,
+      line: 1.1,
+      tracking: -0.025em,
+    }
+    h2: {
+      family: $font.display,
+      size: 28px,
+      weight: 700,
+      line: 1.2,
+      tracking: -0.015em,
+    }
+    h3: {
+      family: $font.display,
+      size: 22px,
+      weight: 600,
+      line: 1.3,
+      tracking: -0.01em,
+    }
+    label: {
+      family: $font.body,
+      size: 14px,
+      weight: 600,
+      line: 1.3,
+      tracking: 0em,
+    }
+  }
+  radius {
+    xs: 3px
+    sm: 4px
+    md: 8px
+    lg: 12px
+    xl: 16px
+  }
   shadow {
     sm: { x: 0px, y: 1px, blur: 2px, spread: 0px, color: $color.shadow }
-    card: [{ x: 0px, y: 1px, blur: 3px, spread: 0px, color: $color.shadow }, { x: 0px, y: 8px, blur: 24px, spread: -8px, color: $color.shadow }]
+    card: [
+      { x: 0px, y: 1px, blur: 3px, spread: 0px, color: $color.shadow },
+      { x: 0px, y: 8px, blur: 24px, spread: -8px, color: $color.shadow },
+    ]
   }
-  motion { page: 300ms, base: 200ms }
+  motion {
+    page: 300ms
+    base: 200ms
+  }
 
   mode dark {
     color {
-      primary: #8AB4FF, onPrimary: #04163A
-      secondary: #CBD5E1, onSecondary: #0F172A
-      accent: #5EEAD4, onAccent: #042F2B
-      surface: #0B1220, onSurface: #E8EEF7
-      surfaceAlt: #111A2C, onSurfaceAlt: #E8EEF7
-      surfaceRaised: #18233A, onSurfaceRaised: #E8EEF7
+      primary: #8AB4FF
+      onPrimary: #04163A
+      secondary: #CBD5E1
+      onSecondary: #0F172A
+      accent: #5EEAD4
+      onAccent: #042F2B
+      surface: #0B1220
+      onSurface: #E8EEF7
+      surfaceAlt: #111A2C
+      onSurfaceAlt: #E8EEF7
+      surfaceRaised: #18233A
+      onSurfaceRaised: #E8EEF7
       muted: #A3B1C6
       outline: #66758C
       divider: #233149

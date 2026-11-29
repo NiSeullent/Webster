@@ -60,7 +60,7 @@ func TestPublicAssetsFollowTheOwner(t *testing.T) {
 		owner, blocked, other := env.NewUser(), env.NewUser(), env.NewUser()
 		id := upload(owner)
 		owner.Put("/v1/blocks/"+blocked.ID, nil).Expect(http.StatusNoContent)
-		blocked.Get("/v1/media/" + id).ExpectError(http.StatusNotFound, "not_found")
+		blocked.Get("/v1/media/"+id).ExpectError(http.StatusNotFound, "not_found")
 		other.Get("/v1/media/" + id).Expect(http.StatusOK)
 	})
 }

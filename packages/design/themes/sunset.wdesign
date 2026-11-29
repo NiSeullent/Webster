@@ -4,12 +4,18 @@ webster 1.0
 // Display: Fraunces · Body: Inter · Rounded corners, warm diffuse shadows.
 design Sunset extends base {
   color {
-    primary: #B93E0B, onPrimary: #FFFFFF
-    secondary: #7C2D12, onSecondary: #FFF7ED
-    accent: #BE185D, onAccent: #FFFFFF
-    surface: #FFF8F2, onSurface: #1C1917
-    surfaceAlt: #FDEBDD, onSurfaceAlt: #1C1917
-    surfaceRaised: #FFFFFF, onSurfaceRaised: #1C1917
+    primary: #B93E0B
+    onPrimary: #FFFFFF
+    secondary: #7C2D12
+    onSecondary: #FFF7ED
+    accent: #BE185D
+    onAccent: #FFFFFF
+    surface: #FFF8F2
+    onSurface: #1C1917
+    surfaceAlt: #FDEBDD
+    onSurfaceAlt: #1C1917
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #1C1917
     muted: #6B5A51
     outline: #8F6F61
     divider: #F1D9C8
@@ -17,27 +23,62 @@ design Sunset extends base {
     focus: $color.primary
     shadow: #7C2D1224
   }
-  font { body: "Inter", display: "Fraunces" }
+  font {
+    body: "Inter"
+    display: "Fraunces"
+  }
   type {
-    display: { family: $font.display, size: 54px, weight: 800, line: 1.02, tracking: -0.025em }
-    h1: { family: $font.display, size: 42px, weight: 700, line: 1.08, tracking: -0.02em }
-    h2: { family: $font.display, size: 31px, weight: 700, line: 1.18, tracking: -0.01em }
+    display: {
+      family: $font.display,
+      size: 54px,
+      weight: 800,
+      line: 1.02,
+      tracking: -0.025em,
+    }
+    h1: {
+      family: $font.display,
+      size: 42px,
+      weight: 700,
+      line: 1.08,
+      tracking: -0.02em,
+    }
+    h2: {
+      family: $font.display,
+      size: 31px,
+      weight: 700,
+      line: 1.18,
+      tracking: -0.01em,
+    }
     h3: { family: $font.display, size: 24px, weight: 600, line: 1.25 }
   }
-  radius { sm: 8px, md: 16px, lg: 24px, xl: 32px }
+  radius {
+    sm: 8px
+    md: 16px
+    lg: 24px
+    xl: 32px
+  }
   shadow {
     card: { x: 0px, y: 6px, blur: 24px, spread: -2px, color: $color.shadow }
   }
-  motion { page: 340ms, base: 240ms }
+  motion {
+    page: 340ms
+    base: 240ms
+  }
 
   mode dark {
     color {
-      primary: #FF8A5B, onPrimary: #2A0E02
-      secondary: #FDBA8C, onSecondary: #2A0E02
-      accent: #F472B6, onAccent: #2D0517
-      surface: #1A1210, onSurface: #FBEFE7
-      surfaceAlt: #241917, onSurfaceAlt: #FBEFE7
-      surfaceRaised: #2E2220, onSurfaceRaised: #FBEFE7
+      primary: #FF8A5B
+      onPrimary: #2A0E02
+      secondary: #FDBA8C
+      onSecondary: #2A0E02
+      accent: #F472B6
+      onAccent: #2D0517
+      surface: #1A1210
+      onSurface: #FBEFE7
+      surfaceAlt: #241917
+      onSurfaceAlt: #FBEFE7
+      surfaceRaised: #2E2220
+      onSurfaceRaised: #FBEFE7
       muted: #C4ABA0
       outline: #8C6F63
       divider: #3A2B27

@@ -4,12 +4,18 @@ webster 1.0
 // Long reads, essays, magazines. Display: Playfair Display · Body: Source Serif 4 · Square corners, no shadows.
 design Ink extends base {
   color {
-    primary: #111111, onPrimary: #FAFAF7
-    secondary: #3D3D3A, onSecondary: #FAFAF7
-    accent: #B3261E, onAccent: #FFFFFF
-    surface: #FAFAF7, onSurface: #111111
-    surfaceAlt: #F0EFEA, onSurfaceAlt: #111111
-    surfaceRaised: #FFFFFF, onSurfaceRaised: #111111
+    primary: #111111
+    onPrimary: #FAFAF7
+    secondary: #3D3D3A
+    onSecondary: #FAFAF7
+    accent: #B3261E
+    onAccent: #FFFFFF
+    surface: #FAFAF7
+    onSurface: #111111
+    surfaceAlt: #F0EFEA
+    onSurfaceAlt: #111111
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #111111
     muted: #55554F
     outline: #77776F
     divider: #DAD9D2
@@ -17,32 +23,89 @@ design Ink extends base {
     focus: #111111
     shadow: #00000014
   }
-  font { body: "Source Serif 4", display: "Playfair Display", mono: "IBM Plex Mono" }
+  font {
+    body: "Source Serif 4"
+    display: "Playfair Display"
+    mono: "IBM Plex Mono"
+  }
   type {
-    display: { family: $font.display, size: 56px, weight: 900, line: 1.0, tracking: -0.02em }
-    h1: { family: $font.display, size: 44px, weight: 800, line: 1.05, tracking: -0.015em }
+    display: {
+      family: $font.display,
+      size: 56px,
+      weight: 900,
+      line: 1.0,
+      tracking: -0.02em,
+    }
+    h1: {
+      family: $font.display,
+      size: 44px,
+      weight: 800,
+      line: 1.05,
+      tracking: -0.015em,
+    }
     h2: { family: $font.display, size: 32px, weight: 700, line: 1.15 }
     h3: { family: $font.display, size: 25px, weight: 700, line: 1.2 }
     h4: { family: $font.body, size: 20px, weight: 700, line: 1.3 }
-    lead: { family: $font.body, size: 20px, weight: 400, line: 1.55, italic: true }
+    lead: {
+      family: $font.body,
+      size: 20px,
+      weight: 400,
+      line: 1.55,
+      italic: true,
+    }
     body: { family: $font.body, size: 18px, weight: 400, line: 1.65 }
     bodySm: { family: $font.body, size: 15px, weight: 400, line: 1.5 }
-    label: { family: $font.body, size: 13px, weight: 700, line: 1.3, tracking: 0.08em }
-    caption: { family: $font.body, size: 13px, weight: 400, line: 1.4, italic: true }
+    label: {
+      family: $font.body,
+      size: 13px,
+      weight: 700,
+      line: 1.3,
+      tracking: 0.08em,
+    }
+    caption: {
+      family: $font.body,
+      size: 13px,
+      weight: 400,
+      line: 1.4,
+      italic: true,
+    }
   }
-  radius { xs: 0px, sm: 0px, md: 0px, lg: 0px, xl: 0px }
-  shadow { sm: none, card: none, lg: none }
-  space { gutter: 24px, section: 56px }
-  motion { page: 300ms, fast: 100ms, base: 180ms }
+  radius {
+    xs: 0px
+    sm: 0px
+    md: 0px
+    lg: 0px
+    xl: 0px
+  }
+  shadow {
+    sm: none
+    card: none
+    lg: none
+  }
+  space {
+    gutter: 24px
+    section: 56px
+  }
+  motion {
+    page: 300ms
+    fast: 100ms
+    base: 180ms
+  }
 
   mode dark {
     color {
-      primary: #F2F1EC, onPrimary: #111111
-      secondary: #C9C8C1, onSecondary: #111111
-      accent: #FF8A7F, onAccent: #2B0603
-      surface: #121211, onSurface: #F2F1EC
-      surfaceAlt: #1A1A18, onSurfaceAlt: #F2F1EC
-      surfaceRaised: #222220, onSurfaceRaised: #F2F1EC
+      primary: #F2F1EC
+      onPrimary: #111111
+      secondary: #C9C8C1
+      onSecondary: #111111
+      accent: #FF8A7F
+      onAccent: #2B0603
+      surface: #121211
+      onSurface: #F2F1EC
+      surfaceAlt: #1A1A18
+      onSurfaceAlt: #F2F1EC
+      surfaceRaised: #222220
+      onSurfaceRaised: #F2F1EC
       muted: #ABAAA2
       outline: #7A7972
       divider: #2E2E2B

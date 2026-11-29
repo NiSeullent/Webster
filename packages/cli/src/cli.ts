@@ -3,7 +3,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { isSystemComponent } from '@webster/components';
 import { BundleError, decodeBundle, type BundleManifest, type Diagnostic, type WirDocument } from '@webster/wir';
 import {
@@ -226,6 +226,17 @@ function check(argv: readonly string[], io: Io): ExitCode {
 // fmt
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * The stdlib base design is the one module whose design is named in lowercase (`design base`, design.md §4); the
+ * parser accepts that only when told so. The CLI tells it for `packages/wview-lang/stdlib/base.wdesign` alone, so
+ * `wv fmt` can format the shipped base module while every other `.wdesign` keeps the uppercase rule (WV2001).
+ */
+export function isStdlibBaseModule(path: string): boolean {
+  return resolve(path).replace(/\\/g, '/').endsWith('/wview-lang/stdlib/base.wdesign');
+}
+
+const formatOptions = (path: string) => (isStdlibBaseModule(path) ? { allowLowercaseDesign: true } : {});
+
 async function fmt(argv: readonly string[], io: Io): Promise<ExitCode> {
   const p = parseArgs(argv, { bool: ['check', 'write', 'stdin'], value: ['path'] });
   if (helpOnly(p, io)) return EXIT.ok;
@@ -235,7 +246,7 @@ async function fmt(argv: readonly string[], io: Io): Promise<ExitCode> {
     if (p.positional.length || has(p, 'check') || has(p, 'write')) throw new UsageError('--stdin takes no paths, --check or --write');
     const src = await io.readStdin();
     const path = str(p, 'path') ?? 'main.wview';
-    const r = format(src, path);
+    const r = format(src, path, formatOptions(path));
     if (!r.ok) {
       printDiagnostics(io, r.diagnostics, { [path]: src }, '', color);
       return EXIT.diagnostics;
@@ -252,7 +263,7 @@ async function fmt(argv: readonly string[], io: Io): Promise<ExitCode> {
   let changed = 0;
   for (const f of files) {
     const src = readFileSync(f, 'utf8');
-    const r = format(src, f);
+    const r = format(src, f, formatOptions(f));
     if (!r.ok) {
       failed = true;
       printDiagnostics(io, r.diagnostics.map((d) => ({ ...d, file: f })), { [f]: src }, '', color);
