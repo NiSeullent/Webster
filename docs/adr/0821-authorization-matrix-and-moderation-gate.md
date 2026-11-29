@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-29
 - Scope: integration backlog item 20, first half (authorization and non-public data leakage)
+- Amended by: ADR-0822 (the engine resolves story-kind SiteRefs; Explore listing, commerce and install paths;
+  public media redirects)
 
 ## Context
 

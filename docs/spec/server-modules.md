@@ -378,7 +378,7 @@ type Writer interface {
 package stories
 
 type Reader interface {
-    Get(ctx context.Context, id types.StoryID) (Story, error)       // implements policy.StorySource
+    Get(ctx context.Context, id types.StoryID) (Story, error)       // implements policy.StorySource (StoriesBySite, ADR-0822)
     BySite(ctx context.Context, siteID types.SiteID) (Story, bool, error)
     ActiveOwners(ctx context.Context, ownerIDs []types.UserID) (map[types.UserID]RingInfo, error)
 }
@@ -751,6 +751,8 @@ type SiteRef struct {
     Removed          bool
     Deleted          bool
     StoryExpired     bool // set for story-backed sites past expires_at
+    StoryID          string // story-backed sites: the story's own flags gate the site (ADR-0821); when a caller leaves it
+                            // empty the engine resolves StoryID/StoryExpired/deletion through policy.StorySource (ADR-0822)
 }
 type TargetRef struct {
     Site SiteRef
@@ -810,6 +812,9 @@ type Policy interface {
     // except for the owner. HiddenContent is the batch form (id → owner).
     CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error)
     HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error)
+    // Listing form for contents without a SiteRef (business, product, service, listing; ADR-0822): HiddenContent plus,
+    // on Feed and Explore (search, marketplace browse), `limited_reach` for everyone (D-5.6).
+    UnlistedContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string, surface Surface) (map[string]bool, error)
 
     CanTransact(ctx context.Context, v types.Viewer, sellerID string) (Decision, error) // cart, checkout, booking, inquiry
     CanAdmin(ctx context.Context, v types.Viewer, role string) (Decision, error)          // "moderator" | "admin"
