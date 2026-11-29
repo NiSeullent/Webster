@@ -13,6 +13,7 @@ import (
 	"webster/server/internal/platform/types"
 	"webster/server/internal/policy"
 	"webster/server/internal/privacy"
+	"webster/server/internal/social"
 	"webster/server/internal/users"
 )
 
@@ -39,6 +40,8 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	m := &Module{d: d, log: d.Logger("dm")}
 	kernel.Provide[Reader](d.Registry, "dm", m)
 	kernel.Provide[policy.MessageAssetSource](d.Registry, "dm", m)
+	// The DM side of a block runs inside social's block transaction (data-model.md §4.2).
+	kernel.Provide[social.BlockListener](d.Registry, "dm", m)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "messages", F: m.exportUser})
 	// Replaces the bootstrap eraser of the same name (data-model.md §8 step 5).
 	d.Hooks.AddEraser(pdata.EraserFunc{N: "dm.conversations", F: m.eraseUser})
