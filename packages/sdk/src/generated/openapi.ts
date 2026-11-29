@@ -4143,6 +4143,8 @@ export interface components {
              * @description https://<host>/s/<siteId>/<slug>
              */
             url: string;
+            /** @description Present (true) only for the site owner, on a page that moderation removed or hid from everyone else (it is absent from their page list and bundle). */
+            moderated?: boolean;
         };
         BundleRef: {
             build_id: components["schemas"]["BuildId"];

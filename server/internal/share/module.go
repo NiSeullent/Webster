@@ -42,6 +42,8 @@ type Module struct {
 	targets map[string]TargetResolver
 	meta    *lru[buildMeta] // per build id (immutable): theme colour, site description
 	cards   *lru[cardImage] // generated OG card PNGs by path
+	// filtered holds derived bundles without moderated pages, per build and page set (moderated.go).
+	filtered *lru[filteredBundle]
 }
 
 var (
@@ -52,7 +54,7 @@ var (
 // New constructs the module and provides Links and TargetRegistry.
 func New(d *kernel.Deps) (kernel.Module, error) {
 	m := &Module{d: d, log: d.Logger("share"), targets: map[string]TargetResolver{},
-		meta: newLRU[buildMeta](1024), cards: newLRU[cardImage](256)}
+		meta: newLRU[buildMeta](1024), cards: newLRU[cardImage](256), filtered: newLRU[filteredBundle](64)}
 	kernel.Provide[Links](d.Registry, "share", m)
 	kernel.Provide[TargetRegistry](d.Registry, "share", m)
 	kernel.Provide[dm.ShareTargets](d.Registry, "share", m) // replaces the bootstrap default (dmtargets.go)

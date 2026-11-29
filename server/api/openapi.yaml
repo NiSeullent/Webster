@@ -9230,6 +9230,10 @@ components:
           type: string
           format: uri
           description: https://<host>/s/<siteId>/<slug>
+        moderated:
+          type: boolean
+          description: Present (true) only for the site owner, on a page that moderation removed or hid from everyone
+            else (it is absent from their page list and bundle).
       required:
       - id
       - key

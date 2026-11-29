@@ -2,6 +2,7 @@ package share
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -35,6 +36,8 @@ type sitePage struct {
 	Position int    `json:"position"`
 	Hidden   bool   `json:"hidden"`
 	URL      string `json:"url"`
+	// Moderated is set (true) for the owner only, on a page moderation removed or hid from everyone else.
+	Moderated *bool `json:"moderated,omitempty"`
 }
 
 type storyRef struct {
@@ -278,13 +281,25 @@ func (m *Module) guestbookOf(ctx context.Context, s sites.Site) (policy.Guestboo
 
 func (m *Module) renderPublicSite(ctx context.Context, v types.Viewer, vs viewable) (publicSite, error) {
 	s := vs.Site
-	pages, err := m.pagesOf(ctx, s.ID)
+	pv, err := m.pagesFor(ctx, v, s.ID, s.OwnerID)
 	if err != nil {
 		return publicSite{}, err
 	}
-	build, _, err := m.bundleRefOf(ctx, s.ID, s.PublishedBuildID)
+	pages := pv.pages
+	build, b, err := m.bundleRefOf(ctx, s.ID, s.PublishedBuildID)
 	if err != nil {
 		return publicSite{}, err
+	}
+	if len(pv.removed) > 0 {
+		// Non-owners get the derived bundle without the moderated pages (moderated.go).
+		f, err := m.bundleWithout(ctx, b, pv.removed)
+		if errors.Is(err, errAllPagesRemoved) {
+			return publicSite{}, httpx.ErrNotFound()
+		}
+		if err != nil {
+			return publicSite{}, err
+		}
+		build.Integrity, build.Bytes = f.contentHash, len(f.data)
 	}
 	owners, err := m.users.SummaryDTOs(ctx, []string{s.OwnerID}, v)
 	if err != nil {
@@ -416,13 +431,13 @@ func (m *Module) listSitePages(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	pages, err := m.pagesOf(ctx, vs.Site.ID)
+	pv, err := m.pagesFor(ctx, httpx.ViewerFrom(r), vs.Site.ID, vs.Site.OwnerID)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	httpx.JSON(w, http.StatusOK, map[string]any{"items": pages})
+	httpx.JSON(w, http.StatusOK, map[string]any{"items": pv.pages})
 }
 
 // getSiteBundle streams the .wvb of the current published build (or the site's story build) after CanViewSite.
@@ -432,7 +447,8 @@ func (m *Module) listSitePages(w http.ResponseWriter, r *http.Request) {
 // store it.
 func (m *Module) getSiteBundle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	vs, err := m.loadViewable(ctx, httpx.ViewerFrom(r), httpx.PathParam(r, "siteId"))
+	v := httpx.ViewerFrom(r)
+	vs, err := m.loadViewable(ctx, v, httpx.PathParam(r, "siteId"))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -448,13 +464,45 @@ func (m *Module) getSiteBundle(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	// Moderated pages: non-owners get the derived bundle, and no response of this URL may reach a shared cache
+	// while the owner's and everyone else's bytes differ.
+	var derived *filteredBundle
+	moderated := false
+	if buildID == vs.Site.PublishedBuildID {
+		pv, err := m.pagesFor(ctx, v, vs.Site.ID, vs.Site.OwnerID)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		mod, err := m.moderatedPages(ctx, vs.Site.ID, vs.Site.OwnerID)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		moderated = len(mod) > 0
+		if len(pv.removed) > 0 {
+			f, err := m.bundleWithout(ctx, b, pv.removed)
+			if errors.Is(err, errAllPagesRemoved) {
+				httpx.WriteError(w, r, httpx.ErrNotFound())
+				return
+			}
+			if err != nil {
+				httpx.WriteError(w, r, httpx.ErrUnavailable("").WithCause(err))
+				return
+			}
+			derived = &f
+		}
+	}
 	h := w.Header()
 	etag := ""
-	if b.BundleSHA256 != nil {
+	if derived != nil {
+		etag = strconv.Quote(derived.sha256)
+		h.Set("ETag", etag)
+	} else if b.BundleSHA256 != nil {
 		etag = strconv.Quote(*b.BundleSHA256)
 		h.Set("ETag", etag)
 	}
-	if m.sharedCacheable(ctx, vs) {
+	if !moderated && m.sharedCacheable(ctx, vs) {
 		h.Set("Cache-Control", "public, max-age="+strconv.Itoa(PublicBundleMaxAge))
 	} else {
 		h.Set("Cache-Control", "private, no-cache")
@@ -462,6 +510,13 @@ func (m *Module) getSiteBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	if etag != "" && r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	if derived != nil {
+		h.Set("Content-Type", compile.BundleContentType)
+		h.Set("Content-Length", strconv.Itoa(len(derived.data)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(derived.data)
 		return
 	}
 	rc, err := m.builds.OpenBundle(ctx, b)
