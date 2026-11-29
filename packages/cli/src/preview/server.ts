@@ -11,7 +11,7 @@
  * The server listens on 127.0.0.1 by default and never writes to the project.
  */
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProject } from '@webster/wview-lang';
@@ -157,6 +157,9 @@ export async function startPreview(opts: PreviewOptions): Promise<PreviewServer>
     return send(res, 404, 'text/plain', 'not found');
   };
 
+  // node:http is imported lazily: loading it initialises Node's fetch/undici, which needs WebAssembly — unavailable
+  // under the compile sandbox's --jitless (ADR-0651), and wv.mjs must stay loadable there.
+  const { createServer } = await import('node:http');
   const server = createServer(handler);
   await new Promise<void>((ok, fail) => {
     server.once('error', fail);

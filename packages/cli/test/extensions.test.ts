@@ -69,6 +69,20 @@ afterAll(() => {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+describe('sandbox compatibility', () => {
+  it('wv.mjs still loads and compiles under the sandbox flags (--jitless: no WebAssembly, so no node:http/fetch at load)', () => {
+    const r = spawnSync(process.execPath, ['--jitless', '--disallow-code-generation-from-strings', wv, 'compile', '--stdin-json', '--json', '--out', join(work, 'jitless.wvb')], {
+      cwd: work,
+      input: JSON.stringify({ files: { 'main.wview': SITE } }),
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '' },
+    });
+    expect(r.stderr).not.toContain('WebAssembly');
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout).ok).toBe(true);
+  });
+});
+
 function startPreview(dir: string): Promise<{ proc: ChildProcess; url: string }> {
   const proc = spawn(process.execPath, [wv, 'preview', dir, '--port', '0'], { cwd: work, env: env() });
   return new Promise((resolve, reject) => {

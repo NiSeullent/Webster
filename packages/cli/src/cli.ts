@@ -23,7 +23,7 @@ import { formatDiagnostic, hasErrors, joinPath, summarize } from './diagfmt.js';
 import { expandSourceFiles, loadTarget, selectEntry, UsageError, type LoadedDir } from './project.js';
 import { registerOfficialStdlib } from './stdlib.js';
 import { TEMPLATES } from './templates.generated.js';
-import { client, confirmTty, describeError, normalizeServer, readCredentials, readLink, removeCredentials, syncFiles, writeCredentials, writeLink, type SiteKind, type Visibility } from './remote.js';
+import type { SiteKind, Visibility } from './remote.js';
 
 export const CLI_VERSION = '1.0.0';
 
@@ -121,7 +121,7 @@ export async function main(argv: readonly string[], io: Io = processIo()): Promi
       case 'login':
         return await login(rest, io);
       case 'logout':
-        return logout(rest, io);
+        return await logout(rest, io);
       case 'publish':
         return await publish(rest, io);
       default:
@@ -611,6 +611,9 @@ async function lsp(argv: readonly string[], io: Io): Promise<ExitCode> {
 async function login(argv: readonly string[], io: Io): Promise<ExitCode> {
   const p = parseArgs(argv, { bool: ['password-stdin', 'json'], value: ['server', 'login', 'token'] });
   if (helpOnly(p, io)) return EXIT.ok;
+  // Loaded lazily: the SDK touches Node's fetch/undici, which needs WebAssembly — unavailable under the compile
+  // sandbox's --jitless (ADR-0651). Commands the sandbox runs must never load it.
+  const { client, describeError, normalizeServer, writeCredentials } = await import('./remote.js');
   const server = normalizeServer(str(p, 'server') ?? process.env.WEBSTER_SERVER ?? 'http://localhost:18000');
   let token = str(p, 'token');
   let user: { id: string; handle: string };
@@ -639,9 +642,10 @@ async function login(argv: readonly string[], io: Io): Promise<ExitCode> {
   return EXIT.ok;
 }
 
-function logout(argv: readonly string[], io: Io): ExitCode {
+async function logout(argv: readonly string[], io: Io): Promise<ExitCode> {
   const p = parseArgs(argv, {});
   if (helpOnly(p, io)) return EXIT.ok;
+  const { removeCredentials } = await import('./remote.js');
   io.out(removeCredentials() ? 'logged out\n' : 'not logged in\n');
   return EXIT.ok;
 }
@@ -652,6 +656,7 @@ const KINDS = ['profile', 'story', 'portfolio', 'business', 'page'] as const;
 async function publish(argv: readonly string[], io: Io): Promise<ExitCode> {
   const p = parseArgs(argv, { bool: ['confirm', 'create', 'json'], value: ['site', 'title', 'message', 'visibility', 'server', 'entry'] });
   if (helpOnly(p, io)) return EXIT.ok;
+  const { client, confirmTty, describeError, normalizeServer, readCredentials, readLink, syncFiles, writeLink } = await import('./remote.js');
   if (p.positional.length > 1) throw new UsageError('usage: wv publish [dir]');
   const dir = p.positional[0] ?? '.';
   const visibility = str(p, 'visibility') as Visibility | undefined;
