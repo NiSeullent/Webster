@@ -36,7 +36,9 @@
 .metaLink {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
+  min-width: 44px;
   text-decoration: underline;
 }
 .counts {
