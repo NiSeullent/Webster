@@ -105,6 +105,10 @@ func (m *Module) listProducts(w http.ResponseWriter, r *http.Request) {
 		last := list[len(list)-1]
 		next = httpx.EncodeCursor("listProducts", posKey{P: last.Position, ID: last.ID})
 	}
+	if list, err = keepUnflagged(ctx, m, v, "product", b.OwnerID, list, func(p Product) string { return p.ID }); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	dtos, err := m.productDTOs(ctx, v, list)
 	if err != nil {
 		httpx.WriteError(w, r, err)
@@ -279,7 +283,7 @@ func (m *Module) visibleProduct(ctx context.Context, v types.Viewer, id string) 
 	if b.OwnerID != v.UserID && p.Status != "active" {
 		return p, b, httpx.ErrNotFound()
 	}
-	return p, b, nil
+	return p, b, m.flagGate(ctx, v, "product", p.ID, b.OwnerID)
 }
 
 func (m *Module) getProduct(w http.ResponseWriter, r *http.Request) {
@@ -414,6 +418,10 @@ func (m *Module) listServices(w http.ResponseWriter, r *http.Request) {
 		last := list[len(list)-1]
 		next = httpx.EncodeCursor("listServices", posKey{P: last.Position, ID: last.ID})
 	}
+	if list, err = keepUnflagged(ctx, m, v, "service", b.OwnerID, list, func(s Service) string { return s.ID }); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	dtos, err := m.serviceDTOs(ctx, v, list)
 	if err != nil {
 		httpx.WriteError(w, r, err)
@@ -537,7 +545,7 @@ func (m *Module) visibleService(ctx context.Context, v types.Viewer, id string) 
 	if b.OwnerID != v.UserID && s.Status != "active" {
 		return s, b, httpx.ErrNotFound()
 	}
-	return s, b, nil
+	return s, b, m.flagGate(ctx, v, "service", s.ID, b.OwnerID)
 }
 
 func (m *Module) getService(w http.ResponseWriter, r *http.Request) {

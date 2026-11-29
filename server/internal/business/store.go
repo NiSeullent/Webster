@@ -176,7 +176,31 @@ func (m *Module) visibleBusiness(ctx context.Context, v types.Viewer, id string)
 	if b.Status == "closed" {
 		return b, httpx.ErrNotFound()
 	}
+	if err := m.flagGate(ctx, v, "business", b.ID, b.OwnerID); err != nil {
+		return b, err
+	}
 	return b, nil
+}
+
+// flagGate applies the moderation gate (policy.CanViewContent: `removed`/`hidden` ⇒ not found except for the owner).
+func (m *Module) flagGate(ctx context.Context, v types.Viewer, targetType, id, ownerID string) error {
+	d, err := m.d.Policy.CanViewContent(ctx, v, targetType, id, ownerID)
+	if err != nil {
+		return err
+	}
+	if !d.Allowed {
+		return httpx.ErrNotFound()
+	}
+	return nil
+}
+
+// dropFlagged removes the ids the viewer may not see because of a moderation flag (batch form of flagGate).
+func (m *Module) dropFlagged(ctx context.Context, v types.Viewer, targetType, ownerID string, idList []string) (map[string]bool, error) {
+	owners := make(map[string]string, len(idList))
+	for _, id := range idList {
+		owners[id] = ownerID
+	}
+	return m.d.Policy.HiddenContent(ctx, v, targetType, owners)
 }
 
 func (m *Module) ownerVisible(ctx context.Context, v types.Viewer, ownerID string) error {
@@ -216,4 +240,23 @@ func (m *Module) viaSiteGate(ctx context.Context, viaSiteID *string, businessOwn
 		return httpx.ErrForbidden("This item does not belong to the business of this site's owner.")
 	}
 	return nil
+}
+
+// keepUnflagged filters a page of catalog rows through dropFlagged (order preserved).
+func keepUnflagged[T any](ctx context.Context, m *Module, v types.Viewer, targetType, ownerID string, list []T, id func(T) string) ([]T, error) {
+	idList := make([]string, 0, len(list))
+	for _, x := range list {
+		idList = append(idList, id(x))
+	}
+	hidden, err := m.dropFlagged(ctx, v, targetType, ownerID, idList)
+	if err != nil || len(hidden) == 0 {
+		return list, err
+	}
+	out := list[:0:0]
+	for _, x := range list {
+		if !hidden[id(x)] {
+			out = append(out, x)
+		}
+	}
+	return out, nil
 }

@@ -285,6 +285,12 @@ func (m *Module) visibleListing(ctx context.Context, v types.Viewer, id string) 
 	if acc == policy.ProfileNone {
 		return l, httpx.ErrNotFound()
 	}
+	// Moderation gate (`remove_content` / `hide_content` on a listing): not found for everyone but the seller.
+	if d, err := m.d.Policy.CanViewContent(ctx, v, "listing", l.ID, l.SellerID); err != nil {
+		return l, err
+	} else if !d.Allowed {
+		return l, httpx.ErrNotFound()
+	}
 	switch l.Status {
 	case "published", "unlisted":
 		return l, nil
@@ -362,7 +368,17 @@ func (m *Module) browseListings(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	// Listings of sellers the viewer cannot see (blocks, inactive accounts) are skipped (policy.CanViewProfile).
+	// Listings of sellers the viewer cannot see (blocks, inactive accounts) are skipped (policy.CanViewProfile), and so
+	// are listings flagged by moderation (policy.HiddenContent).
+	sellers := make(map[string]string, len(all))
+	for _, l := range all {
+		sellers[l.ID] = l.SellerID
+	}
+	flagged, err := m.d.Policy.HiddenContent(ctx, v, "listing", sellers)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	var list []Listing
 	consumed := 0
 	for _, l := range all {
@@ -370,6 +386,9 @@ func (m *Module) browseListings(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		consumed++
+		if flagged[l.ID] {
+			continue
+		}
 		acc, err := m.d.Policy.CanViewProfile(ctx, v, l.SellerID)
 		if err != nil {
 			httpx.WriteError(w, r, err)
