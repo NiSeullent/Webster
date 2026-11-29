@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RealtimeProvider } from '@/lib/realtime';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ShareSheetProvider } from '@/player/ShareSheet';
+import { UnreadProvider } from '@/lib/unread';
 import { useTokens } from '@/ui';
 
 function RootStack() {
@@ -73,9 +74,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <RealtimeProvider>
-          <ShareSheetProvider>
-            <RootStack />
-          </ShareSheetProvider>
+          <UnreadProvider>
+            <ShareSheetProvider>
+              <RootStack />
+            </ShareSheetProvider>
+          </UnreadProvider>
         </RealtimeProvider>
       </SessionProvider>
     </SafeAreaProvider>

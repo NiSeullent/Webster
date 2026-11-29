@@ -6,6 +6,7 @@ import { Button, List, ListRow, QueryState, Screen, useTokens } from '@/ui';
 import { api } from '@/lib/api';
 import { useCursorList } from '@/lib/hooks';
 import { useRealtime } from '@/lib/realtime';
+import { refreshUnread } from '@/lib/unread';
 
 type Notification = Schema<'Notification'>;
 
@@ -61,6 +62,7 @@ export default function NotificationsScreen() {
         disabled={unread === 0}
         onPress={async () => {
           await api.call('markAllNotificationsRead', { body: {} }).catch(() => undefined);
+          refreshUnread();
           setItems((xs) => xs.map((x) => ({ ...x, read_at: x.read_at ?? new Date().toISOString() })));
         }}
       />
@@ -76,7 +78,7 @@ export default function NotificationsScreen() {
               onPress={() => {
                 if (!n.read_at) {
                   setItems((xs) => xs.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)));
-                  api.call('markNotificationRead', { path: { notificationId: n.id } }).catch(() => undefined);
+                  api.call('markNotificationRead', { path: { notificationId: n.id } }).then(refreshUnread, () => undefined);
                 }
                 const to = target(n);
                 if (to) router.push(to as never);

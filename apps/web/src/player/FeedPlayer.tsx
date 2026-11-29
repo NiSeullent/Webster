@@ -10,7 +10,7 @@
  * The action column (follow, react, comment, share, bookmark) uses the current site's PlatformHost (platform
  * actions → SDK), as a 56 px site bar over the canvas bottom on compact stages and beside the column otherwise.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isApiError } from '@webster/sdk';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
 import { ViewportHost, type EngineSite, type NextSiteResult, type PageChangeInfo, type PageKeyRef, type PrevSiteResult, type ViewportHandle } from '@webster/viewport/web';
@@ -317,6 +317,13 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
   const [bookmarked, setBookmarked] = useState(site.viewer?.bookmarked ?? false);
   const [busy, setBusy] = useState<string | null>(null);
   const isOwner = site.viewer?.is_owner ?? false;
+  // Counts from the site's SocialSource (engage reaction summary, site stats), refreshed after social actions.
+  const social = useSyncExternalStore(
+    (l) => session.social.subscribe?.(l) ?? (() => {}),
+    () => session.social.get(),
+    () => session.social.get(),
+  );
+  const counts: Record<string, number | undefined> = { react: social.reactions?.like, comment: social.commentCount };
   const run = async (name: string, fn: () => Promise<{ ok: boolean; code?: string; message?: string } & Record<string, unknown>>) => {
     setBusy(name);
     try {
@@ -404,6 +411,11 @@ function ActionColumn({ session, column, onChange, toast }: { session: SiteSessi
             onClick={a.onClick}
           >
             <Icon name={a.icon} size={20} />
+            {typeof counts[a.id] === 'number' && counts[a.id]! > 0 && (
+              <span className={s.actionCount} data-testid={`feed-count-${a.id}`}>
+                {counts[a.id]}
+              </span>
+            )}
             {column && <span className={s.actionLabel}>{a.label}</span>}
           </button>
         ))}
