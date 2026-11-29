@@ -71,7 +71,7 @@ export function AddToCollectionSheet({ open, onClose, target }: { open: boolean;
         <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Collections" skeletonRows={2} empty={list.items.length === 0} emptyState={{ icon: 'collection', title: 'No collections yet' }}>
           <List label="Your collections">
             {list.items.map((c) => (
-              <ListRow key={c.id} icon="collection" title={c.title} subtitle={`${compact(c.item_count)} items · ${c.visibility}`} onClick={() => void add(c)} trailing={busy === c.id ? '…' : undefined} />
+              <ListRow key={c.id} icon="collection" title={c.title} subtitle={`${compact(c.item_count)} ${c.item_count === 1 ? 'item' : 'items'} · ${c.visibility}`} onClick={() => void add(c)} trailing={busy === c.id ? '…' : undefined} />
             ))}
           </List>
           <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onClick={list.loadMore} />

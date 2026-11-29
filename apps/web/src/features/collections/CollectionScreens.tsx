@@ -103,7 +103,7 @@ export function CollectionsScreen() {
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Collections" empty={list.items.length === 0} emptyState={{ icon: 'collection', title: 'No collections yet', description: 'Create one, or add sites from a card.' }}>
         <List label="Collections">
           {list.items.map((c) => (
-            <ListRow key={c.id} href={`/collections/${c.id}`} icon="collection" title={c.title} subtitle={`${compact(c.item_count)} items · ${VISIBILITY.find((v) => v.value === c.visibility)?.label ?? c.visibility}`} />
+            <ListRow key={c.id} href={`/collections/${c.id}`} icon="collection" title={c.title} subtitle={`${compact(c.item_count)} ${c.item_count === 1 ? 'item' : 'items'} · ${VISIBILITY.find((v) => v.value === c.visibility)?.label ?? c.visibility}`} />
           ))}
         </List>
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onClick={list.loadMore} />
@@ -151,7 +151,7 @@ export function CollectionScreen({ collectionId }: { collectionId: string }) {
     <Screen>
       <PageHeader
         title={c?.title ?? 'Collection'}
-        subtitle={c ? `${c.description ? `${c.description} · ` : ''}by @${c.owner.handle} · ${compact(c.item_count)} items` : undefined}
+        subtitle={c ? `${c.description ? `${c.description} · ` : ''}by @${c.owner.handle} · ${compact(c.item_count)} ${c.item_count === 1 ? 'item' : 'items'}` : undefined}
         backHref={mine ? '/collections' : undefined}
         actions={
           mine ? (
