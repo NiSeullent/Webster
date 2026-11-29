@@ -563,11 +563,19 @@ func TestVariants(t *testing.T) {
 	if l, _ := get(owner, "w=4096"); locationKey(t, l) != locationKey(t, orig) {
 		t.Error("w=4096 of a 1200 px image must deliver the original (no upscaling)")
 	}
-	// Explicit format.
+	// Explicit format. A PNG is never rendered from an opaque JPEG (several times larger, no better; ADR-0848): the
+	// first pass asserted image/png here, which let anonymous callers store 26 MB PNGs of photos.
 	l, _ = get(owner, "w=240&format=png")
 	body, hdr = fetchResp(t, l)
-	if _, err := png.Decode(bytes.NewReader(body)); err != nil || hdr.Get("Content-Type") != "image/png" {
-		t.Fatalf("format=png: %v %s", err, hdr.Get("Content-Type"))
+	if _, err := jpeg.Decode(bytes.NewReader(body)); err != nil || hdr.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("format=png of a JPEG: %v %s", err, hdr.Get("Content-Type"))
+	}
+	pngSrc := owner.Upload("/v1/media", map[string]string{"purpose": "cover"}, "p.png", encPNG(solid(600, 400, color.RGBA{G: 255, A: 255}))).
+		Expect(http.StatusCreated).Str("id")
+	l = owner.Get("/v1/media/" + pngSrc + "/content?w=240&format=jpeg").Expect(http.StatusFound).Header.Get("Location")
+	body, hdr = fetchResp(t, l)
+	if _, err := jpeg.Decode(bytes.NewReader(body)); err != nil || hdr.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("format=jpeg of a PNG: %v %s", err, hdr.Get("Content-Type"))
 	}
 
 	// Private assets: variants go through the same access check and are never publicly cacheable.

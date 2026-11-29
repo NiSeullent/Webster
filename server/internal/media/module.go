@@ -255,10 +255,14 @@ func (m *Module) Attach(ctx context.Context, tx db.Querier, idList []string, own
 	return nil
 }
 
-// DeleteAllOwnedBy implements Writer (objects only; rows go with the user cascade).
+// DeleteAllOwnedBy implements Writer (objects only; rows go with the user cascade). The prefix is deleted twice: a
+// variant render that stores its result after the first listing either finds its original already gone (and removes
+// the variant itself, storeVariant) or stored it before the second listing (ADR-0848).
 func (m *Module) DeleteAllOwnedBy(ctx context.Context, ownerID string) error {
-	if _, err := m.d.Storage.DeletePrefix(ctx, "assets/"+ownerID+"/"); err != nil {
-		return err
+	for pass := 0; pass < 2; pass++ {
+		if _, err := m.d.Storage.DeletePrefix(ctx, "assets/"+ownerID+"/"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -550,6 +554,13 @@ func (m *Module) ingest(ctx context.Context, in ingestInput) (Asset, error) {
 			placeholder = &img.placeholder
 		}
 	}
+	if mt.Mime == "video/mp4" || mt.Mime == "audio/mp4" { // GPS location, comments, tool names (ADR-0848)
+		clean, err := stripMP4Metadata(data)
+		if err != nil {
+			return Asset{}, httpx.NewError(http.StatusUnsupportedMediaType, "unsupported_media_type", "The file could not be read.")
+		}
+		data = clean
+	}
 	sum := sha256.Sum256(data)
 	a := Asset{ID: ids.New(ids.Asset), OwnerID: in.ownerID, Scope: in.scope, Purpose: in.purpose, SiteID: in.siteID,
 		Path: in.path, Alt: in.alt, Kind: mt.Kind, Mime: mt.Mime, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
@@ -769,7 +780,7 @@ func (m *Module) getContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Transformation parameters (w, h, fit, format, dpr) are validated by the router and mapped to a stored
-	// variant (variants.go); video, audio, fonts, AVIF and animated GIFs are delivered as the original.
+	// variant (variants.go); video, audio, fonts, AVIF and animated images are delivered as the original.
 	key, mime := a.StorageKey, a.Mime
 	if spec, ok := planVariant(r.URL.Query(), a); ok {
 		vkey, original, err := m.ensureVariant(ctx, a, spec)
@@ -780,6 +791,9 @@ func (m *Module) getContent(w http.ResponseWriter, r *http.Request) {
 				mime = "image/" + spec.Format
 			}
 		case err == nil:
+		case errors.Is(err, errAssetGone):
+			httpx.WriteError(w, r, httpx.ErrNotFound())
+			return
 		case errors.Is(err, errUndecodable), errors.Is(err, errTooLarge):
 			m.log.WarnContext(ctx, "media: variant not renderable; serving the original", "asset_id", a.ID, "err", err)
 		default:

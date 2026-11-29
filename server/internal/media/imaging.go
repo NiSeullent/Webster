@@ -15,9 +15,11 @@ import (
 	"golang.org/x/image/webp"
 )
 
-// Raster processing for uploads and variants (ADR-0843). Everything is pure Go: the standard library codecs, and
-// golang.org/x/image for WebP decoding and resampling. Every decode is preceded by a header-only DecodeConfig and the
-// pixel-count guard, and runs under decodeSlots so that concurrent uploads cannot multiply the peak memory.
+// Raster processing for uploads and variants (ADR-0843, ADR-0848). Everything is pure Go: the standard library
+// codecs, and golang.org/x/image for WebP decoding and resampling. Every decode is preceded by inspectRaster (frames.go:
+// the canvas and every frame against the pixel guard, frame sizes against their container) and runs under a decode
+// slot, so that concurrent requests cannot multiply the peak memory. Uploads and variant renders have separate slots:
+// anonymous variant requests cannot delay uploads.
 
 const (
 	// maxSide and maxPixels are the decompression-bomb guard, checked on the header before any pixel is decoded.
@@ -31,13 +33,16 @@ const (
 
 var errTooLarge = errors.New("media: image dimensions too large")
 
-// decodeSlots bounds concurrent decodes (each may hold ~100–250 MB at the limits).
-var decodeSlots = make(chan struct{}, 2)
+// uploadSlots and variantSlots bound concurrent decodes (each may hold ~100–250 MB at the limits).
+var (
+	uploadSlots  = make(chan struct{}, 2)
+	variantSlots = make(chan struct{}, 2)
+)
 
-func acquireDecode(ctx context.Context) (func(), error) {
+func acquireDecode(ctx context.Context, slots chan struct{}) (func(), error) {
 	select {
-	case decodeSlots <- struct{}{}:
-		return func() { <-decodeSlots }, nil
+	case slots <- struct{}{}:
+		return func() { <-slots }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -57,15 +62,9 @@ func decodable(mime string) bool {
 	return false
 }
 
-// decodeRaster decodes a JPEG/PNG/GIF (first frame)/WebP after checking the header dimensions.
-func decodeRaster(mime string, data []byte) (image.Image, error) {
-	w, h, ok := probeImage(mime, bytes.NewReader(data))
-	if !ok {
-		return nil, errors.New("media: undecodable image header")
-	}
-	if !dimsAllowed(w, h) {
-		return nil, errTooLarge
-	}
+// decodeStill decodes a JPEG, a PNG (the default image), a GIF (the first frame) or a still WebP. The caller has run
+// inspectRaster on data.
+func decodeStill(mime string, data []byte) (image.Image, error) {
 	r := bytes.NewReader(data)
 	switch mime {
 	case "image/jpeg":
@@ -232,63 +231,86 @@ type processed struct {
 	placeholder string // BlurHash; empty when the type cannot be decoded (AVIF)
 }
 
-// processImage validates, normalises and strips an uploaded image (header guard → decode → orientation → size cap →
-// re-encode for JPEG/PNG; container-level metadata stripping for WebP, GIF and AVIF), and computes its BlurHash.
+// processImage validates, normalises and strips an uploaded image (frame inspection and bomb guard → decode →
+// orientation → size cap → re-encode for JPEG and still PNG; container-level metadata stripping for APNG, GIF, WebP
+// and AVIF), and computes its BlurHash. Animated images keep their animation and are not resized.
 func processImage(ctx context.Context, mime string, data []byte) (processed, error) {
-	w, h, ok := probeImage(mime, bytes.NewReader(data))
-	if !ok {
-		return processed{}, errUndecodable
-	}
-	if !dimsAllowed(w, h) {
-		return processed{}, errTooLarge
-	}
 	if mime == "image/avif" {
+		w, h, ok := avifSize(data)
+		if !ok {
+			return processed{}, errUndecodable
+		}
+		if !dimsAllowed(w, h) {
+			return processed{}, errTooLarge
+		}
 		clean, err := stripAVIFMetadata(data)
 		if err != nil {
 			return processed{}, err
 		}
 		return processed{data: clean, width: w, height: h}, nil
 	}
-	release, err := acquireDecode(ctx)
+	layout, err := inspectRaster(mime, data)
+	if err != nil {
+		return processed{}, err
+	}
+	release, err := acquireDecode(ctx, uploadSlots)
 	if err != nil {
 		return processed{}, err
 	}
 	defer release()
-	img, err := decodeRaster(mime, data)
-	if err != nil {
-		if errors.Is(err, errTooLarge) {
-			return processed{}, err
+	out := processed{width: layout.w, height: layout.h}
+	var img image.Image
+	switch {
+	case mime == "image/jpeg":
+		if img, err = decodeStill(mime, data); err != nil {
+			return processed{}, errUndecodable
 		}
-		return processed{}, errUndecodable
-	}
-	out := processed{}
-	switch mime {
-	case "image/jpeg":
-		img = orient(img, jpegOrientation(data))
-		img = capSide(img, maxStoredSide)
+		img = capSide(orient(img, jpegOrientation(data)), maxStoredSide)
 		if out.data, err = encodeRaster(img, "jpeg"); err != nil {
 			return processed{}, err
 		}
-	case "image/png":
+		out.width, out.height = img.Bounds().Dx(), img.Bounds().Dy()
+	case mime == "image/png" && !layout.animated:
+		if img, err = decodeStill(mime, data); err != nil {
+			return processed{}, errUndecodable
+		}
 		img = capSide(img, maxStoredSide)
 		if out.data, err = encodeRaster(img, "png"); err != nil {
 			return processed{}, err
 		}
-	case "image/webp":
-		out.data = stripWebPMetadata(data)
-	case "image/gif":
-		clean, _, err := stripGIFMetadata(data)
-		if err != nil {
+		out.width, out.height = img.Bounds().Dx(), img.Bounds().Dy()
+	case mime == "image/png": // APNG: re-encoding would keep only the default image
+		if out.data, err = stripAPNG(data); err != nil {
 			return processed{}, errUndecodable
 		}
-		out.data = clean
+		if img, err = decodeStill(mime, out.data); err != nil {
+			return processed{}, errUndecodable
+		}
+	case mime == "image/gif":
+		if out.data, err = stripGIFMetadata(data); err != nil {
+			return processed{}, errUndecodable
+		}
+		if img, err = decodeStill(mime, out.data); err != nil {
+			return processed{}, errUndecodable
+		}
+	case mime == "image/webp":
+		if out.data, err = stripWebPMetadata(data); err != nil {
+			return processed{}, errUndecodable
+		}
+		still := out.data
+		if layout.animated { // x/image cannot decode animations: validate (and placeholder) the first frame
+			if still, err = webpFirstFrame(out.data); err != nil {
+				return processed{}, errUndecodable
+			}
+		}
+		if img, err = decodeStill(mime, still); err != nil {
+			return processed{}, errUndecodable
+		}
+	default:
+		return processed{}, errUndecodable
 	}
-	if mime == "image/jpeg" || mime == "image/png" {
-		b := img.Bounds()
-		out.width, out.height = b.Dx(), b.Dy()
-	} else {
-		out.width, out.height = w, h // the GIF logical screen / WebP canvas (the first frame may be smaller)
-	}
+	// Width and height are the stored canvas (GIF logical screen, APNG IHDR, WebP canvas; the first frame may be
+	// smaller) or, for re-encoded images, the oriented and capped size.
 	out.placeholder = blurhashOf(img)
 	return out, nil
 }

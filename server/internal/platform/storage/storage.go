@@ -144,6 +144,22 @@ func (s *S3) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
+// CountPrefix counts the objects under prefix, stopping at limit.
+func (s *S3) CountPrefix(ctx context.Context, prefix string, limit int) (int, error) {
+	ctx, cancel := context.WithCancel(ctx) // stops the listing goroutine when we return early
+	defer cancel()
+	n := 0
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if obj.Err != nil {
+			return n, obj.Err
+		}
+		if n++; n >= limit {
+			break
+		}
+	}
+	return n, nil
+}
+
 // DeletePrefix removes every object under prefix (erasure, tests).
 func (s *S3) DeletePrefix(ctx context.Context, prefix string) (int, error) {
 	n := 0

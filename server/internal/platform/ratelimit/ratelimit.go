@@ -62,11 +62,13 @@ var Classes = map[string]Class{
 	"compile":             {Name: "compile", Windows: []Window{w("m", 30, time.Minute)}},
 	"publish":             {Name: "publish", Windows: []Window{w("m", 10, time.Minute), w("d", 100, 24*time.Hour)}},
 	"upload":              {Name: "upload", Windows: []Window{w("h", 60, time.Hour)}},
-	"signal":              {Name: "signal", Windows: []Window{w("m", 60, time.Minute)}},
-	"search":              {Name: "search", Windows: []Window{w("m", 60, time.Minute)}},
-	"checkout":            {Name: "checkout", Windows: []Window{w("m", 10, time.Minute), w("d", 50, 24*time.Hour)}, FailClosed: true},
-	"export":              {Name: "export", Windows: []Window{w("d", 1, 24*time.Hour)}},
-	"admin":               {Name: "admin", Windows: []Window{w("m", 300, time.Minute)}},
+	// media_render: image variant cache misses (getAssetContent renders); past it the original is delivered.
+	"media_render": {Name: "media_render", Windows: []Window{w("m", 240, time.Minute)}, Anon: []Window{w("m", 60, time.Minute)}},
+	"signal":       {Name: "signal", Windows: []Window{w("m", 60, time.Minute)}},
+	"search":       {Name: "search", Windows: []Window{w("m", 60, time.Minute)}},
+	"checkout":     {Name: "checkout", Windows: []Window{w("m", 10, time.Minute), w("d", 50, 24*time.Hour)}, FailClosed: true},
+	"export":       {Name: "export", Windows: []Window{w("d", 1, 24*time.Hour)}},
+	"admin":        {Name: "admin", Windows: []Window{w("m", 300, time.Minute)}},
 }
 
 // Result of a check.

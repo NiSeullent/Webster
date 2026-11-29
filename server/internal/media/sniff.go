@@ -1,15 +1,5 @@
 package media
 
-import (
-	"image"
-	"image/gif"
-	"image/jpeg"
-	"image/png"
-	"io"
-
-	"golang.org/x/image/webp"
-)
-
 // Allowed upload types (OpenAPI uploadMedia): the declared Content-Type is never trusted; the type is sniffed from
 // the first bytes.
 type mediaType struct {
@@ -72,32 +62,4 @@ var purposeScope = map[string]string{
 	"avatar": "public", "cover": "public", "product": "public", "service": "public", "business": "public",
 	"listing": "public", "collection": "public", "site": "site", "story": "site", "message": "private",
 	"guestbook": "private",
-}
-
-// probeImage returns the dimensions of a raster image.
-func probeImage(mime string, r io.Reader) (w, h int, ok bool) {
-	var cfg image.Config
-	var err error
-	switch mime {
-	case "image/jpeg":
-		cfg, err = jpeg.DecodeConfig(r)
-	case "image/png":
-		cfg, err = png.DecodeConfig(r)
-	case "image/gif":
-		cfg, err = gif.DecodeConfig(r)
-	case "image/webp":
-		cfg, err = webp.DecodeConfig(r)
-	case "image/avif":
-		b, err := io.ReadAll(io.LimitReader(r, int64(kindLimit["image"])))
-		if err != nil {
-			return 0, 0, false
-		}
-		return avifSize(b)
-	default:
-		return 0, 0, false
-	}
-	if err != nil {
-		return 0, 0, false
-	}
-	return cfg.Width, cfg.Height, true
 }

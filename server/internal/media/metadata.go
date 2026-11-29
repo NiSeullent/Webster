@@ -10,12 +10,16 @@ import (
 // (EXIF incl. GPS, XMP, IPTC, ICC, comments, trailing data); the JPEG EXIF orientation is applied to the pixels
 // first. The other types are rewritten at container level, without re-encoding:
 //   - WebP: only the image chunks (VP8, VP8L, VP8X, ALPH, ANIM, ANMF) are kept; EXIF, XMP, ICCP and unknown chunks
-//     and anything after the RIFF payload are dropped, and the VP8X flags are cleared accordingly.
+//     and anything after the RIFF payload are dropped, and the VP8X flags are cleared accordingly. Animation frames
+//     keep only their ALPH/VP8/VP8L sub-chunks (ADR-0848).
+//   - APNG (an animated PNG cannot be re-encoded by image/png): chunk-level whitelist, see stripAPNG (ADR-0848).
 //   - GIF: comment extensions and every application extension except the animation loop (NETSCAPE2.0 /
 //     ANIMEXTS1.0) — XMP ("XMP DataXMP"), ICC ("ICCRGBG1012") and the like — and bytes after the trailer are dropped.
 //   - AVIF (Go has no AVIF codec): the payload bytes of Exif items and of mime items (XMP) are zeroed in place, and
 //     top-level uuid boxes (XMP per ISO/IEC 14496-12 Annex) plus udta boxes become `free` boxes with zeroed payload.
 //     Offsets stay valid, so the image is unchanged. Files whose metadata cannot be located safely are rejected.
+//   - MP4 / M4A video and audio: moov/udta, moov/meta, trak/udta, trak/meta and uuid boxes become free boxes the same
+//     way (stripMP4Metadata, ADR-0848).
 
 var errMetadata = errors.New("media: malformed container")
 
@@ -93,48 +97,61 @@ func tiffOrientation(t []byte) int {
 	return 0
 }
 
-// stripWebPMetadata keeps only the image chunks of a RIFF/WebP container (see the package comment above).
-func stripWebPMetadata(data []byte) []byte {
-	if len(data) < 12 {
-		return data
+// stripWebPMetadata keeps only the image chunks of a RIFF/WebP container (see the package comment above). Animation
+// frames keep only their ALPH/VP8/VP8L sub-chunks. The caller has run webpLayout.
+func stripWebPMetadata(data []byte) ([]byte, error) {
+	chunks, err := riffChunks(data, 12, riffEnd(data))
+	if err != nil || len(chunks) == 0 {
+		return nil, errUndecodable
 	}
-	end := 8 + int(binary.LittleEndian.Uint32(data[4:8]))
-	if end > len(data) || end < 12 {
-		end = len(data)
-	}
-	out := make([]byte, 0, end)
+	out := make([]byte, 0, len(data))
 	out = append(out, data[:12]...)
-	for i := 12; i+8 <= end; {
-		id := string(data[i : i+4])
-		size := int(binary.LittleEndian.Uint32(data[i+4 : i+8]))
-		next := i + 8 + size + size%2
-		if size < 0 || next > end {
-			next = end
-		}
-		chunk := data[i:next]
-		switch id {
+	if id := chunks[0].id; id == "VP8 " || id == "VP8L" {
+		chunks = chunks[:1] // simple format: nothing after the image is part of it
+	}
+	for _, c := range chunks {
+		whole := data[c.off-8 : c.next]
+		switch c.id {
 		case "VP8X":
-			c := append([]byte(nil), chunk...)
-			if len(c) > 8 {
-				c[8] &^= 0x20 | 0x08 | 0x04 // ICC, EXIF and XMP flags
+			x := append([]byte(nil), whole...)
+			x[8] &^= 0x20 | 0x08 | 0x04 // ICC, EXIF and XMP flags
+			out = append(out, x...)
+		case "VP8 ", "VP8L", "ALPH", "ANIM":
+			out = append(out, whole...)
+		case "ANMF":
+			if c.size < 16 {
+				return nil, errUndecodable
 			}
-			out = append(out, c...)
-		case "VP8 ", "VP8L", "ALPH", "ANIM", "ANMF":
-			out = append(out, chunk...)
+			frame := append([]byte(nil), data[c.off:c.off+16]...)
+			sub, err := riffChunks(data, c.off+16, c.off+c.size)
+			if err != nil {
+				return nil, errUndecodable
+			}
+			for _, k := range sub {
+				if k.id == "ALPH" || k.id == "VP8 " || k.id == "VP8L" {
+					frame = append(frame, data[k.off-8:k.next]...)
+				}
+			}
+			out = appendRIFFChunk(out, "ANMF", frame)
 		default:
 			// EXIF, XMP , ICCP and unknown chunks are dropped.
 		}
-		i = next
 	}
 	binary.LittleEndian.PutUint32(out[4:8], uint32(len(out)-8))
-	return out
+	return out, nil
 }
 
 // stripGIFMetadata rewrites a GIF without comment and non-animation application extensions and without anything after
-// the trailer. It returns the number of frames.
-func stripGIFMetadata(data []byte) ([]byte, int, error) {
+// the trailer.
+func stripGIFMetadata(data []byte) ([]byte, error) {
+	out, _, _, err := gifStructure(data)
+	return out, err
+}
+
+// gifStructure walks the blocks of a GIF: the stripped file, the number of frames and the sum of their areas.
+func gifStructure(data []byte) ([]byte, int, int64, error) {
 	if len(data) < 13 {
-		return nil, 0, errMetadata
+		return nil, 0, 0, errMetadata
 	}
 	out := make([]byte, 0, len(data))
 	i := 13
@@ -142,7 +159,7 @@ func stripGIFMetadata(data []byte) ([]byte, int, error) {
 		i += 3 << (int(data[10]&0x07) + 1)
 	}
 	if i > len(data) {
-		return nil, 0, errMetadata
+		return nil, 0, 0, errMetadata
 	}
 	out = append(out, data[:i]...)
 	// subBlocks returns the end of the sub-block chain starting at j.
@@ -160,17 +177,18 @@ func stripGIFMetadata(data []byte) ([]byte, int, error) {
 		}
 	}
 	frames := 0
+	var pixels int64
 	for {
 		if i >= len(data) {
-			return nil, 0, errMetadata
+			return nil, 0, 0, errMetadata
 		}
 		switch data[i] {
 		case 0x3B: // trailer
 			out = append(out, 0x3B)
-			return out, frames, nil
+			return out, frames, pixels, nil
 		case 0x2C: // image descriptor
 			if i+10 > len(data) {
-				return nil, 0, errMetadata
+				return nil, 0, 0, errMetadata
 			}
 			j := i + 10
 			if data[i+9]&0x80 != 0 {
@@ -179,19 +197,20 @@ func stripGIFMetadata(data []byte) ([]byte, int, error) {
 			j++ // LZW minimum code size
 			end, err := subBlocks(j)
 			if err != nil {
-				return nil, 0, err
+				return nil, 0, 0, err
 			}
 			out = append(out, data[i:end]...)
 			frames++
+			pixels += int64(binary.LittleEndian.Uint16(data[i+5:i+7])) * int64(binary.LittleEndian.Uint16(data[i+7:i+9]))
 			i = end
 		case 0x21: // extension
 			if i+2 > len(data) {
-				return nil, 0, errMetadata
+				return nil, 0, 0, errMetadata
 			}
 			label := data[i+1]
 			end, err := subBlocks(i + 2)
 			if err != nil {
-				return nil, 0, err
+				return nil, 0, 0, err
 			}
 			keep := false
 			switch label {
@@ -208,7 +227,7 @@ func stripGIFMetadata(data []byte) ([]byte, int, error) {
 			}
 			i = end
 		default:
-			return nil, 0, errMetadata
+			return nil, 0, 0, errMetadata
 		}
 	}
 }
@@ -294,17 +313,59 @@ func stripAVIFMetadata(in []byte) ([]byte, error) {
 		case "uuid", "udta":
 			toFree(data, b)
 		case "moov":
-			kids, err := isoBoxes(data, b.body, b.end)
-			if err != nil {
+			if err := stripMovie(data, b); err != nil {
 				return nil, err
-			}
-			for _, k := range kids {
-				if k.typ == "udta" || k.typ == "meta" || k.typ == "uuid" {
-					toFree(data, k)
-				}
 			}
 		case "meta":
 			if err := stripHEIFMeta(data, b); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return data, nil
+}
+
+// stripMovie turns the metadata boxes of a moov box into free boxes: moov/udta (QuickTime/3GPP user data such as
+// ©xyz location, ©cmt, ©too), moov/meta (iTunes ilst, mdta keys), uuid boxes (XMP), and the same in every trak.
+func stripMovie(data []byte, moov isoBox) error {
+	kids, err := isoBoxes(data, moov.body, moov.end)
+	if err != nil {
+		return err
+	}
+	for _, k := range kids {
+		switch k.typ {
+		case "udta", "meta", "uuid":
+			toFree(data, k)
+		case "trak":
+			tk, err := isoBoxes(data, k.body, k.end)
+			if err != nil {
+				return err
+			}
+			for _, t := range tk {
+				if t.typ == "udta" || t.typ == "meta" || t.typ == "uuid" {
+					toFree(data, t)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// stripMP4Metadata removes the metadata of an MP4 / M4A (ISO BMFF) file (on a copy), at container level: the
+// metadata boxes become zeroed free boxes, so every offset (stco/co64 into mdat) stays valid and the media data is
+// untouched. Top-level udta / meta / uuid boxes go as well. A malformed box structure is an error.
+func stripMP4Metadata(in []byte) ([]byte, error) {
+	data := append([]byte(nil), in...)
+	top, err := isoBoxes(data, 0, len(data))
+	if err != nil || len(top) == 0 || top[0].typ != "ftyp" {
+		return nil, errMetadata
+	}
+	for _, b := range top {
+		switch b.typ {
+		case "udta", "meta", "uuid":
+			toFree(data, b)
+		case "moov":
+			if err := stripMovie(data, b); err != nil {
 				return nil, err
 			}
 		}
