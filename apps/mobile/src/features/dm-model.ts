@@ -39,3 +39,10 @@ export function messageActions(m: { kind: string; deleted: boolean; sender: { id
   if (!meId || m.deleted || m.kind === 'system' || !m.sender) return [];
   return m.sender.id === meId ? ['delete'] : ['report'];
 }
+
+export type ConversationMenuItem = 'members' | 'mute' | 'unmute' | 'archive' | 'unarchive';
+
+/** The conversation header's "Options" menu (shown through `showActions`, which keeps Cancel on Android). */
+export function conversationMenu(cv: { kind: string; viewer: { muted: boolean; archived: boolean } }): ConversationMenuItem[] {
+  return [...(cv.kind === 'group' ? (['members'] as const) : []), cv.viewer.muted ? 'unmute' : 'mute', cv.viewer.archived ? 'unarchive' : 'archive'];
+}

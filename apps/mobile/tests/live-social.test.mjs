@@ -6,20 +6,23 @@
 //
 //   WEBSTER_LIVE_API=http://localhost:18008 node --test tests/live-social.test.mjs
 //
-// Skipped when WEBSTER_LIVE_API is not set (the default `pnpm test` run has no server).
+// Skipped when WEBSTER_LIVE_API is not set (the default `pnpm test` run has no server). The SDK runtime
+// (@webster/sdk/dist, a turbo `^build` output) is imported only then, so a plain `pnpm --filter @webster/mobile test`
+// on a fresh, unbuilt checkout still passes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClient, isApiError } from '@webster/sdk';
-import { buildThread, commentPermissions, groupReplies, withReplies, withTop, emptyThread } from '../src/features/comments/thread.ts';
+import { buildThread, commentPermissions, groupReplies, repliesQuery, withReplies, withRepliesPage, withTop, emptyThread } from '../src/features/comments/thread.ts';
 import { entryPermissions, settingsPatch, statusTabs } from '../src/features/guestbook/permissions.ts';
 import { canRemoveMember, conversationKind, messageActions } from '../src/features/dm-model.ts';
-import { parseReportParams, reportBody, reportRoute } from '../src/features/report/model.ts';
+import { parseReportParams, playerReportActions, reportBody, reportRoute } from '../src/features/report/model.ts';
+import { parseShopFocus, shopFocusRoute } from '../src/features/shop-focus.ts';
 import { createPickerBroker } from '../src/features/collections/picker.ts';
 import { canonicalRoute, mapIncomingPath } from '../src/lib/deeplinks.ts';
 
 const BASE = process.env.WEBSTER_LIVE_API;
 const PASSWORD = process.env.WEBSTER_SEED_PASSWORD ?? 'webster-demo-2026';
 const skip = !BASE && 'set WEBSTER_LIVE_API to run against a real server';
+const { createClient, isApiError } = BASE ? await import('@webster/sdk') : {};
 const run = Date.now().toString(36);
 
 const sessions = new Map();
@@ -78,6 +81,23 @@ test('comments and replies: thread model, owner pin/delete, author edit — chec
   assert.ok(rows.some((r) => r.kind === 'comment' && r.comment.id === reply.id && r.depth === 1));
   assert.ok(!rows.some((r) => r.kind === 'more' && r.parentId === top.id));
   assert.equal(groupReplies([...page.items, ...replies.items]).replies[top.id][0].id, reply.id);
+
+  // "View N more replies" pages with the cursor (screen: repliesQuery / withRepliesPage), here 2 per page
+  for (let i = 0; i < 3; i++) await (i % 2 ? minseo : jiwoo).api.call('createComment', { body: { ...target, body: `More ${i} ${run}`, parent_id: top.id } });
+  let p = withTop(emptyThread(), (await jiwoo.api.call('listComments', { query: { ...target, sort: 'recent' } })).items);
+  assert.equal(p.top.find((c) => c.id === top.id).reply_count, 4);
+  const seenQueries = [];
+  for (let taps = 0; buildThread(p).some((r) => r.kind === 'more' && r.parentId === top.id); taps++) {
+    assert.ok(taps < 4, 'the "View more replies" row goes away');
+    const q = repliesQuery(p, top.id, 2);
+    seenQueries.push(q.cursor ?? null);
+    p = withRepliesPage(p, top.id, await jiwoo.api.call('listCommentReplies', { path: { commentId: top.id }, query: q }));
+  }
+  assert.equal(seenQueries.length, 2);
+  assert.equal(seenQueries[0], null);
+  assert.equal(typeof seenQueries[1], 'string');
+  assert.equal(p.replies[top.id].length, 4);
+  assert.equal(new Set(p.replies[top.id].map((c) => c.id)).size, 4);
 
   // owner (jiwoo) may pin; the author (minseo) may not — and the server agrees
   const ownerId = (await jiwoo.api.call('getPublicSite', { path: { siteId } })).owner.id;
@@ -236,6 +256,44 @@ test('report flow: createReport with the route params and block_user for users',
   assert.equal(r.target_type, 'comment');
   const mine = await taeyang.api.call('listMyReports');
   assert.ok(mine.items.some((x) => x.id === r.id));
+});
+
+test('player "More": Report this site / page routes create site and page reports; the owner gets none', { skip }, async () => {
+  const minseo = await as('minseo.park');
+  const juno = await as('juno.choi');
+  const siteId = await siteOf(minseo.api, 'https://webster.app/@juno.choi/hanbit-robotics');
+  const site = await minseo.api.call('getPublicSite', { path: { siteId } });
+  assert.ok(site.pages.length > 1, 'the company sample has several pages');
+  assert.deepEqual(playerReportActions({ site, pageKey: site.pages[1].key, viewerId: juno.me.id }), []);
+  const acts = playerReportActions({ site, pageKey: site.pages[1].key, viewerId: minseo.me.id });
+  assert.deepEqual(acts.map((a) => a.label), ['Report this site', 'Report this page']);
+  for (const a of acts) {
+    const params = parseReportParams(Object.fromEntries(new URL(a.route, 'https://x.test').searchParams));
+    assert.ok(params, a.route);
+    const code = await status(minseo.api.call('createReport', { body: reportBody(params, 'spam', `player ${run}`, false) }));
+    assert.ok(code === 200 || code === 409, `createReport ${params.target_type} → ${code}`); // 409: an open report from an earlier run
+  }
+  const mine = await minseo.api.call('listMyReports');
+  assert.ok(mine.items.some((r) => r.target_type === 'site' && r.target_id === siteId));
+  assert.ok(mine.items.some((r) => r.target_type === 'page' && r.target_id === site.pages[1].id));
+});
+
+test('Explore product / service hits → /b/<id>?focus=… → the shop loads the focused item', { skip }, async () => {
+  const jiwoo = await as('jiwoo.kim');
+  for (const [q, kind] of [['Yoon Ceramics', 'product'], ["Hana's Kitchen", 'service']]) {
+    const hits = await jiwoo.api.call('search', { query: { q, type: 'businesses' } });
+    const biz = hits.items.find((h) => h.business)?.business;
+    assert.ok(biz, `business ${q}`);
+    const list = kind === 'product' ? await jiwoo.api.call('listProducts', { path: { businessId: biz.id } }) : await jiwoo.api.call('listServices', { path: { businessId: biz.id } });
+    assert.ok(list.items.length > 0, `${q} has ${kind}s`);
+    const route = shopFocusRoute(biz.id, { kind, id: list.items[0].id });
+    const url = new URL(route, 'https://x.test');
+    assert.equal(url.pathname, `/b/${biz.id}`);
+    const focus = parseShopFocus(url.searchParams.get('focus'));
+    assert.deepEqual(focus, { kind, id: list.items[0].id });
+    const item = kind === 'product' ? await jiwoo.api.call('getProduct', { path: { productId: focus.id } }) : await jiwoo.api.call('getService', { path: { serviceId: focus.id } });
+    assert.equal(item.business_id, biz.id);
+  }
 });
 
 test('collections picker, collection share link → canonicalRoute, bookmarks, activity', { skip }, async () => {

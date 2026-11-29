@@ -83,3 +83,25 @@ test('no "coming soon" placeholder remains in the mobile sources', () => {
   const hits = all.filter(({ text }) => /coming soon/i.test(text)).map(({ f }) => path.relative(appDir, f));
   assert.deepEqual(hits, []);
 });
+
+test('the default test run needs no built workspace package (no static @webster/* runtime import in tests or the modules they load)', () => {
+  const testsDir = path.join(appDir, 'tests');
+  const offenders = [];
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/^import\s+(type\s+)?[^'"]*from\s+'([^']+)'/gm)) {
+      const [, typeOnly, spec] = m;
+      if (spec.startsWith('@webster/') && !typeOnly) offenders.push(`${path.relative(appDir, file)} -> ${spec}`);
+      if (spec.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), spec);
+        if (/\.(ts|mjs)$/.test(target) && existsSync(target)) visit(target);
+      }
+    }
+  };
+  for (const n of readdirSync(testsDir)) if (n.endsWith('.test.mjs')) visit(path.join(testsDir, n));
+  assert.ok(seen.size > 12, `visited ${seen.size} files`);
+  assert.deepEqual(offenders, []);
+});

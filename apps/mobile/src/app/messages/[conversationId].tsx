@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { isApiError, uploadMedia } from '@webster/sdk';
-import { Button, notify, notifyError, QueryState, Screen, Text, TextButton, TextField } from '@/ui';
+import { Button, notify, notifyError, QueryState, Screen, showActions, Text, TextButton, TextField, type ActionItem } from '@/ui';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { refreshUnread } from '@/lib/unread';
 import { clientId, conversationTitle, MembersSheet, MessageBubble, messageBody, MessageReportSheet, type Conversation, type Message } from '@/features/dm';
-import { messageActions } from '@/features/dm-model';
+import { conversationMenu, messageActions } from '@/features/dm-model';
 
 /**
  * One conversation with realtime delivery over /v1/ws (A06): live messages, deletions, typing, read receipts
@@ -149,12 +149,22 @@ export default function ConversationScreen() {
         notifyError(e);
       }
     };
-    Alert.alert(conversationTitle(cv, me), undefined, [
-      ...(cv.kind === 'group' ? [{ text: 'Members & settings', onPress: () => setMembersOpen(true) }] : []),
-      { text: cv.viewer.muted ? 'Unmute' : 'Mute', onPress: () => void patchViewer({ muted: !cv.viewer.muted }, cv.viewer.muted ? 'Unmuted' : 'Muted') },
-      { text: cv.viewer.archived ? 'Move to inbox' : 'Archive', onPress: () => void patchViewer({ archived: !cv.viewer.archived }, cv.viewer.archived ? 'Moved to inbox' : 'Archived') },
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
+    // A group has three actions + Cancel: showActions uses the in-app sheet on Android (its alert keeps three buttons).
+    showActions(
+      conversationTitle(cv, me),
+      conversationMenu(cv).map((k): ActionItem => {
+        switch (k) {
+          case 'members':
+            return { text: 'Members & settings', onPress: () => setMembersOpen(true) };
+          case 'mute':
+          case 'unmute':
+            return { text: k === 'unmute' ? 'Unmute' : 'Mute', onPress: () => void patchViewer({ muted: k === 'mute' }, k === 'unmute' ? 'Unmuted' : 'Muted') };
+          case 'archive':
+          case 'unarchive':
+            return { text: k === 'unarchive' ? 'Move to inbox' : 'Archive', onPress: () => void patchViewer({ archived: k === 'archive' }, k === 'unarchive' ? 'Moved to inbox' : 'Archived') };
+        }
+      }),
+    );
   };
   const actionsFor = (m: Message) => {
     const acts = messageActions(m, me);

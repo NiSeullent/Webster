@@ -7,7 +7,8 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import type { Schema } from '@webster/sdk';
 import { isApiError } from '@webster/sdk';
-import { Button, Text, useTokens } from '@/ui';
+import { Button, showActions, Text, useTokens, type ActionItem } from '@/ui';
+import { profileMenu } from '@/features/social-model';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -101,15 +102,24 @@ export function RelationshipBar({ user, rel, onChanged }: { user: { id: string; 
         title="More"
         icon="more"
         onPress={() =>
-          Alert.alert(`@${user.handle}`, undefined, [
-            ...(rel.friend ? [{ text: 'Unfriend', onPress: () => void act('unfriend', () => api.call('unfriend', { path: { userId: user.id } })) }] : []),
-            rel.muting
-              ? { text: 'Unmute', onPress: () => void act('mute', () => api.call('unmuteUser', { path: { userId: user.id } })) }
-              : { text: 'Mute', onPress: () => void act('mute', () => api.call('muteUser', { path: { userId: user.id }, body: { mute_sites: true, mute_stories: true } })) },
-            { text: 'Block', style: 'destructive', onPress: () => void act('block', () => api.call('blockUser', { path: { userId: user.id } })) },
-            { text: 'Report', style: 'destructive', onPress: () => router.push(reportRoute({ target_type: 'user', target_id: user.id, subject: `@${user.handle}` }) as never) },
-            { text: 'Cancel', style: 'cancel' },
-          ])
+          // Up to four actions + Cancel: showActions uses the in-app sheet on Android (its alert keeps three buttons).
+          showActions(
+            `@${user.handle}`,
+            profileMenu(rel).map((k): ActionItem => {
+              switch (k) {
+                case 'unfriend':
+                  return { text: 'Unfriend', onPress: () => void act('unfriend', () => api.call('unfriend', { path: { userId: user.id } })) };
+                case 'unmute':
+                  return { text: 'Unmute', onPress: () => void act('mute', () => api.call('unmuteUser', { path: { userId: user.id } })) };
+                case 'mute':
+                  return { text: 'Mute', onPress: () => void act('mute', () => api.call('muteUser', { path: { userId: user.id }, body: { mute_sites: true, mute_stories: true } })) };
+                case 'block':
+                  return { text: 'Block', style: 'destructive', onPress: () => void act('block', () => api.call('blockUser', { path: { userId: user.id } })) };
+                case 'report':
+                  return { text: 'Report', style: 'destructive', onPress: () => router.push(reportRoute({ target_type: 'user', target_id: user.id, subject: `@${user.handle}` }) as never) };
+              }
+            }),
+          )
         }
       />
     </View>

@@ -1,7 +1,7 @@
 // Comment-thread model (src/features/comments/thread.ts): reply grouping, "View N replies", owner/author permissions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCreated, applyEdited, applyPinned, applyRemoved, buildThread, commentPermissions, emptyThread, groupReplies, repliesLabel, withReplies, withTop } from '../src/features/comments/thread.ts';
+import { applyCreated, applyEdited, applyPinned, applyRemoved, buildThread, commentPermissions, emptyThread, groupReplies, repliesLabel, repliesQuery, withReplies, withRepliesPage, withTop } from '../src/features/comments/thread.ts';
 
 const SITE = 'sit_01J9Z8Q4X3K7M2N5P6R8S9T0VW';
 const id = (n) => `cmt_${String(n).padStart(26, '0')}`;
@@ -111,4 +111,43 @@ test('permissions: authors edit and delete, the site owner pins top-level commen
   // the owner's own comment: edit + pin, no report
   const own = comment(4, { author: OWNER });
   assert.deepEqual(commentPermissions(own, OWNER.id, OWNER.id), { canReply: true, canEdit: true, canDelete: true, canPin: true, canReport: false });
+});
+
+test('replies past the first page: "View N more replies" sends the next_cursor, and the row goes when the server has no more', () => {
+  const root = comment(1, { replies: 120 });
+  let s = withTop(emptyThread(), [root]);
+  const page = (from, n) => Array.from({ length: n }, (_, k) => comment(100 + from + k, { parent: 1, at: from + k }));
+  // first tap: no cursor
+  assert.deepEqual(repliesQuery(s, id(1)), { limit: 50 });
+  s = withRepliesPage(s, id(1), { items: page(0, 50), next_cursor: 'c1' });
+  assert.equal(s.replies[id(1)].length, 50);
+  assert.equal(buildThread(s).find((r) => r.kind === 'more').label, 'View 70 more replies');
+  // second tap: the cursor of the first page, not page 1 again
+  assert.deepEqual(repliesQuery(s, id(1)), { limit: 50, cursor: 'c1' });
+  s = withRepliesPage(s, id(1), { items: page(50, 50), next_cursor: 'c2' });
+  assert.equal(s.replies[id(1)].length, 100);
+  assert.deepEqual(repliesQuery(s, id(1), 20), { limit: 20, cursor: 'c2' });
+  // a reply posted meanwhile is not duplicated when the server returns it on a later page
+  s = applyCreated(s, comment(500, { parent: 1, at: 999 }));
+  s = withRepliesPage(s, id(1), { items: [...page(100, 19), comment(500, { parent: 1, at: 999 })], next_cursor: null });
+  assert.equal(s.replies[id(1)].length, 120);
+  assert.equal(new Set(s.replies[id(1)].map((c) => c.id)).size, 120);
+  assert.equal(buildThread(s).some((r) => r.kind === 'more'), false);
+});
+
+test('an exhausted reply list hides "View N replies" even when reply_count is higher (hidden or removed replies)', () => {
+  let s = withTop(emptyThread(), [comment(1, { replies: 4 })]);
+  s = withRepliesPage(s, id(1), { items: [comment(10, { parent: 1 }), comment(11, { parent: 1 })], next_cursor: null });
+  assert.equal(buildThread(s).some((r) => r.kind === 'more'), false);
+  // other roots are unaffected
+  s = withTop(s, [...s.top, comment(2, { replies: 2 })]);
+  assert.equal(buildThread(s).filter((r) => r.kind === 'more').length, 1);
+});
+
+test('the comments screen pages replies with repliesQuery / withRepliesPage', async () => {
+  const { readFileSync } = await import('node:fs');
+  const screen = readFileSync(new URL('../src/features/comments/CommentsScreen.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /query: repliesQuery\(state, parentId\)/);
+  assert.match(screen, /withRepliesPage\(state, parentId, page\)/);
+  assert.doesNotMatch(screen, /query: \{ limit: 50 \}/);
 });

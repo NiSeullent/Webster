@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { Schema } from '@webster/sdk';
 import { List, ListRow, QueryState, Screen, Text, TextField, useTokens } from '@/ui';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
+import { shopFocusRoute } from '@/features/shop-focus';
 
 type SearchType = Schema<'SearchType'>;
 const TYPES: ReadonlyArray<{ key: SearchType; label: string }> = [
@@ -25,8 +26,8 @@ function Hit({ h }: { h: Schema<'SearchHit'> }) {
   if (h.story) return <ListRow icon="story" title="Story" subtitle={new Date(h.story.created_at).toLocaleString()} onPress={() => router.push(`/st/${h.story!.id}`)} />;
   if (h.tag) return <ListRow icon="search" title={`#${h.tag.name}`} subtitle={`${h.tag.site_count} ${h.tag.site_count === 1 ? 'site' : 'sites'}`} onPress={() => router.push(tagRoute(h.tag!.name) as never)} />;
   if (h.business) return <ListRow icon="business" title={h.business.name} subtitle={h.business.category} onPress={h.business.site_id ? () => router.push(`/s/${h.business!.site_id}`) : undefined} />;
-  if (h.product) return <ListRow icon="marketplace" title={h.product.title} subtitle={h.product.in_stock ? 'In stock' : 'Out of stock'} onPress={() => router.push(`/b/${h.product!.business_id}?focus=product:${h.product!.id}` as never)} />;
-  if (h.service) return <ListRow icon="business" title={h.service.title} subtitle={`${h.service.duration_minutes} min`} onPress={() => router.push(`/b/${h.service!.business_id}?focus=service:${h.service!.id}` as never)} />;
+  if (h.product) return <ListRow icon="marketplace" title={h.product.title} subtitle={h.product.in_stock ? 'In stock' : 'Out of stock'} onPress={() => router.push(shopFocusRoute(h.product!.business_id, { kind: 'product', id: h.product!.id }) as never)} />;
+  if (h.service) return <ListRow icon="business" title={h.service.title} subtitle={`${h.service.duration_minutes} min`} onPress={() => router.push(shopFocusRoute(h.service!.business_id, { kind: 'service', id: h.service!.id }) as never)} />;
   return null;
 }
 

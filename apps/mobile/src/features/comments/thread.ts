@@ -1,7 +1,8 @@
 /**
  * Comment-thread model (pure; tests/comment-thread.test.mjs). Comments have one level of replies (the server attaches
- * replies to replies to the root, depth ≤ 1). The screen keeps `{ top, replies }`, loads replies lazily with
- * listCommentReplies ("View N replies") and renders `buildThread()` rows. Permissions mirror the server rules
+ * replies to replies to the root, depth ≤ 1). The screen keeps `{ top, replies, cursors }`, loads replies lazily with
+ * listCommentReplies ("View N replies", one cursor page per tap: `repliesQuery` / `withRepliesPage`) and renders
+ * `buildThread()` rows. Permissions mirror the server rules
  * (engage module): authors edit and delete their comments; the site owner pins top-level comments and deletes any.
  * The server re-checks every operation.
  */
@@ -15,6 +16,11 @@ export interface ThreadState<C extends CommentLike = Comment> {
   top: C[];
   /** Loaded replies per root comment id, oldest first. */
   replies: Record<string, C[]>;
+  /**
+   * listCommentReplies cursor per root comment id: absent = no page loaded yet, a string = the next page's cursor,
+   * null = every reply is loaded (the server returned `next_cursor: null`).
+   */
+  cursors?: Record<string, string | null>;
 }
 
 export type ThreadRow<C extends CommentLike = Comment> =
@@ -50,6 +56,18 @@ export function withReplies<C extends CommentLike>(s: ThreadState<C>, parentId: 
   return { ...s, replies: { ...s.replies, [parentId]: merged } };
 }
 
+/** listCommentReplies query for the next "View N replies" tap: the stored cursor once a page is loaded. */
+export function repliesQuery<C extends CommentLike>(s: ThreadState<C>, parentId: string, limit = 50): { limit: number; cursor?: string } {
+  const cursor = s.cursors?.[parentId];
+  return typeof cursor === 'string' ? { limit, cursor } : { limit };
+}
+
+/** Appends a listCommentReplies page to the loaded replies of `parentId` (deduped) and keeps its `next_cursor`. */
+export function withRepliesPage<C extends CommentLike>(s: ThreadState<C>, parentId: string, page: { items: C[]; next_cursor: string | null }): ThreadState<C> {
+  const next = withReplies(s, parentId, [...(s.replies[parentId] ?? []), ...page.items]);
+  return { ...next, cursors: { ...s.cursors, [parentId]: page.next_cursor } };
+}
+
 /** "View 3 replies" / "View 1 more reply"; null when every reply is loaded. */
 export function repliesLabel(total: number, loaded: number): string | null {
   const remaining = Math.max(0, total - loaded);
@@ -65,7 +83,8 @@ export function buildThread<C extends CommentLike>(s: ThreadState<C>): ThreadRow
     rows.push({ kind: 'comment', comment: c, depth: 0 });
     const loaded = s.replies[c.id] ?? [];
     for (const r of loaded) rows.push({ kind: 'comment', comment: r, depth: 1 });
-    const label = repliesLabel(c.reply_count, loaded.length);
+    // The server said there are no more pages: hidden or removed replies keep reply_count higher than what loads.
+    const label = s.cursors?.[c.id] === null ? null : repliesLabel(c.reply_count, loaded.length);
     if (label) rows.push({ kind: 'more', parentId: c.id, remaining: c.reply_count - loaded.length, label });
   }
   return rows;
@@ -78,6 +97,7 @@ export function applyCreated<C extends CommentLike>(s: ThreadState<C>, c: C): Th
   const existing = s.replies[pid] ?? [];
   if (existing.some((x) => x.id === c.id)) return s;
   return {
+    ...s,
     top: s.top.map((x) => (x.id === pid ? { ...x, reply_count: x.reply_count + 1 } : x)),
     replies: { ...s.replies, [pid]: [...existing, c] },
   };
@@ -102,6 +122,7 @@ export function applyRemoved<C extends CommentLike>(s: ThreadState<C>, c: C): Th
   if (c.parent_id) {
     const pid = c.parent_id;
     return {
+      ...s,
       top: s.top.map((x) => (x.id === pid ? { ...x, reply_count: Math.max(0, x.reply_count - 1) } : x)),
       replies: { ...s.replies, [pid]: (s.replies[pid] ?? []).filter((x) => x.id !== c.id) },
     };
@@ -109,7 +130,7 @@ export function applyRemoved<C extends CommentLike>(s: ThreadState<C>, c: C): Th
   const cur = s.top.find((x) => x.id === c.id) ?? c;
   if (cur.reply_count > 0) return { ...s, top: s.top.map((x) => (x.id === c.id ? { ...x, deleted: true, body: '', author: null, pinned: false } : x)) };
   const { [c.id]: _gone, ...replies } = s.replies;
-  return { top: s.top.filter((x) => x.id !== c.id), replies };
+  return { ...s, top: s.top.filter((x) => x.id !== c.id), replies };
 }
 
 export interface CommentPermissions {

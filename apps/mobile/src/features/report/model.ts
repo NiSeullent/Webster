@@ -89,3 +89,33 @@ export function reportBody(target: { target_type: ReportTargetType; target_id: s
     ...(target.target_type === 'user' ? { block_user: blockUser } : {}),
   };
 }
+
+/* ------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * The player's report entries (tests/player-report.test.mjs): the Feed bar's and the Standalone player's "More" menu
+ * (src/player/SitePlayer.tsx) offer "Report this story / site / page", each a `/report` route → createReport.
+ * Signed-out viewers (the report route needs a session) and the site owner get none.
+ */
+interface ReportableSite {
+  id: string;
+  title: string;
+  owner: { id: string };
+  pages: ReadonlyArray<{ id: string; key: string; title: string }>;
+}
+
+export interface PlayerReportAction {
+  label: string;
+  route: string;
+}
+
+export function playerReportActions(o: { site: ReportableSite; pageKey?: string | null; story?: { id: string } | null; viewerId?: string | null }): PlayerReportAction[] {
+  const { site, story } = o;
+  if (!o.viewerId || o.viewerId === site.owner.id) return [];
+  const acts: PlayerReportAction[] = [];
+  if (story) acts.push({ label: 'Report this story', route: reportRoute({ target_type: 'story', target_id: story.id, subject: `Story: “${site.title}”` }) });
+  acts.push({ label: 'Report this site', route: reportRoute({ target_type: 'site', target_id: site.id, subject: `“${site.title}”` }) });
+  const page = site.pages.length > 1 ? site.pages.find((p) => p.key === o.pageKey) : undefined;
+  if (page) acts.push({ label: 'Report this page', route: reportRoute({ target_type: 'page', target_id: page.id, subject: `“${page.title}” in “${site.title}”` }) });
+  return acts;
+}

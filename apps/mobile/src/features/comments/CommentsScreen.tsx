@@ -13,7 +13,7 @@ import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { Initial } from '@/features/social';
 import { reportRoute } from '@/features/report/model';
-import { applyCreated, applyEdited, applyRemoved, buildThread, commentPermissions, withReplies, type Comment, type ThreadState } from './thread';
+import { applyCreated, applyEdited, applyRemoved, buildThread, commentPermissions, repliesQuery, withRepliesPage, type Comment, type ThreadState } from './thread';
 import { reactionsRoute, type EngageTarget } from './route';
 
 function ago(iso: string): string {
@@ -187,6 +187,7 @@ export function CommentsScreen({ target, siteId, highlight }: { target: EngageTa
   const [sort, setSort] = useState<'recent' | 'top'>('recent');
   const list = useCursorList('listComments', { query: { ...target, sort } });
   const [replies, setReplies] = useState<ThreadState['replies']>({});
+  const [cursors, setCursors] = useState<NonNullable<ThreadState['cursors']>>({});
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [loadingReplies, setLoadingReplies] = useState<string | null>(null);
@@ -197,12 +198,13 @@ export function CommentsScreen({ target, siteId, highlight }: { target: EngageTa
   const ownerId = target.target_type === 'story' ? (story.data?.owner.id ?? null) : (site.data?.owner.id ?? null);
   const closed = site.data ? !site.data.comments_enabled : false;
 
-  const state: ThreadState = useMemo(() => ({ top: list.items, replies }), [list.items, replies]);
+  const state: ThreadState = useMemo(() => ({ top: list.items, replies, cursors }), [list.items, replies, cursors]);
   const { setItems } = list;
   const commit = useCallback(
     (next: ThreadState) => {
       setItems(() => next.top);
       setReplies(next.replies);
+      setCursors(next.cursors ?? {});
     },
     [setItems],
   );
@@ -211,8 +213,9 @@ export function CommentsScreen({ target, siteId, highlight }: { target: EngageTa
   async function loadReplies(parentId: string) {
     setLoadingReplies(parentId);
     try {
-      const page = await api.call('listCommentReplies', { path: { commentId: parentId }, query: { limit: 50 } });
-      commit(withReplies(state, parentId, [...(state.replies[parentId] ?? []), ...page.items]));
+      // Each "View N more replies" tap loads the next cursor page (50 replies), not page 1 again.
+      const page = await api.call('listCommentReplies', { path: { commentId: parentId }, query: repliesQuery(state, parentId) });
+      commit(withRepliesPage(state, parentId, page));
     } catch (e) {
       notifyError(e);
     } finally {

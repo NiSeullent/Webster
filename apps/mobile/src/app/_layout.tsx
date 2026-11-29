@@ -6,7 +6,7 @@ import { RealtimeProvider } from '@/lib/realtime';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ShareSheetProvider } from '@/player/ShareSheet';
 import { UnreadProvider } from '@/lib/unread';
-import { useTokens } from '@/ui';
+import { ActionSheetHost, useTokens } from '@/ui';
 
 function RootStack() {
   const { status } = useSession();
@@ -97,6 +97,7 @@ export default function RootLayout() {
           <UnreadProvider>
             <ShareSheetProvider>
               <RootStack />
+              <ActionSheetHost />
             </ShareSheetProvider>
           </UnreadProvider>
         </RealtimeProvider>

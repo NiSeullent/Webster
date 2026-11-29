@@ -2,15 +2,17 @@
  * WEBSTER service UI kit for React Native (tokens from @webster/ui-tokens, icons shared with the web app).
  * Service UI only: site content is rendered by @webster/renderer-native with site tokens.
  */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, ToastAndroid, View, type ColorValue, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICON_PATHS, ICON_STROKE_WIDTH, fontFamily, type ServiceIconName } from '@webster/ui-tokens';
 import { isApiError, isNetworkError } from '@webster/sdk';
+import { planActions, type ActionItem } from '@/lib/actions';
 import { useTokens } from './theme';
 
 export { useTokens };
+export type { ActionItem };
 
 export function Icon({ name, size = 24, color, filled }: { name: ServiceIconName; size?: number; color?: ColorValue; filled?: boolean }) {
   const { c } = useTokens();
@@ -212,6 +214,57 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </SafeAreaView>
       </View>
     </Modal>
+  );
+}
+
+interface ActionRequest {
+  title: string;
+  message?: string;
+  actions: ActionItem[];
+  cancel: ActionItem;
+}
+let presentActions: ((r: ActionRequest) => void) | null = null;
+
+/**
+ * A menu of actions (profile "More", conversation "Options", player "More"). A native alert when it fits; on Android a
+ * menu of more than three buttons (Cancel included) opens the in-app sheet (`ActionSheetHost`), because the native
+ * dialog drops every button after the third. Native alerts are cancelable (back / tap outside).
+ */
+export function showActions(title: string, actions: readonly ActionItem[], message?: string): void {
+  const plan = planActions(Platform.OS, actions);
+  if (plan.mode === 'sheet' && presentActions) {
+    presentActions({ title, ...(message ? { message } : {}), actions: plan.actions, cancel: plan.cancel });
+    return;
+  }
+  // No sheet host mounted (never the case under the root layout): fall back to a native alert of the first actions.
+  const buttons = plan.mode === 'alert' ? plan.buttons : [...plan.actions.slice(0, 2), plan.cancel];
+  Alert.alert(title, message, buttons, { cancelable: true, onDismiss: () => buttons.find((b) => b.style === 'cancel')?.onPress?.() });
+}
+
+/** Renders `showActions` sheets; mounted once in the root layout. */
+export function ActionSheetHost() {
+  const [req, setReq] = useState<ActionRequest | null>(null);
+  useEffect(() => {
+    const present = (r: ActionRequest) => setReq(r);
+    presentActions = present;
+    return () => {
+      if (presentActions === present) presentActions = null;
+    };
+  }, []);
+  const close = (run?: () => void) => {
+    setReq(null);
+    run?.();
+  };
+  return (
+    <Sheet open={req !== null} onClose={() => close(req?.cancel.onPress)} title={req?.title ?? ''}>
+      {req?.message ? <Text secondary>{req.message}</Text> : null}
+      <View accessibilityRole="menu" style={{ gap: 8 }}>
+        {req?.actions.map((a) => (
+          <Button key={a.text} title={a.text} variant={a.style === 'destructive' ? 'danger' : 'secondary'} onPress={() => close(a.onPress)} />
+        ))}
+        <Button title={req?.cancel.text ?? 'Cancel'} variant="ghost" onPress={() => close(req?.cancel.onPress)} />
+      </View>
+    </Sheet>
   );
 }
 
