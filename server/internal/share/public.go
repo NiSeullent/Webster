@@ -133,6 +133,7 @@ func (m *Module) loadViewable(ctx context.Context, v types.Viewer, siteID string
 		if ok {
 			out.Story = &st
 			ref.StoryExpired = st.Deleted || !st.ExpiresAt.After(m.d.Clock.Now())
+			ref.StoryID = st.ID
 		}
 	}
 	d, err := m.d.Policy.CanViewSite(ctx, v, ref)

@@ -68,8 +68,28 @@ type World struct {
 func TestMatrix(t *testing.T) {
 	w := build(t)
 	for _, s := range suites {
-		t.Run(s.name, func(t *testing.T) { s.fn(t, w) })
+		t.Run(s.name, func(t *testing.T) { s.fn(t, w.forTest(t)) })
 	}
+}
+
+// forTest returns a view of the world whose clients report on t (sub-test failures stay in the sub-test).
+func (w *World) forTest(t *testing.T) *World {
+	n := *w
+	for _, p := range []**testkit.User{&n.Owner, &n.Follower, &n.Friend, &n.Stranger, &n.BlockedByOwner, &n.Blocker,
+		&n.Muter, &n.Suspended, &n.Admin, &n.Moderator} {
+		u := **p
+		u.Client = u.Client.ForTest(t)
+		*p = &u
+	}
+	n.Anon = w.Anon.ForTest(t)
+	return &n
+}
+
+// user rebinds a user created inside a suite to the suite's test.
+func user(t *testing.T, u *testkit.User) *testkit.User {
+	n := *u
+	n.Client = u.Client.ForTest(t)
+	return &n
 }
 
 type suite struct {

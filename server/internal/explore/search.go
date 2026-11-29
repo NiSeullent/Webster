@@ -263,6 +263,7 @@ func (m *Module) listableStories(ctx context.Context, v types.Viewer, idList []s
 		if site, ok := rows[s.SiteID]; ok {
 			ref := site.Ref()
 			ref.StoryExpired = !now.Before(s.ExpiresAt)
+			ref.StoryID = s.ID
 			refs = append(refs, ref)
 		}
 	}

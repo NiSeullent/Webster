@@ -223,6 +223,7 @@ func (m *Module) visible(ctx context.Context, v types.Viewer, list []Story, surf
 			}
 			ref := site.Ref()
 			ref.StoryExpired = s.Expired(now)
+			ref.StoryID = s.ID
 			d, err := m.d.Policy.CanViewSite(ctx, v, ref)
 			if err != nil {
 				return nil, nil, err
@@ -238,6 +239,7 @@ func (m *Module) visible(ctx context.Context, v types.Viewer, list []Story, surf
 		if site, ok := rows[s.SiteID]; ok && s.DeletedAt == nil {
 			ref := site.Ref()
 			ref.StoryExpired = s.Expired(now)
+			ref.StoryID = s.ID
 			refs = append(refs, ref)
 		}
 	}
@@ -651,6 +653,7 @@ func (m *Module) viewable(ctx context.Context, v types.Viewer, id string) (Story
 		return s, err
 	}
 	ref := site.Ref()
+	ref.StoryID = s.ID
 	if s.ExpiredAt != nil {
 		ref.StoryExpired = true
 	}

@@ -211,6 +211,9 @@ type SiteRef struct {
 	Removed          bool
 	Deleted          bool
 	StoryExpired     bool // set for story-backed sites past expires_at
+	// StoryID is set for story-backed sites (kind story) by readers that know the story: the story's own moderation
+	// flags (`content_flags` target_type story) then gate the site as well (P-3.1, ADR-0821).
+	StoryID string
 }
 
 type TargetRef struct {

@@ -54,7 +54,13 @@ func (m *Module) entry(ctx context.Context, id string) (entryRow, error) {
 }
 
 func (m *Module) canRead(ctx context.Context, v types.Viewer, ref policy.GuestbookRef, e entryRow) (bool, error) {
-	return m.d.Policy.CanViewGuestbookEntry(ctx, v, ref, e.AuthorID, e.Visibility, e.Status)
+	ok, err := m.d.Policy.CanViewGuestbookEntry(ctx, v, ref, e.AuthorID, e.Visibility, e.Status)
+	if err != nil || !ok {
+		return false, err
+	}
+	// Moderation gate (`remove_content` / `hide_content` on guestbook_entry): only the author keeps seeing it.
+	d, err := m.d.Policy.CanViewContent(ctx, v, "guestbook_entry", e.ID, e.AuthorID)
+	return d.Allowed, err
 }
 
 // recount maintains guestbooks.entry_count (approved, top-level) and pending_count (D-10).
@@ -86,6 +92,12 @@ func (m *Module) renderEntries(ctx context.Context, v types.Viewer, rows []entry
 			if err != nil {
 				res.Close()
 				return nil, err
+			}
+			if d, err := m.d.Policy.CanViewContent(ctx, v, "guestbook_entry", r.ID, r.AuthorID); err != nil {
+				res.Close()
+				return nil, err
+			} else if !d.Allowed {
+				continue
 			}
 			replies[*r.ParentID] = r
 			authors = append(authors, r.AuthorID)

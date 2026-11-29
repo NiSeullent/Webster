@@ -219,6 +219,14 @@ func (m *Module) Refs(ctx context.Context, idList []string, v types.Viewer) (map
 	if err != nil {
 		return nil, err
 	}
+	owners := make(map[string]string, len(assets))
+	for id, a := range assets {
+		owners[id] = a.OwnerID
+	}
+	// One flag query for the batch (moderation gate of CanViewAsset; warms the per-request policy cache).
+	if _, err := m.d.Policy.HiddenContent(ctx, v, "asset", owners); err != nil {
+		return nil, err
+	}
 	for id, a := range assets {
 		ok, err := m.canView(ctx, v, a)
 		if err != nil {
