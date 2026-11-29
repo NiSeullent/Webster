@@ -187,6 +187,40 @@ func TestVerifyWIRAcceptsRealProjects(t *testing.T) {
 	}
 }
 
+// TestVerifyWIRAcceptsDynamicURLs: the constant-URL folding (S3-18) must not reject URLs whose scheme is allowed or
+// only known at run time (the runtime checks those), nor Object.prototype names used as record keys (S3-19).
+func TestVerifyWIRAcceptsDynamicURLs(t *testing.T) {
+	shop := loadJSON(t, filepath.Join(repoRoot(t), "packages/wir/fixtures/valid/business-shop.wir.json"))
+	lit := func(t, v string) map[string]any { return map[string]any{"k": "lit", "t": t, "v": v} }
+	x := map[string]any{"k": "var", "scope": "const", "name": "x"}
+	link := func(href any) map[string]any {
+		return map[string]any{"n": "el", "type": "Link", "props": map[string]any{"href": href},
+			"children": []any{map[string]any{"n": "text", "value": lit("string", "x")}}}
+	}
+	doc := clone(t, shop)
+	p := doc["pages"].([]any)[0].(map[string]any)
+	p["body"] = append(p["body"].([]any),
+		link(map[string]any{"k": "str", "parts": []any{"https://example.com/u/", x}}),
+		link(map[string]any{"k": "str", "parts": []any{x, "/path"}}),      // scheme unknown until run time
+		link(map[string]any{"k": "str", "parts": []any{"java", x, ":x"}}), // likewise (the runtime blocks it)
+		link(map[string]any{"k": "cond", "test": x, "then": lit("url", "mailto:a@example.com"), "else": lit("url", "tel:+15551234")}),
+		link(map[string]any{"k": "call", "fn": "url", "args": []any{map[string]any{"k": "str", "parts": []any{"https://", x}}}}),
+		map[string]any{"n": "el", "type": "SocialLinks", "props": map[string]any{"links": map[string]any{"k": "list", "items": []any{
+			map[string]any{"k": "rec", "fields": map[string]any{"kind": lit("string", "web"), "url": lit("url", "https://example.com"), "label": lit("string", "javascript:not-a-url-field")}},
+		}}}},
+		map[string]any{"n": "text", "value": map[string]any{"k": "get", "key": "constructor", "opt": true,
+			"obj": map[string]any{"k": "rec", "fields": map[string]any{"__proto__": map[string]any{"k": "lit", "t": "int", "v": json.Number("1")}, "constructor": lit("string", "c")}}}},
+	)
+	if _, err := DecodeBundle(forge(t, doc), DecodeOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for typ, want := range map[string]bool{"url?": true, "string": false, `"url" | "site"`: false, "list<{ kind: string, url: url, label: string? }>": true, "map<url>": false} {
+		if got := urlShapeOf(typ) != nil; got != want {
+			t.Errorf("urlShapeOf(%q) = %v, want %v", typ, got, want)
+		}
+	}
+}
+
 // TestDecodeBundleRejectsMaliciousWIR feeds bundles a compromised compiler could produce (canonical, correctly
 // hashed, consistent manifest) with WIR outside the closed world. Before ADR-0833 every one of them was stored.
 func TestDecodeBundleRejectsMaliciousWIR(t *testing.T) {
@@ -236,6 +270,19 @@ func TestDecodeBundleRejectsMaliciousWIR(t *testing.T) {
 		{"data: url in open", shop, addNode(button(map[string]any{"s": "open", "url": lit("url", "data:text/html,<script>alert(1)</script>")})), "scheme"},
 		{"userinfo url in open", shop, addNode(button(map[string]any{"s": "open", "url": lit("url", "https://webster.app@evil.example/")})), "userinfo"},
 		{"share url with blob:", shop, addNode(button(map[string]any{"s": "share", "target": "url", "url": lit("url", "blob:https://x/1")})), "scheme"},
+		// Constant URLs inside expressions (A10 S3-18): before, only a bare `lit` was checked.
+		{"constant str url", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "str", "parts": []any{"javascript:alert(1)"}}}, map[string]any{"children": text("x")})), "scheme"},
+		{"constant str url split over parts", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "str", "parts": []any{"java", lit("string", "script"), ":alert(1)"}}}, map[string]any{"children": text("x")})), "scheme"},
+		{"constant scheme before a variable", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "str", "parts": []any{"javascript:", map[string]any{"k": "var", "scope": "const", "name": "x"}}}}, map[string]any{"children": text("x")})), "scheme"},
+		{"constant userinfo before a variable", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "str", "parts": []any{"https://webster.app@evil.example/", map[string]any{"k": "var", "scope": "const", "name": "x"}}}}, map[string]any{"children": text("x")})), "userinfo"},
+		{"url in a conditional", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "cond", "test": map[string]any{"k": "var", "scope": "const", "name": "flag"}, "then": lit("string", "javascript:alert(1)"), "else": lit("url", "https://example.com")}}, map[string]any{"children": text("x")})), "scheme"},
+		{"url() builtin of a constant", shop, addNode(el("Link", map[string]any{"href": map[string]any{"k": "call", "fn": "url", "args": []any{lit("string", "javascript:alert(1)")}}}, map[string]any{"children": text("x")})), "scheme"},
+		{"constant str url in open", shop, addNode(button(map[string]any{"s": "open", "url": map[string]any{"k": "str", "parts": []any{"data:text/html,<script>alert(1)</script>"}}})), "scheme"},
+		{"conditional url in share", shop, addNode(button(map[string]any{"s": "share", "target": "url", "url": map[string]any{"k": "cond", "test": map[string]any{"k": "var", "scope": "const", "name": "flag"}, "then": lit("url", "https://example.com"), "else": lit("url", "blob:https://x/1")}})), "scheme"},
+		{"url field of a SocialLinks record", shop, addNode(el("SocialLinks", map[string]any{"links": map[string]any{"k": "list", "items": []any{
+			map[string]any{"k": "rec", "fields": map[string]any{"kind": lit("string", "web"), "url": lit("url", "https://example.com")}},
+			map[string]any{"k": "rec", "fields": map[string]any{"kind": lit("string", "x"), "url": lit("string", "javascript:alert(1)")}},
+		}}}, nil)), "scheme"},
 		{"unknown statement", shop, addNode(button(map[string]any{"s": "fetch", "url": lit("url", "https://evil.example")})), "unknown statement kind"},
 		{"unknown platform action", shop, addNode(button(map[string]any{"s": "invoke", "action": "webster.admin.deleteUser", "args": map[string]any{}})), "not a platform action"},
 		{"privileged non-action", shop, addNode(button(map[string]any{"s": "invoke", "action": "webster.dm.send", "args": map[string]any{"body": lit("string", "hi")}})), "not a platform action"},

@@ -22,8 +22,10 @@ import (
 //     `html`, `style`, renderer-internal names like `linkHref` — is rejected;
 //   - statements are the closed set of §6.2, `invoke` names one of the 17 platform actions, `call` builtins exist
 //     with their arity;
-//   - URL literals (`t:"url"`, literal values of url-typed props, `open`/`share url` literals) use an allowed scheme
-//     (https, http, mailto, tel, webster), no userinfo, no control characters, ≤ 2 048 characters;
+//   - URL literals (`t:"url"`) and every URL fixed by constants in a url position (url-typed props incl. url fields
+//     of list/record props, `open`/`share url`; `str` parts folded, `cond`/`url()`/`if_none` followed, a constant
+//     scheme prefix before a variable part; wirurl.go) use an allowed scheme (https, http, mailto, tel, webster), no
+//     userinfo, no control characters, ≤ 2 048 characters; URLs only known at run time are the runtime's check;
 //   - user components exist, their use graph is acyclic, slot outlets and events are declared;
 //   - limits of §10 (node/expression depth, total size, pages, components, assets, tokens, string length).
 //
@@ -657,7 +659,7 @@ func (v *wirVerifier) node(x any, path string, depth int) {
 			if !ok {
 				v.fail(ptr(path+"/props", k), "%s has no property %q", typ, k)
 			}
-			v.propValue(pv, ptr(path+"/props", k), urlTypeRe.MatchString(quotedRe.ReplaceAllString(ptype, "")))
+			v.propValue(pv, ptr(path+"/props", k), urlShapeOf(ptype))
 		}
 		v.handlers(m["on"], path+"/on", setOf(spec.Events...), typ)
 		if c, ok := m["children"]; ok {
@@ -701,7 +703,7 @@ func (v *wirVerifier) node(x any, path string, depth int) {
 			if !params[k] {
 				v.fail(ptr(path+"/props", k), "%s has no parameter %q", name, k)
 			}
-			v.propValue(pv, ptr(path+"/props", k), false)
+			v.propValue(pv, ptr(path+"/props", k), nil)
 		}
 		events := map[string]bool{}
 		for _, e := range listOf(comp["events"]) {
@@ -795,21 +797,16 @@ func (v *wirVerifier) handlers(x any, path string, events map[string]bool, owner
 	}
 }
 
-func (v *wirVerifier) propValue(x any, path string, urlTyped bool) {
+func (v *wirVerifier) propValue(x any, path string, urls *urlShape) {
 	if m, ok := x.(map[string]any); ok && m["k"] == "bind" {
 		v.obj(m, path, []string{"k", "target"})
 		v.target(m["target"], path+"/target")
 		return
 	}
 	v.expr(x, path, 0)
-	if urlTyped {
-		// A literal reaching a url-typed prop must satisfy the URL policy whatever its literal type.
-		if m, ok := x.(map[string]any); ok && m["k"] == "lit" {
-			if s, ok := m["v"].(string); ok {
-				v.urlLiteral(s, path+"/v")
-			}
-		}
-	}
+	// Every constant URL reaching a url position of the prop's type must satisfy the URL policy, whatever its
+	// literal type and however it is spelled (str parts, cond, url(), list/record literals; wirurl.go).
+	v.urlValue(x, path, urls, 0)
 }
 
 // urlLiteral applies the language URL allow-list (language.md §12.3, runtime.md R-7.4) to a literal.
@@ -971,9 +968,6 @@ func (v *wirVerifier) literal(m map[string]any, path string) {
 
 var (
 	colorHexRe = regexp.MustCompile(`^#[0-9A-F]{8}$`)
-	// A registry prop type mentions the primitive `url` (not a quoted literal such as "url" in an enum).
-	quotedRe  = regexp.MustCompile(`"[^"]*"`)
-	urlTypeRe = regexp.MustCompile(`\burl\b`)
 )
 
 func (v *wirVerifier) target(x any, path string) {
@@ -1125,13 +1119,9 @@ func (v *wirVerifier) stmt(x any, path string, depth int) {
 	}
 }
 
-// literalURL checks a constant URL operand of open / share url.
+// literalURL checks the constant URLs an open / share url operand can evaluate to (wirurl.go).
 func (v *wirVerifier) literalURL(x any, path string) {
-	if m, ok := x.(map[string]any); ok && m["k"] == "lit" {
-		if s, ok := m["v"].(string); ok {
-			v.urlLiteral(s, path+"/v")
-		}
-	}
+	v.urlValue(x, path, scalarURL, 0)
 }
 
 // acyclic rejects recursive component uses (W-6): the runtime would expand them without bound.
