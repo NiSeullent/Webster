@@ -1,0 +1,19 @@
+{
+  "name": "@webster/integration",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": { "test": "vitest run", "smoke": "node integ-smoke.mjs" },
+  "dependencies": {
+    "@webster/wir": "workspace:*",
+    "@webster/components": "workspace:*",
+    "@webster/wview-lang": "workspace:*",
+    "@webster/design": "workspace:*",
+    "@webster/runtime": "workspace:*",
+    "@webster/renderer-web": "workspace:*",
+    "@webster/viewport": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": { "vitest": "^3.2.0" }
+}

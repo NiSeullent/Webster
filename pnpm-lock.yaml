@@ -194,6 +194,40 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/integration:
+    dependencies:
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
+      '@webster/design':
+        specifier: workspace:*
+        version: link:../design
+      '@webster/renderer-web':
+        specifier: workspace:*
+        version: link:../renderer-web
+      '@webster/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@webster/viewport':
+        specifier: workspace:*
+        version: link:../viewport
+      '@webster/wir':
+        specifier: workspace:*
+        version: link:../wir
+      '@webster/wview-lang':
+        specifier: workspace:*
+        version: link:../wview-lang
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/renderer-native:
     dependencies:
       '@webster/components':
