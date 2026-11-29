@@ -42,11 +42,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       },
     });
     const offRevoked = rt.on('revoked', () => void signOut());
+    // Connection state on <html data-realtime> (diagnostics and e2e tests).
+    const offState = rt.on('state', ({ state }) => {
+      document.documentElement.dataset.realtime = state;
+    });
     rt.connect();
     setClient(rt);
     return () => {
       offRevoked();
+      offState();
       rt.close();
+      delete document.documentElement.dataset.realtime;
     };
   }, [userId, signOut]);
 

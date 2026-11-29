@@ -91,6 +91,7 @@
   color: var(--wui-color-accent);
 }
 .headerAvatar {
+  text-decoration: none;
   display: grid;
   place-items: center;
   width: 44px;

@@ -9,7 +9,7 @@
     "start": "next start --port 13008",
     "typecheck": "next typegen && tsc --noEmit",
     "stub-api": "node tests/stub-api.mjs",
-    "test:e2e": "node tests/run-e2e.mjs"
+    "test:e2e": "WEBSTER_API_ORIGIN=http://127.0.0.1:19080 NEXT_TELEMETRY_DISABLED=1 next build && playwright test --trace off"
   },
   "dependencies": {
     "@webster/sdk": "workspace:*",
@@ -25,9 +25,11 @@
     "@types/node": "^22.15.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.1",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "typescript": "^5.8.0",
+    "ws": "8.18.3",
     "yaml": "^2.8.1"
   }
 }

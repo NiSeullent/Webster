@@ -30,6 +30,7 @@
 /* Avatar */
 .avatar {
   position: relative;
+  text-decoration: none;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -175,9 +176,6 @@
   background: var(--wui-color-bg-elevated);
   box-shadow: var(--wui-shadow-lg);
   animation: sheetUp var(--wui-motion-normal) var(--wui-motion-easing);
-}
-.sheetDialog,
-.sheet {
 }
 @media (min-width: 768px) {
   .sheet {
@@ -600,11 +598,16 @@
 /* Segmented control */
 .segmented {
   display: inline-flex;
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 3px;
   border-radius: var(--wui-radius-full);
   background: var(--wui-color-surface-alt);
 }
 .segment {
+  flex: none;
   min-height: 34px;
   padding: 0 var(--wui-space-lg);
   border: 0;

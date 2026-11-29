@@ -5,7 +5,8 @@
  * multipart body, CSRF rules of ADR-0304). Handler responses are validated against the documented response schema.
  * Any mismatch is recorded in `violations` (tests assert it stays empty) and answered with 400 (request) or 500
  * (response), so contract drift fails loudly. Operations without a handler answer `501 not_implemented`, like a
- * server module that is not built yet.
+ * server module that is not built yet. `GET /__stub/violations` returns `{ violations, requests }` for out-of-process
+ * test runners.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -204,6 +205,11 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://stub.local');
     const method = (req.method ?? 'GET').toLowerCase();
+    if (url.pathname === '/__stub/violations' && method === 'get') {
+      // Introspection for out-of-process tests (not an API route).
+      send(res, { status: 200, body: { violations, requests: requests.length } });
+      return;
+    }
     if (method === 'options') {
       res.writeHead(204, {
         'access-control-allow-origin': req.headers.origin ?? '*',
