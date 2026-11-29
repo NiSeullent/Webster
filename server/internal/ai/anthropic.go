@@ -28,6 +28,7 @@ type AnthropicProvider struct {
 	model     string
 	effort    anthropic.BetaOutputConfigEffort
 	maxTokens int64
+	secret    string // the API key, only to redact it from errors
 }
 
 // AnthropicOptions configures the provider.
@@ -57,7 +58,8 @@ func NewAnthropicProvider(o AnthropicOptions) (*AnthropicProvider, error) {
 	if o.HTTP != nil {
 		opts = append(opts, option.WithHTTPClient(o.HTTP))
 	}
-	return &AnthropicProvider{client: anthropic.NewClient(opts...), model: o.Model, effort: anthropic.BetaOutputConfigEffortHigh, maxTokens: 32000}, nil
+	return &AnthropicProvider{client: anthropic.NewClient(opts...), model: o.Model, effort: anthropic.BetaOutputConfigEffortHigh, maxTokens: 32000,
+		secret: o.APIKey}, nil
 }
 
 func (p *AnthropicProvider) Name() string  { return "anthropic" }
@@ -101,15 +103,15 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 	msg := anthropic.BetaMessage{}
 	for stream.Next() {
 		if err := msg.Accumulate(stream.Current()); err != nil {
-			return GenerateResult{}, fmt.Errorf("ai: anthropic stream: %w", err)
+			return GenerateResult{}, p.redact(fmt.Errorf("ai: anthropic stream: %w", err))
 		}
 	}
 	if err := stream.Err(); err != nil {
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
-			return GenerateResult{}, fmt.Errorf("ai: anthropic API error %d: %w", apiErr.StatusCode, err)
+			return GenerateResult{}, p.redact(fmt.Errorf("ai: anthropic API error %d: %w", apiErr.StatusCode, err))
 		}
-		return GenerateResult{}, fmt.Errorf("ai: anthropic request failed: %w", err)
+		return GenerateResult{}, p.redact(fmt.Errorf("ai: anthropic request failed: %w", err))
 	}
 	if msg.StopReason == anthropic.BetaStopReasonRefusal {
 		return GenerateResult{}, ErrRefused
@@ -134,6 +136,24 @@ func (p *AnthropicProvider) Generate(ctx context.Context, req GenerateRequest) (
 	}
 	return res, nil
 }
+
+// redact removes the API key from an error before it can reach a log line or a response: SDK errors carry the
+// upstream response body and the request URL, and a gateway behind WEBSTER_AI_BASE_URL may echo request headers
+// (A10, ADR-0836). The original error stays reachable through Unwrap for errors.Is/As.
+func (p *AnthropicProvider) redact(err error) error {
+	if err == nil || len(p.secret) < 4 || !strings.Contains(err.Error(), p.secret) {
+		return err
+	}
+	return redactedError{msg: strings.ReplaceAll(err.Error(), p.secret, "[redacted]"), err: err}
+}
+
+type redactedError struct {
+	msg string
+	err error
+}
+
+func (e redactedError) Error() string { return e.msg }
+func (e redactedError) Unwrap() error { return e.err }
 
 // errMalformed marks a provider answer that could not be parsed (stage `output`, repairable).
 type errMalformed struct{ error }
