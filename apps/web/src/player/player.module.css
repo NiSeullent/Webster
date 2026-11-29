@@ -1,74 +1,240 @@
-/* Placeholder canvas: a bounded vertical viewport (design.md D-14.5). Replaced by A08b's player. */
-.slot {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 0;
-}
-.canvas {
+/*
+ * Site player chrome (service UI, --wui-* tokens only). The canvas itself is painted by the renderer with site tokens.
+ * Canvas geometry (design.md §10.1): W = min(Sw, 520px), H = Sh, centred.
+ */
+.stage {
   position: relative;
-  width: min(100%, 440px);
-  aspect-ratio: 9 / 16;
-  max-height: calc(100dvh - 140px);
-  border-radius: var(--wui-radius-xl);
-  border: 1px solid var(--wui-color-border);
-  background:
-    radial-gradient(120% 80% at 20% 0%, var(--wui-color-accent-soft), transparent 60%),
-    var(--wui-color-surface);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--wui-color-bg);
+  isolation: isolate;
+}
+.canvasBox {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 520px);
+  transform: translateX(-50%);
   overflow: hidden;
 }
-.placeholder {
+.canvas {
+  width: 100%;
+  height: 100%;
+}
+.viewport {
+  width: 100%;
+  height: 100%;
+}
+
+/* Feed action column: beside the column on wide stages (V-6.4), a 56 px site bar over the canvas bottom otherwise. */
+.aside {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(100%, 520px);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.asideColumn {
+  left: calc(50% + 260px + var(--wui-space-md));
+  width: auto;
+  transform: none;
+  bottom: var(--wui-space-xl);
+}
+.siteBar {
+  display: flex;
+  align-items: center;
+  gap: var(--wui-space-sm);
+  height: 56px;
+  padding: 0 var(--wui-space-md) env(safe-area-inset-bottom, 0);
+  background: color-mix(in srgb, var(--wui-color-surface) 92%, transparent);
+  border-top: 1px solid var(--wui-color-border);
+  color: var(--wui-color-text);
+  backdrop-filter: blur(12px);
+}
+.siteBarText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
+.siteBarTitle {
+  font-weight: 700;
+  font-size: var(--wui-type-footnote-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.siteBarOwner {
+  color: var(--wui-color-text-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  gap: 4px;
+}
+.asideColumn .actions {
+  flex-direction: column;
+  gap: var(--wui-space-sm);
+}
+.asideColumn .siteBar {
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--wui-space-md);
+  border: 1px solid var(--wui-color-border);
+  border-radius: var(--wui-radius-lg);
+  max-width: 200px;
+}
+.actionBtn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--wui-radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.actionBtn:hover {
+  background: var(--wui-color-bg);
+}
+.actionBtn:focus-visible {
+  outline: 3px solid var(--wui-color-focus, var(--wui-color-accent));
+  outline-offset: 2px;
+}
+.actionBtn[aria-pressed='true'] {
+  color: var(--wui-color-accent);
+}
+.asideColumn .actionBtn {
+  justify-content: start;
+  grid-auto-flow: column;
+  gap: 8px;
+  padding: 0 12px 0 10px;
+  background: var(--wui-color-surface);
+  border: 1px solid var(--wui-color-border);
+}
+.actionLabel {
+  font-size: var(--wui-type-footnote-size);
+  font-weight: 600;
+}
+.compactOnlyHidden {
+  display: none;
+}
+
+/* Error card (load failure) in service UI. */
+.errorCard {
   position: absolute;
   inset: 0;
   display: grid;
-  align-content: center;
+  place-content: center;
   justify-items: center;
-  gap: var(--wui-space-sm);
-  padding: var(--wui-space-xxl);
+  gap: var(--wui-space-md);
+  padding: var(--wui-space-xl);
   text-align: center;
+  background: var(--wui-color-surface);
+  color: var(--wui-color-text);
 }
-.badge {
-  padding: 2px 10px;
-  border-radius: var(--wui-radius-full);
-  background: var(--wui-color-bg);
-  color: var(--wui-color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.title {
+.errorCard h2 {
   margin: 0;
   font-size: var(--wui-type-title2-size);
-  line-height: var(--wui-type-title2-line);
-  overflow-wrap: anywhere;
 }
-.desc {
+.errorCard p {
   margin: 0;
   color: var(--wui-color-text-secondary);
 }
-.note {
-  margin: var(--wui-space-md) 0 0;
-  color: var(--wui-color-text-tertiary);
-  font-size: var(--wui-type-footnote-size);
+
+/* Share sheet. */
+.share {
+  display: grid;
+  gap: var(--wui-space-md);
 }
-.pages {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin: var(--wui-space-sm) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
+.shareGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--wui-space-sm);
 }
-.pages li {
-  padding: 2px 8px;
-  border-radius: var(--wui-radius-full);
+.shareUrl {
+  margin: 0;
+  padding: var(--wui-space-sm) var(--wui-space-md);
+  border-radius: var(--wui-radius-md);
   background: var(--wui-color-bg);
   color: var(--wui-color-text-secondary);
+  font-size: var(--wui-type-footnote-size);
+  overflow-wrap: anywhere;
 }
-.pages li[aria-current='page'] {
-  background: var(--wui-color-text);
-  color: var(--wui-color-bg);
+.shareQr {
+  display: grid;
+  justify-items: center;
+  gap: var(--wui-space-md);
+}
+.shareQr img {
+  border-radius: var(--wui-radius-md);
+  background: #fff;
+  padding: 8px;
+}
+.shareNote {
+  margin: 0;
+  color: var(--wui-color-text-secondary);
+}
+.shareError {
+  margin: 0;
+  color: var(--wui-color-danger);
+  font-weight: 600;
+}
+.shareDm {
+  display: grid;
+  gap: var(--wui-space-sm);
+}
+.shareRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wui-space-sm);
+}
+.shareRow > :first-child {
+  flex: 1;
+}
+.shareChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shareChips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border-radius: var(--wui-radius-full);
+  background: var(--wui-color-bg);
+  font-size: var(--wui-type-footnote-size);
+}
+.shareChips button {
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Full-height player regions. */
+.fill {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.embed {
+  position: fixed;
+  inset: 0;
 }

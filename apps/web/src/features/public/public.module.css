@@ -103,3 +103,16 @@
   gap: var(--wui-space-sm);
   justify-content: flex-end;
 }
+
+/* Player routes: the stage fills the viewport below the bar (the canvas is H = Sh, design.md §10.1). */
+.pageFill {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.mainFill {
+  display: block;
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+}

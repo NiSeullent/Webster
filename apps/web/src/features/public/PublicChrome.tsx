@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import s from './public.module.css';
 
 /** Minimal service chrome around share pages (/s, /st, /l): brand, owner attribution, and an app entry point. */
-export function PublicChrome({ children, owner }: { children: ReactNode; owner?: { id: string; display_name: string; handle: string } | null }) {
+export function PublicChrome({ children, owner, fill }: { children: ReactNode; owner?: { id: string; display_name: string; handle: string } | null; fill?: boolean }) {
   return (
-    <div className={s.page}>
+    <div className={fill ? `${s.page} ${s.pageFill}` : s.page}>
       <header className={s.bar}>
         <Link href="/feed" className={s.brand} aria-label="WEBSTER">
           <span className={s.logo} aria-hidden>
@@ -22,7 +22,7 @@ export function PublicChrome({ children, owner }: { children: ReactNode; owner?:
           Open feed
         </Link>
       </header>
-      <main id="main" className={s.main}>
+      <main id="main" className={fill ? `${s.main} ${s.mainFill}` : s.main}>
         {children}
       </main>
     </div>

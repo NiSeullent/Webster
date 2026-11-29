@@ -33,9 +33,16 @@ export default async function StoryPage({ params }: { params: Params }) {
     );
   }
   const site = await loadPublicSite(story.data.site_id);
+  if (site.status !== 'ok') {
+    return (
+      <PublicChrome owner={story.data.owner}>
+        <EmptyState icon="story" title="This story isn’t available" />
+      </PublicChrome>
+    );
+  }
   return (
-    <PublicChrome owner={story.data.owner}>
-      <SitePlayerSlot mode="standalone" siteId={story.data.site_id} site={site.status === 'ok' ? site.data : null} story={story.data} />
+    <PublicChrome owner={story.data.owner} fill>
+      <SitePlayerSlot mode="standalone" siteId={story.data.site_id} site={site.data} story={story.data} />
     </PublicChrome>
   );
 }

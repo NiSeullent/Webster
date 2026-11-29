@@ -1,47 +1,26 @@
 'use client';
-import { Section } from '@/ui';
-import { useApiQuery } from '@/lib/api/hooks';
-import { QueryState } from '@/lib/api/QueryState';
-import { PageHeader, Screen } from '@/shell/PageHeader';
-import { SitePlayerSlot } from '@/player/SitePlayerSlot';
-import { SiteCardItem, SiteGrid } from '../common/items';
+import { useSearchParams } from 'next/navigation';
+import { useMemo } from 'react';
+import { FeedPlayer } from '@/player/FeedPlayer';
+import { feedSourceFromQuery } from '@/player/feedSource';
+import s from './feed.module.css';
 
 /**
- * Feed: recommendation feed (getFeed). Stage B (A08b) replaces the slot with the Feed Mode viewport player that pages
- * from one site to the next; the queued items below come from the same response.
+ * Feed: the Feed Mode player fills the area between the header and the tab bar (rail / sidebar on larger screens).
+ * Source: getFeed (cursor + session seed); `?start=<siteId>` comes from "Open in WEBSTER feed"; `?sites=` and
+ * `?user=` inject a source (see src/player/feedSource.ts).
  */
 export function FeedScreen() {
-  const feed = useApiQuery('getFeed', { query: { limit: 20 } });
-  const items = feed.data?.items ?? [];
-  const first = items[0];
+  const params = useSearchParams();
+  const key = params.toString();
+  const source = useMemo(() => {
+    const seed = Math.random().toString(36).slice(2, 12);
+    return feedSourceFromQuery(new URLSearchParams(key), seed);
+  }, [key]);
   return (
-    <Screen>
-      <PageHeader title="Feed" subtitle="Sites picked for you" />
-      <QueryState
-        loading={feed.loading}
-        error={feed.error}
-        onRetry={feed.reload}
-        feature="The feed"
-        empty={items.length === 0}
-        emptyState={{ icon: 'feed', title: 'Nothing in your feed yet', description: 'New sites appear here as people publish them.' }}
-      >
-        {first && (
-          <SitePlayerSlot
-            mode="feed"
-            siteId={first.site.id}
-            site={null}
-            feed={{ requestId: feed.data!.feed_request_id, items, nextCursor: feed.data!.next_cursor }}
-            label={`Feed: ${first.site.title}`}
-          />
-        )}
-        <Section title="Up next">
-          <SiteGrid>
-            {items.map((it) => (
-              <SiteCardItem key={`${it.site.id}-${it.position}`} site={it.site} />
-            ))}
-          </SiteGrid>
-        </Section>
-      </QueryState>
-    </Screen>
+    <div className={s.feed}>
+      <h1 className={s.vh}>Feed</h1>
+      <FeedPlayer key={key} source={source} />
+    </div>
   );
 }

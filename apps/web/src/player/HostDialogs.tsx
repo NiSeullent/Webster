@@ -8,18 +8,33 @@ import type { ExternalUrlInfo } from '@webster/sdk/platform-host';
 import { Button, Input, List, ListRow, Sheet, TextArea } from '@/ui';
 import { useCursorList } from '@/lib/api/hooks';
 import { QueryState } from '@/lib/api/QueryState';
+import { ShareSheet, type ShareTarget } from './ShareSheet';
+
+/** A share request from the PlatformHost (`share`), the end card or the Feed action column. */
+export interface ShareRequest {
+  url: string;
+  title?: string;
+  text?: string;
+  /** Short links and DM shares need a typed target; null for plain URLs. */
+  target: ShareTarget | null;
+}
 
 type Pending =
   | { kind: 'confirm'; title: string; body?: string; confirmLabel: string; danger?: boolean; resolve: (v: boolean) => void }
   | { kind: 'external'; info: ExternalUrlInfo; resolve: (v: boolean) => void }
   | { kind: 'collection'; resolve: (v: string | null) => void }
-  | { kind: 'booking'; slot?: string; note?: string; resolve: (v: { slot?: string; note?: string } | null) => void };
+  | { kind: 'booking'; slot?: string; note?: string; resolve: (v: { slot?: string; note?: string } | null) => void }
+  | { kind: 'share'; req: ShareRequest; resolve: (v: boolean) => void };
 
 export interface HostDialogs {
   confirm(opts: { title: string; body?: string; confirmLabel?: string; danger?: boolean }): Promise<boolean>;
   confirmExternalUrl(info: ExternalUrlInfo): Promise<boolean>;
   pickCollection(): Promise<string | null>;
   confirmBooking(req: { slot?: string; note?: string }): Promise<{ slot?: string; note?: string } | null>;
+  /** The WEBSTER share sheet; resolves true when the viewer copied, shared or sent the link. */
+  share(req: ShareRequest): Promise<boolean>;
+  /** True while any host dialog is open (the viewport's `modal` suppression, viewport.md §7.3). */
+  readonly open: boolean;
 }
 
 const Ctx = createContext<HostDialogs | null>(null);
@@ -67,7 +82,7 @@ export function HostDialogsProvider({ children }: { children: ReactNode }) {
     return new Promise<T>((resolve) => {
       // A newer dialog cancels an older one.
       const prev = ref.current;
-      if (prev) (prev.resolve as (v: unknown) => void)(prev.kind === 'confirm' || prev.kind === 'external' ? false : null);
+      if (prev) (prev.resolve as (v: unknown) => void)(prev.kind === 'confirm' || prev.kind === 'external' || prev.kind === 'share' ? false : null);
       setPending(make((v) => {
         setPending(null);
         resolve(v);
@@ -81,13 +96,15 @@ export function HostDialogsProvider({ children }: { children: ReactNode }) {
       confirmExternalUrl: (info) => open<boolean>((resolve) => ({ kind: 'external', info, resolve })),
       pickCollection: () => open<string | null>((resolve) => ({ kind: 'collection', resolve })),
       confirmBooking: (req) => open<{ slot?: string; note?: string } | null>((resolve) => ({ kind: 'booking', ...req, resolve })),
+      share: (req) => open<boolean>((resolve) => ({ kind: 'share', req, resolve })),
+      open: pending !== null,
     }),
-    [open],
+    [open, pending],
   );
 
   const cancel = () => {
     if (!pending) return;
-    (pending.resolve as (v: unknown) => void)(pending.kind === 'confirm' || pending.kind === 'external' ? false : null);
+    (pending.resolve as (v: unknown) => void)(pending.kind === 'confirm' || pending.kind === 'external' || pending.kind === 'share' ? false : null);
   };
 
   return (
@@ -136,6 +153,14 @@ export function HostDialogsProvider({ children }: { children: ReactNode }) {
           </div>
         )}
       </Sheet>
+      <ShareSheet
+        open={pending?.kind === 'share'}
+        url={pending?.kind === 'share' ? pending.req.url : ''}
+        {...(pending?.kind === 'share' && pending.req.title ? { title: pending.req.title } : {})}
+        {...(pending?.kind === 'share' && pending.req.text ? { text: pending.req.text } : {})}
+        target={pending?.kind === 'share' ? pending.req.target : null}
+        onDone={(completed) => pending?.kind === 'share' && pending.resolve(completed)}
+      />
       <Sheet open={pending?.kind === 'collection'} onClose={cancel} title="Add to collection">
         {pending?.kind === 'collection' && <CollectionPicker onPick={(id) => pending.resolve(id)} />}
       </Sheet>

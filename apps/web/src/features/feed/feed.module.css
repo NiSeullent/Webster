@@ -1,0 +1,28 @@
+/* The Feed stage: fixed between the shell's header and tab bar (phones) / beside the rail or sidebar (tablet, desktop). */
+.feed {
+  position: fixed;
+  top: calc(var(--wui-layout-header-height) + env(safe-area-inset-top));
+  bottom: calc(var(--wui-layout-tab-bar-height) + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+@media (min-width: 768px) {
+  .feed {
+    left: var(--wui-layout-rail-width);
+    bottom: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .feed {
+    left: var(--wui-layout-sidebar-width);
+  }
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

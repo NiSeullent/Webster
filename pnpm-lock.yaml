@@ -84,12 +84,24 @@ importers:
 
   apps/web:
     dependencies:
+      '@webster/design':
+        specifier: workspace:*
+        version: link:../../packages/design
+      '@webster/renderer-web':
+        specifier: workspace:*
+        version: link:../../packages/renderer-web
+      '@webster/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@webster/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       '@webster/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
+      '@webster/viewport':
+        specifier: workspace:*
+        version: link:../../packages/viewport
       '@webster/wir':
         specifier: workspace:*
         version: link:../../packages/wir
