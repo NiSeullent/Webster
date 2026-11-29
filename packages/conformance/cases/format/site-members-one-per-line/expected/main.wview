@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "T"
+  kind: page
+  lang: "en"
+}
+
+state {
+  a: int = 0
+  b: int = 1
+}

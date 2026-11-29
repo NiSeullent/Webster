@@ -1,0 +1,14 @@
+webster 1.0
+
+type Project = { title: string, year: int, cover: image, link: url? }
+
+component ProjectCard(project: Project, compact: bool = false) {
+  event select(title: string)
+
+  Card(radius: $radius.md, shadow: $shadow.card, label: project.title, on tap: emit select(project.title)) {
+    Image(src: project.cover, alt: project.title, ratio: 1.5)
+    Heading(level: 3) { project.title }
+    if !compact { Text(variant: caption) { "{project.year}" } }
+    if project.link != none { Link(href: project.link ?? "https://webster.example") { "Open" } }
+  }
+}

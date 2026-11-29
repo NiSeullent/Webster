@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { type { h1: { family: $font.display, size: 40px, line: 0.9 } } }

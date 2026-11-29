@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const a: int = max(1, b: 2)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

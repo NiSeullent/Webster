@@ -51,7 +51,7 @@ import { BUILTIN_SET, builtinArgExpect, builtinArity, builtinSignatures, isBuilt
 import { cvalKey, evalWir, strOf, type CVal } from './consteval.js';
 import { contrastRatio, composite, resolveDesign, type ChainEntry, type ResolvedDesign } from './design.js';
 import { DiagnosticBag, snippet } from './diagnostics.js';
-import { TOKEN_CATEGORY_NAMES } from './lexer.js';
+import { RESERVED_WORDS, TOKEN_CATEGORY_NAMES } from './lexer.js';
 import { PLATFORM_ACTION_SPECS, SLUG_RE, checkConstActionArg, isPlatformAction } from './platform.js';
 import type { LoadedProject, Module } from './project.js';
 import type { Span } from './source.js';
@@ -337,6 +337,18 @@ export class Checker {
   private convention(name: string, file: string, span: Span, pascal: boolean): void {
     if (pascal ? PASCAL.test(name) : CAMEL_OR_SNAKE.test(name)) return;
     this.err('WV3040', file, span, `\`${name}\` should be ${pascal ? 'PascalCase' : 'lowerCamelCase or snake_case'}`);
+  }
+
+  /** WV6004 / WV6005 for a language feature (builtin, component or statement keyword). */
+  private feature(name: string, c: Ctx, span: Span): void {
+    const dep = this.opts.deprecations?.[name];
+    if (dep) this.err('WV6004', c.mod.path, span, `\`${name}\` is deprecated since ${dep.since} and will be removed in ${dep.removal}`);
+    const need = this.opts.featureVersions?.[name];
+    const v = c.mod.version;
+    if (need && v) {
+      const [maj, min] = need.split('.').map(Number) as [number, number];
+      if (v.major < maj || (v.major === maj && v.minor < min)) this.err('WV6005', c.mod.path, span, `\`${name}\` requires \`webster ${need}\` or later in the header`);
+    }
   }
 
   private urlProblem(s: string): { code: string; msg: string } | undefined {
@@ -782,7 +794,7 @@ export class Checker {
       const m = cs.module;
       const declared = d.type ? this.typeOf(d.type, m, 'const') : undefined;
       const scope = (cs.scopeOwner as Scope | undefined) ?? this.moduleScope(m);
-      const c: Ctx = { mod: m, scope, constOnly: `constant \`${d.name.name}\``, where: 'const', template: !!cs.scopeOwner };
+      const c: Ctx = { mod: m, scope, constOnly: d.name.name, where: 'const', template: !!cs.scopeOwner };
       const er = this.expr(d.value, c, declared);
       if (declared) {
         this.assign(er, declared, d.value.span, c);
@@ -792,7 +804,7 @@ export class Checker {
         cs.type = er.type;
       }
       cs.wir = er.wir;
-      if (!er.konst) this.err('WV3034', m.path, d.value.span, `\`constant ${d.name.name}\` must be a compile-time constant`);
+      if (!er.konst) this.err('WV3034', m.path, d.value.span, `\`${d.name.name}\` must be a compile-time constant`);
     }
     cs.vsym.type = cs.type;
     cs.vsym.info.detail = `const ${cs.name}: ${typeToString(cs.type)}`;
@@ -916,7 +928,11 @@ export class Checker {
     const components: Record<string, WirComponent> = {};
     const emitComps = [...reach].filter((c) => c.wir).sort((a, b) => (a.wirName < b.wirName ? -1 : a.wirName > b.wirName ? 1 : 0));
     for (const c of emitComps) components[c.wirName] = c.wir!;
-    if (emitComps.length > COMPILER_LIMITS.maxComponents) this.err('WV5011', m.path, { start: 0, end: 0 }, 'project has more than 500 components');
+    const userComps = this.allComps.filter((x) => !x.module.isStdlib);
+    if (userComps.length > COMPILER_LIMITS.maxComponents) {
+      const over = userComps[COMPILER_LIMITS.maxComponents]!;
+      this.err('WV5011', over.module.path, over.decl.name.span, `project has more than 500 components (${userComps.length})`);
+    }
 
     if (!this.design) return undefined;
     const design: WirDesign = this.design.wir;
@@ -1372,7 +1388,8 @@ export class Checker {
     const c: Ctx = { mod: m, scope: local, inStmt: true, action: a, where: 'statements', ...(comp ? { comp } : {}), ...(page ? { page } : {}) };
     this.snapshot(c, a.decl.body.span, 'statements');
     const body = this.stmts(a.decl.body.stmts, c);
-    a.wir = { name: a.wirName, params: a.params.map((p) => toWirParam(p)), body };
+    // action parameter defaults are filled in at call sites (wir.md §6.2: `call` args are positional, arity = params)
+    a.wir = { name: a.wirName, params: a.params.map((p) => ({ name: p.name, type: toWirType(p.type) })), body };
     return a.wir;
   }
 
@@ -1840,6 +1857,7 @@ export class Checker {
     const name = e.name.name;
     const file = c.mod.path;
     const spec = getComponent(name);
+    this.feature(name, c, e.name.span);
     if (e.args) {
       const end = e.args.length ? e.args[e.args.length - 1]!.span.end + 1 : e.name.span.end + 2;
       const present = e.args.map((a) => (a.kind === 'OnArg' ? `on ${a.event.name}` : a.kind === 'PosArg' ? '' : a.key.name)).filter(Boolean);
@@ -1960,7 +1978,7 @@ export class Checker {
       const msg = iss.code === 'WV3025' && slotName ? `unknown slot \`${slotName}\` on \`${name}\`` : iss.message;
       this.err(iss.code, file, sp, msg);
     }
-    this.staticRules(e, spec, c, props, consts, ers, argSpan, on, r.info);
+    this.staticRules(e, spec, c, props, consts, ers, argSpan, on, { ...r.info, text: r.info.text || hasTextDeep(r.nodes) });
     info.elements.push(name);
     const node: WirNode = { n: 'el', type: name, props };
     if (Object.keys(on).length) node.on = on;
@@ -2120,7 +2138,8 @@ export class Checker {
           if (!worst || r < worst.r) worst = { r, key, f: f0, b: b0 };
         }
         if (worst && worst.r < 4.5) {
-          const msg = `[${worst.key}] foreground ${fref.startsWith('#') ? fref : fref} ${worst.f} on background ${bref} ${worst.b}: ${worst.r.toFixed(2)}:1 < ${worst.r < 3 ? '3' : '4.5'}:1`;
+          const show = (ref: string, hex: string): string => (ref.startsWith('#') ? hex : `${ref} ${hex}`);
+          const msg = `[${worst.key}] foreground ${show(fref, worst.f)} on background ${show(bref, worst.b)}: ${worst.r.toFixed(2)}:1 < ${worst.r < 3 ? '3' : '4.5'}:1`;
           this.err('WV4023', file, at('color'), msg, undefined, worst.r < 3 ? 'error' : 'warning');
         }
       }
@@ -2236,6 +2255,7 @@ export class Checker {
 
   private stmt(s: A.Stmt, c: Ctx): { stmt: WirStmt; result?: Type } | undefined {
     const file = c.mod.path;
+    if (s.kind !== 'Error') this.feature(s.kind === 'IfStmt' ? 'if' : s.kind.toLowerCase(), c, { start: s.span.start, end: s.span.start + (s.kind === 'IfStmt' ? 2 : s.kind.length) });
     switch (s.kind) {
       case 'Set': {
         const t = this.lvalue(s.target, c, false);
@@ -2584,8 +2604,9 @@ export class Checker {
     return false;
   }
 
+  /** Result of an erroneous expression (already reported): unknown type, treated as constant to avoid cascades. */
   private unknown(wir: WirExpr = { k: 'lit', t: 'none', v: null }): ER {
-    return { wir, type: T_UNKNOWN, konst: false };
+    return { wir, type: T_UNKNOWN, konst: true };
   }
 
   expr(e: A.Expr, c: Ctx, exp?: Type, flags: { defer?: boolean; noEnum?: boolean } = {}): ER {
@@ -2623,6 +2644,7 @@ export class Checker {
       case 'Name':
         return this.nameExpr(e, c, exp, flags);
       case 'TokenRef': {
+        if (!e.name) return this.unknown();
         if (!TOKEN_CATEGORY_NAMES.has(e.category)) {
           this.err('WV4006', file, e.span, `unknown token category \`${e.category}\``, suggestHint(e.category, [...TOKEN_CATEGORY_NAMES]));
           return this.unknown();
@@ -2747,18 +2769,21 @@ export class Checker {
         v.type = v.constSym.type;
       }
       this.hover(file, e.span, v.info.detail || `${name}: ${typeToString(v.type)}`);
-      if (c.constOnly && v.scope !== 'const') {
+      let konst = v.scope === 'const';
+      if (c.constOnly && !konst) {
         this.err('WV3034', file, e.span, `\`${c.constOnly}\` must be a compile-time constant (\`${name}\` is a ${v.what})`);
+        konst = true;
       }
       return {
         wir: { k: 'var', scope: v.scope, name: v.wirName },
         type: v.type,
-        konst: v.scope === 'const',
+        konst,
         named: true,
         ...(v.templateValue ? { tmpl: true } : {}),
       };
     }
     if (flags.defer) return { wir: { k: 'lit', t: 'enum', v: name }, type: T_UNKNOWN, konst: true, bare: name };
+    if (RESERVED_WORDS.has(name)) return this.unknown(); // WV2001 reported by the parser
     const members = exp ? literalMembers(exp) : [];
     if (members.length) {
       this.err('WV3008', file, e.span, `invalid value \`${name}\`; expected one of ${members.map((m) => `\`${m}\``).join(', ')}`, suggestHint(name, members));
@@ -2791,7 +2816,7 @@ export class Checker {
       case 'viewer':
       case 'site':
         if (c.constOnly) this.err('WV3034', file, e.span, `\`${c.constOnly}\` must be a compile-time constant (\`$${e.name}\` is not)`);
-        return e.name === 'viewer' ? { wir: { k: 'viewer' }, type: VIEWER_TYPE, konst: false } : { wir: { k: 'siteinfo' }, type: SITEINFO_TYPE, konst: false };
+        return e.name === 'viewer' ? { wir: { k: 'viewer' }, type: VIEWER_TYPE, konst: !!c.constOnly } : { wir: { k: 'siteinfo' }, type: SITEINFO_TYPE, konst: !!c.constOnly };
     }
   }
 
@@ -2865,7 +2890,9 @@ export class Checker {
         if (!(k in fields) && !isOptional(ft)) this.err('WV3022', file, e.span.start >= 0 ? { start: e.span.start, end: e.span.start + 1 } : e.span, `missing field \`${k}\` of \`${typeToString(exp!)}\``);
       }
     }
-    return { wir: { k: 'rec', fields }, type: record(types), konst, ...(tmpl ? { tmpl } : {}) };
+    // fields were checked against the expected record type (WV3021/WV3022/WV3005 reported there)
+    const type = recExp ? nonOpt(exp!) : record(types);
+    return { wir: { k: 'rec', fields }, type, konst, ...(tmpl ? { tmpl } : {}) };
   }
 
   private binary(e: A.BinaryExpr, c: Ctx, exp?: Type): ER {
@@ -3055,13 +3082,14 @@ export class Checker {
         : name === 'alpha' || name === 'cubic-bezier'
           ? `\`${name}\` is not callable here: it is only available in \`.wdesign\` values`
           : `\`${name}\` is not callable`;
-      this.err('WV3012', file, e.callee.span, msg, isBuiltin(suggest(name, [...BUILTIN_SET]) ?? '') ? `did you mean \`${suggest(name, [...BUILTIN_SET])}\`?` : undefined);
+      this.err('WV3012', file, e.callee.span, msg, suggestHint(name, [...BUILTIN_SET]));
       for (const a of e.args) this.expr(a.value, c, undefined);
       return this.unknown();
     }
     this.hover(file, e.callee.span, builtinSignatures(name).join('\n'));
+    this.feature(name, c, e.callee.span);
     const ar = builtinArity(name);
-    if (e.args.some((a) => a.key)) {
+    if (e.args.length && e.args.every((a) => a.key)) {
       this.err('WV3012', file, e.callee.span, `\`${name}\` takes positional arguments only`);
     }
     if (e.args.length < ar.min || e.args.length > ar.max) {
@@ -3219,9 +3247,25 @@ class ModScope {
   constructor(readonly module: Module) {}
 }
 
+function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0]!;
+    dp[0] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const tmp = dp[i]!;
+      dp[i] = Math.min(dp[i]! + 1, dp[i - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[a.length]!;
+}
+
 function suggestHint(name: string, cands: string[]): string | undefined {
   const s = suggest(name, cands);
-  return s && s !== name ? `did you mean \`${s}\`?` : undefined;
+  if (!s || s === name) return undefined;
+  const max = name.length <= 4 ? 1 : 2;
+  return editDistance(name.toLowerCase(), s.toLowerCase()) <= max ? `did you mean \`${s}\`?` : undefined;
 }
 
 function containsElement(t: Type, depth = 0): boolean {
@@ -3259,6 +3303,18 @@ function toWirParam(p: ParamSig): WirParam {
   const w: WirParam = { name: p.name, type: toWirType(p.type) };
   if (p.default) w.default = p.default;
   return w;
+}
+
+/** Does a render tree contain text (directly or in descendants)? */
+function hasTextDeep(nodes: readonly WirNode[]): boolean {
+  for (const n of nodes) {
+    if (n.n === 'text') return true;
+    if (n.n === 'el' && (hasTextDeep(n.children ?? []) || ('label' in n.props))) return true;
+    if (n.n === 'if' && (n.branches.some((b) => hasTextDeep(b.body)) || hasTextDeep(n.else ?? []))) return true;
+    if (n.n === 'for' && hasTextDeep(n.body)) return true;
+    if (n.n === 'use' && Object.values(n.slots ?? {}).some((x) => hasTextDeep(x))) return true;
+  }
+  return false;
 }
 
 function mergeInfo(into: ChildrenInfo, from: ChildrenInfo): void {

@@ -1,0 +1,7 @@
+webster 1.0
+
+site { title: "T" }
+
+page home "Home" {
+  Section(fill: viewport, on appear: invoke webster.follow()) { Text { "a" } }
+}

@@ -1,0 +1,9 @@
+webster 1.0
+
+site { title: "T" }
+
+action autoFollow() { invoke webster.follow() }
+
+page home "Home" {
+  Section(fill: viewport, on appear: autoFollow()) { Text { "a" } }
+}

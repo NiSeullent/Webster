@@ -1,0 +1,23 @@
+[
+ {
+  "code": "WV4007",
+  "severity": "error",
+  "file": "d.wdesign",
+  "start": [3, 18],
+  "end": [3, 23]
+ },
+ {
+  "code": "WV4021",
+  "severity": "error",
+  "file": "d.wdesign",
+  "start": [3, 43],
+  "end": [3, 50]
+ },
+ {
+  "code": "WV4021",
+  "severity": "error",
+  "file": "d.wdesign",
+  "start": [3, 43],
+  "end": [3, 50]
+ }
+]

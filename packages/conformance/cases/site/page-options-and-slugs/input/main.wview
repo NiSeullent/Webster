@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "Hello" }
+  }
+}
+
+page about_me "About me" (transition: fade, slug: "about") { Section { Text { "a" } } }
+page Contact_Page "Contact" (transition: slide) { Section { Text { "c" } } }

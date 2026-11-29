@@ -1,0 +1,13 @@
+webster 1.0
+
+import { X } from "https://evil.example/x.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "Hello" }
+  }
+}

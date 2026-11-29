@@ -1,0 +1,6 @@
+webster 1.0
+import design D from "./d.wdesign"
+import { Z } from "@webster/ui/z"
+import { B, A as Alias } from "./b.wcomp"
+import { A } from "./a.wcomp"
+site { title: "T" }

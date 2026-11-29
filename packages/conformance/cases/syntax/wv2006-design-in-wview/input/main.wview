@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+design Nope { color { primary: #000000 } }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

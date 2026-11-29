@@ -1,0 +1,8 @@
+webster 1.0
+site{title:"T"}
+component Chip(){Tag{"x"}}
+page home{Section(fill:viewport){Divider()
+Chip
+Stack(){Text(){"a"}}
+Stack{}
+}}

@@ -25,3 +25,25 @@ export type { Analysis, CompileInput, CompileOptions, CompileResult, CompileStat
 export { PLATFORM_ACTION_SPECS } from './platform.js';
 export type { SemanticIndex, SymbolInfo, SymbolKind, RefEntry, ScopeSnapshot, ArgContext, HoverEntry } from './symbols.js';
 export { normalizePath, resolveImportPath } from './project.js';
+export { getDiagnostics, getHover, getCompletions, getDefinition, getReferences, getDocumentSymbols, getSignatureHelp, rename } from './service.js';
+export type { Location, Hover, CompletionItem, CompletionKind, SignatureHelp, SignatureInformation, DocumentSymbol, TextEdit, RenameResult } from './service.js';
+export {
+  findNodeAt,
+  findNode,
+  nodePath,
+  insertElement,
+  removeNode,
+  moveNode,
+  setArgument,
+  setHandler,
+  removeArgument,
+  setText,
+  wrapNode,
+  addPage,
+  renamePage,
+  setSiteField,
+  removeSiteField,
+  replaceExpression,
+  transferIds,
+} from './edit.js';
+export type { EditResult } from './edit.js';

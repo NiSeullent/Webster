@@ -1,0 +1,10 @@
+webster 1.0
+
+import template Portfolio from "./portfolio.wtemplate"
+
+site {
+  title: "Jane"
+  template: Portfolio(name: "Jane", role: "Designer", accent: #3451D1)
+}
+
+page work "My work" { Section { Text { "custom work page" } } }

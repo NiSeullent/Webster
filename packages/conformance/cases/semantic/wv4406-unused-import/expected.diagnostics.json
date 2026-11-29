@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV4406",
+  "severity": "info",
+  "file": "main.wview",
+  "start": [3, 10],
+  "end": [3, 11]
+ }
+]

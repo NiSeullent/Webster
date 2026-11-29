@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const center: string = "c"
+
+page home "Home" {
+  Section(fill: viewport) {
+    Stack(align: center) { Text { center } }
+  }
+}

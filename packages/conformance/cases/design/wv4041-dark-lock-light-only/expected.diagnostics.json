@@ -1,0 +1,16 @@
+[
+ {
+  "code": "WV4040",
+  "severity": "info",
+  "file": "d.wdesign",
+  "start": [3, 8],
+  "end": [3, 9]
+ },
+ {
+  "code": "WV4041",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [8, 14],
+  "end": [8, 18]
+ }
+]

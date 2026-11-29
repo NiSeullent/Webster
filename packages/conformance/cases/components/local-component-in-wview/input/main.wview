@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+component Hero(title: string) {
+  Heading(level: 1) { title }
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Hero(title: "Welcome")
+  }
+}

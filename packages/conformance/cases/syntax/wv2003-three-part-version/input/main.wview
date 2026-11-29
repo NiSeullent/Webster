@@ -1,0 +1,5 @@
+webster 1.0.0
+
+site { title: "T" }
+
+page home { Section(fill: viewport) { Text { "a" } } }

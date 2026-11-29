@@ -1,0 +1,10 @@
+webster 1.0
+
+import template Portfolio from "./portfolio.wtemplate"
+
+site {
+  title: "Jane"
+  template: Portfolio(name: "Jane", role: "D")
+}
+
+fill outro { Text { "x" } }

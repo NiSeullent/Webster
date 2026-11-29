@@ -1,0 +1,6 @@
+webster 1.0
+
+template T {
+  slot items: list<string>
+  page home { Section(fill: viewport) { for i in items key i { Text { i } } } }
+}

@@ -1,0 +1,10 @@
+webster 1.0
+
+template T(n: int) {
+  site {
+    kind: profile
+    description: "made from a template"
+    lang: "en"
+  }
+  page home { Section(fill: viewport) { Text { "{n * 2}" } } }
+}

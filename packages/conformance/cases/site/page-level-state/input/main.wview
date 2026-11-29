@@ -1,0 +1,12 @@
+webster 1.0
+
+site { title: "T" }
+
+page home "Home" {
+  state { n: int = 0 }
+  action inc() { set n = n + 1 }
+  Section(fill: viewport) {
+    Text { "{n}" }
+    Button(label: "+", on tap: inc())
+  }
+}

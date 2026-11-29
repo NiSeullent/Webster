@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Heading(level: 1) { "a" }
+    Heading(level: 1) { "b" }
+  }
+}

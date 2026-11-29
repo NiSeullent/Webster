@@ -1,0 +1,19 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { lit: bool = false }
+
+page home "Home" {
+  Section(fill: viewport) {
+    if lit {
+      Text { "on" }
+    }
+    else {
+      Text { "off" }
+    }
+    Button(label: "t", on tap: toggle lit)
+  }
+}

@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const r: { if: int, on: string } = { if: 1, on: "x" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{r.if} {r.on}" }
+  }
+}

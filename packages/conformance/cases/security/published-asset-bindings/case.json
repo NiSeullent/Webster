@@ -1,0 +1,14 @@
+{
+  "assets": {
+    "me.jpg": {
+      "id": "ast_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4",
+      "mime": "image/jpeg",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 1000,
+      "width": 800,
+      "height": 600,
+      "placeholder": "LEHV6nWB2y",
+      "dominant": "#C8A27AFF"
+    }
+  }
+}

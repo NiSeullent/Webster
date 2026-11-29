@@ -1,0 +1,11 @@
+webster 1.0
+
+design D {
+  color { veil: alpha($color.primary, 50%), blend: mix(#FF0000, #0000FF, 0.25), short: #F0A }
+  opacity { half: 50% }
+  motion { wobble: cubic-bezier(0.25, 0.1, 0.25, 1.0), quick: 0.25s }
+  type { body: { family: $font.body, size: 16px, line: 24px, tracking: 0.01em, italic: false } }
+  shadow { soft: [{ x: 0px, y: 2px, blur: 4px, color: $color.shadow }, { x: 0px, y: 8px, blur: 16px, spread: -2px, color: $color.shadow }] }
+  size { touch: $space.xxl }
+  mode dark {}
+}

@@ -1,0 +1,11 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "x", on tap: set 1 = 2)
+  }
+}

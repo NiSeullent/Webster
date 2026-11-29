@@ -1,0 +1,16 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const xs = [1, 2.5]
+const ys = [none, "a"]
+const rs = [{ a: 1 }, { a: 2, b: "x" }]
+const t = true ? 1 : 2.0
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(xs)} {len(ys)} {len(rs)} {t}" }
+  }
+}

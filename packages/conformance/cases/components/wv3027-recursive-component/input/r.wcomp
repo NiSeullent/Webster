@@ -1,0 +1,5 @@
+webster 1.0
+
+component A { B() }
+
+component B { A() }

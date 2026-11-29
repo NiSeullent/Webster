@@ -1,0 +1,7 @@
+webster 1.0
+
+const prefix: string = "> "
+
+component Inner(text: string) {
+  Text { "{prefix}{text}" }
+}

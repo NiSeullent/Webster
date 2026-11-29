@@ -1,0 +1,62 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "follow", on tap: {
+      invoke webster.follow()
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "unfollow", on tap: {
+      invoke webster.unfollow(userId: "usr_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4")
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "friend-request", on tap: {
+      invoke webster.friend.request(message: "hi")
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "react", on tap: {
+      invoke webster.react(kind: love, target: page)
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "bookmark", on tap: {
+      invoke webster.bookmark(value: true)
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "collection-add", on tap: {
+      invoke webster.collection.add()
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "comment-open", on tap: {
+      invoke webster.comment.open(target: site)
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "guestbook-open", on tap: {
+      invoke webster.guestbook.open()
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "guestbook-sign", on tap: {
+      invoke webster.guestbook.sign(message: "hello", private: false)
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "dm-open", on tap: {
+      invoke webster.dm.open(draft: "hey")
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "site-open", on tap: {
+      invoke webster.site.open(siteId: "sit_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4", pageId: "about")
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "profile-open", on tap: {
+      invoke webster.profile.open(handle: "jane")
+      if $result.ok { toast "ok" }
+    })
+    Button(label: "story-open", on tap: {
+      invoke webster.story.open()
+      if $result.ok { toast "ok" }
+    })
+  }
+}

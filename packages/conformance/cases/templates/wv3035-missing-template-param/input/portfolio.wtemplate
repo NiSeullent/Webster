@@ -1,0 +1,27 @@
+webster 1.0
+
+type Project = { title: string, year: int }
+
+template Portfolio(name: string, role: string, accent: color = #FF5A36) {
+  site { kind: portfolio }
+  slot intro
+  slot projects: list<Project> = []
+  state { likes: int = 0 }
+  const greeting: string = "Hi, I'm {name}"
+  action like() { set likes = likes + 1 }
+  component Pill(text: string) { Tag { text } }
+
+  page home "Home" {
+    Section(fill: viewport, background: accent) {
+      Heading(level: 1) { greeting }
+      Text { role }
+      slot intro
+      Button(label: "Like {likes}", on tap: like())
+    }
+  }
+  page work "Work" {
+    Section {
+      for p in projects key p.title { Pill(text: "{p.title} {p.year}") }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const a: int = 1 +
+  2
+const b: bool = a > 2
+  && a < 10
+const c: string = b
+  ? "yes"
+  : "no"
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { c }
+    Text { "{a}" } Text { "{b}" }
+  }
+}

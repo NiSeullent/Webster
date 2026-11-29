@@ -1,0 +1,16 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nimport design D from \"./d.wdesign\"\n\nsite {\n  title: \"T\"\n  design: D\n}\n\npage home { Section(fill: viewport) { Text { \"a\" } } }\n",
+      "repeat": "",
+      "times": 0
+    },
+    "d.wdesign": {
+      "prefix": "webster 1.0\n\ndesign D {\n  space {\n",
+      "repeat": "    s{i}: 1px\n",
+      "times": 1950,
+      "suffix": "  }\n  mode dark {}\n}\n"
+    }
+  },
+  "code": "WV5010"
+}

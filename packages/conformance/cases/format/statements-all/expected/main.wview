@@ -1,0 +1,23 @@
+webster 1.0
+
+site { title: "T" }
+
+action a(x: int = 1) {
+  set n = x
+  toggle f
+  append 1 to xs
+  remove 1 from xs
+  remove at 0 from xs
+  navigate next
+  open "https://a.example"
+  share url "https://a.example"
+  copy "c"
+  toast "t" tone info
+  call b()
+  invoke webster.follow()
+  if x > 1 {
+    toast "a"
+  } else {
+    toast "b"
+  }
+}

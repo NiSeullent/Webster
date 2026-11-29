@@ -1,0 +1,30 @@
+[
+ {
+  "code": "WV4405",
+  "severity": "info",
+  "file": "main.wview",
+  "start": [7, 9],
+  "end": [7, 10]
+ },
+ {
+  "code": "WV3041",
+  "severity": "info",
+  "file": "main.wview",
+  "start": [8, 7],
+  "end": [8, 8]
+ },
+ {
+  "code": "WV2015",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [8, 20],
+  "end": [8, 24]
+ },
+ {
+  "code": "WV3001",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [8, 25],
+  "end": [8, 26]
+ }
+]

@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV3017",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [3, 10],
+  "end": [3, 17]
+ }
+]

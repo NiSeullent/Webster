@@ -1,0 +1,17 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const c: color = rgba(255, 90, 54, 0.5)
+const m: color = mix(#FF0000, #0000FF, 0.5)
+const o: int? = none
+const v: int = if_none(o, 3)
+const z: bool = is_none(o)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Box(background: c, borderColor: m, border: 1px) { Text { "{v} {z}" } }
+  }
+}

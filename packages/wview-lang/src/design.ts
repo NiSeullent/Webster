@@ -754,7 +754,7 @@ class Resolver {
       if (!k.startsWith('font.') && !k.startsWith('type.')) continue;
       const fams = k.startsWith('font.') ? (v as string[]) : (v as TypographyRecord).family;
       const def = raw.get(k);
-      if (!def) continue;
+      if (!def || (k.startsWith('type.') && def.trusted)) continue;
       for (const fam of fams) {
         if (!isCatalogFont(fam) && !this.assetFamilies.has(fam)) {
           this.report('WV4035', def, `font family \`${fam}\` is not in the font catalog and not a project asset`);

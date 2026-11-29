@@ -1,0 +1,86 @@
+[
+ {
+  "code": "WV4023",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [17, 23],
+  "end": [17, 46]
+ },
+ {
+  "code": "WV4023",
+  "severity": "warning",
+  "file": "main.wview",
+  "start": [37, 23],
+  "end": [37, 46]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [4, 40],
+  "end": [4, 47]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [4, 40],
+  "end": [4, 47]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [4, 40],
+  "end": [4, 47]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [4, 40],
+  "end": [4, 47]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 18],
+  "end": [5, 25]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 18],
+  "end": [5, 25]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 18],
+  "end": [5, 25]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 18],
+  "end": [5, 25]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 35],
+  "end": [5, 49]
+ },
+ {
+  "code": "WV4020",
+  "severity": "warning",
+  "file": "sunset.wdesign",
+  "start": [5, 35],
+  "end": [5, 49]
+ }
+]

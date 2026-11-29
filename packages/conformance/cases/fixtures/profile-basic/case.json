@@ -1,0 +1,10 @@
+{
+  "assets": {
+    "me.jpg": {
+      "mime": "image/jpeg",
+      "width": 800,
+      "height": 800
+    }
+  },
+  "description": "packages/wir/fixtures/sources/profile-basic compiled with full design tables; must equal fixtures/valid/profile-basic.wir.json modulo design, sources and spans"
+}

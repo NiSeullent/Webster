@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const a: bool = 1 < 2 < 3
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

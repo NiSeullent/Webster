@@ -1,0 +1,11 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nsite { title: \"T\" }\n\nconst big: string = \"",
+      "repeat": "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-_",
+      "times": 1100,
+      "suffix": "\"\n\npage home { Section(fill: viewport) { Text { big } } }\n"
+    }
+  },
+  "code": "WV5006"
+}

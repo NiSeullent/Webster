@@ -1,0 +1,14 @@
+webster 1.0
+
+import design Sunset from "./sunset.wdesign"
+
+site {
+  title: "T"
+  design: Sunset
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "Hello" }
+  }
+}

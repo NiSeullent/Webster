@@ -1,0 +1,9 @@
+webster 1.0
+
+type Item = { title: string, year: int }
+
+const items: list<Item> = [{ title: "Wave", year: 2025 }]
+
+component ProjCard(item: Item) {
+  Box { Text { item.title } }
+}

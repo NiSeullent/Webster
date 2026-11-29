@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+action toggle() { toast "x" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

@@ -1,0 +1,14 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type P = { a: int }
+const ps: list<P> = [{ a: 1 }]
+
+page home "Home" {
+  Section(fill: viewport) {
+    for p in ps { Text { "{p.a}" } }
+  }
+}

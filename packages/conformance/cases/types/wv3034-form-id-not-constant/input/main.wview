@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { f: string = "f" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Form(id: f) { TextField(label: "a", name: "a") }
+  }
+}

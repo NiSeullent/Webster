@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const v: bool = $viewer.signedIn
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{v}" }
+  }
+}

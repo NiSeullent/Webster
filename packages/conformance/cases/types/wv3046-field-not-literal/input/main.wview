@@ -1,0 +1,16 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type P = { y: int }
+const ps: list<P> = [{ y: 1 }]
+const f: string = "y"
+const s: list<P> = sort_by(ps, f)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{len(s)}" }
+  }
+}

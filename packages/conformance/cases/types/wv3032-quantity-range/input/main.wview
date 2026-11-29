@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "T"
+  kind: business
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "x", on tap: invoke webster.cart.add(productId: "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4", quantity: 100))
+  }
+}

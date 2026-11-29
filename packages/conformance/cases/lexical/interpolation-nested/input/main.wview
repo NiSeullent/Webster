@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const names: list<string> = ["a", "b"]
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "joined {join(names, ", ")} and {len("x{1 + 1}y")}" }
+  }
+}

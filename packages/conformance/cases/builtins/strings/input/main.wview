@@ -1,0 +1,24 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const s: string = "  Hello World  "
+const a: string = upper(trim(s))
+const b: string = lower(s)
+const c: string = concat("a", "b", "c")
+const d: list<string> = split("a,b,c", ",")
+const e: string = join(d, "-")
+const f: bool = contains(s, "World") && starts_with("abc", "a") && ends_with("abc", "c")
+const g: string = replace("aaa", "a", "b")
+const h: string = slice("hello", 1, 3)
+const i: string = reverse("abc")
+const j: int = len("한글")
+const k: string = str(42)
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{a}{b}{c}{e}{f}{g}{h}{i}{j}{k}" }
+  }
+}

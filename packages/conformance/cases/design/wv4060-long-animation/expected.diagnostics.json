@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV4060",
+  "severity": "warning",
+  "file": "d.wdesign",
+  "start": [3, 28],
+  "end": [3, 34]
+ }
+]

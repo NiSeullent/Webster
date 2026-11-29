@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { font { display: asset("fonts/Brand.woff2") } mode dark {} }

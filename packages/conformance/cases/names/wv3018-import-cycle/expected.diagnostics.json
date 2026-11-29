@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV3018",
+  "severity": "error",
+  "file": "b.wcomp",
+  "start": [3, 19],
+  "end": [3, 30]
+ }
+]

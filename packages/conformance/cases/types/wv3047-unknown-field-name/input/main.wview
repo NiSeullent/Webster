@@ -1,0 +1,15 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type P = { y: int }
+const ps: list<P> = [{ y: 1 }]
+const s: int = sum(ps, "z")
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{s}" }
+  }
+}

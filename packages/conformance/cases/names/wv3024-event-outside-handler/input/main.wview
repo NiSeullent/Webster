@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+action go() { toast "{$event}" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Button(label: "x", on tap: go())
+  }
+}

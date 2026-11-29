@@ -323,7 +323,8 @@ export function typeBuiltin(name: string, args: Type[], fieldArg: (i: number) =>
         return isPrim(el, 'int') ? T_INT : T_FLOAT;
       }
       const ft = field(1, el);
-      if (ft && !isNumeric(nonOpt(ft)) && !isUnknown(ft)) {
+      if (!ft) return T_UNKNOWN;
+      if (!isNumeric(nonOpt(ft)) && !isUnknown(ft)) {
         issues.push({ code: 'WV3005', arg: 1, message: `type mismatch: expected a numeric field, found \`${typeToString(ft)}\`` });
       }
       return ft && isPrim(nonOpt(ft), 'int') ? T_INT : T_FLOAT;

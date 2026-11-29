@@ -1,0 +1,7 @@
+webster 1.0
+
+site { title: "T" }
+
+const let: int = 1
+
+page home { Section(fill: viewport) { Text { "a" } } }

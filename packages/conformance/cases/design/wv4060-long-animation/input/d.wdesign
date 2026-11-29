@@ -1,0 +1,3 @@
+webster 1.0
+
+design D { motion { sloth: 3000ms } }

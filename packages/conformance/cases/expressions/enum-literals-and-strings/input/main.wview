@@ -1,0 +1,12 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Stack(align: center, justify: "between") { Text(textAlign: end) { "a" } }
+    Box(width: fill, height: auto) { Text { "b" } }
+  }
+}

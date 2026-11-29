@@ -194,7 +194,7 @@ export function compileProject(input: CompileInput): CompileResult {
   if (!v.ok) {
     const limit = v.errors.filter((e) => LIMIT_PATTERNS.test(e.message));
     if (limit.length) {
-      for (const e of limit) diagnostics.push({ code: 'WV5010', severity: 'error', message: `generated WIR exceeds ${e.message} (${e.path})`, file: a.entry ?? '', range: zero });
+      for (const e of limit) diagnostics.push({ code: 'WV5010', severity: 'error', message: `generated WIR exceeds WIR limits: ${e.message} (at ${e.path})`, file: a.entry ?? '', range: zero });
     } else {
       for (const e of v.errors.slice(0, 5)) diagnostics.push({ code: 'WV0001', severity: 'error', message: `internal compiler error: generated WIR failed validation at ${e.path}: ${e.message}`, file: a.entry ?? '', range: zero });
     }

@@ -1,0 +1,13 @@
+webster 1.0
+
+import { Project, ProjectCard } from "./cards.wcomp"
+
+site {
+  title: "Test"
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    ProjectCard()
+  }
+}

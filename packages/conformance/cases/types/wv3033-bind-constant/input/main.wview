@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const c: string = "a"
+
+page home "Home" {
+  Section(fill: viewport) {
+    TextField(label: "c", value: bind c)
+  }
+}

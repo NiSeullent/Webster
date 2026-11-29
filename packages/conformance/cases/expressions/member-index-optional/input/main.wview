@@ -1,0 +1,18 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type User = { name: string, tags: list<string>, extra: { bio: string }? }
+const users: list<User> = [{ name: "a", tags: ["x", "y"], extra: none }]
+const m: map<int> = { one: 1 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { users[0].name }
+    Text { users.0.tags.1 }
+    Text { users[0].extra?.bio ?? "-" }
+    Text { "{m["one"] ?? 0} {"hello"[1]}" }
+  }
+}

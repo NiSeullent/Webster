@@ -1,0 +1,21 @@
+// c0
+webster 1.0  // c1
+
+/* c2 */
+site {
+  title: "T"  // c3
+  // c4
+  kind: page
+}
+
+// c5
+page home {
+  Section(fill: viewport) {
+    // c6
+    Text { "a" }  // c7
+
+    // c8
+  }
+}
+
+// c9

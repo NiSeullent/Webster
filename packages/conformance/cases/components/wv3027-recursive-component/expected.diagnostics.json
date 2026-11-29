@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV3027",
+  "severity": "error",
+  "file": "r.wcomp",
+  "start": [3, 11],
+  "end": [3, 12]
+ }
+]

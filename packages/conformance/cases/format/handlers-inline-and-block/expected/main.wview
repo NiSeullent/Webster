@@ -1,0 +1,16 @@
+webster 1.0
+
+site { title: "T" }
+
+page home {
+  Section(fill: viewport) {
+    Button(label: "a", on tap: toggle x)
+    Button(
+      label: "b",
+      on tap: {
+        set n = n + 1
+        toast "x"
+      },
+    )
+  }
+}

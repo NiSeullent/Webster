@@ -1,0 +1,26 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type Media = { file: asset, pic: image }
+type Opt = { a: int, b: string? }
+const n: float = 1
+const zeroLen: length = 0
+const o: int? = 5
+const m: Media = { file: asset("a.png"), pic: asset("b.jpg") }
+const r: Opt = { a: 1 }
+const wider: { a: int, b: string?, c: bool } = { a: 1, b: "x", c: true }
+const wide: Opt = wider
+const words: map<int> = { one: 1, two: 2 }
+const u: "a" | "b" = "a"
+const link: url = "https://webster.example/a"
+const xs: list<float> = [1, 2.5]
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{n} {zeroLen} {o ?? 0} {r.a} {wide.a} {len(words)} {u} {link} {len(xs)}" }
+    Image(src: m.pic, alt: "p")
+  }
+}

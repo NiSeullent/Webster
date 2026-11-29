@@ -1,0 +1,9 @@
+[
+ {
+  "code": "WV5006",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [5, 21],
+  "end": [5, 22]
+ }
+]

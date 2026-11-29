@@ -1,0 +1,19 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+state { name: string = "" }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Form(id: "contact", on submit: {
+      invoke webster.form.submit(formId: "contact", fields: $event.values)
+      toast $result.ok ? "sent" : $result.message ?? "failed"
+    }) {
+      TextField(label: "Name", name: "name", value: bind name)
+    }
+    Text { name }
+  }
+}

@@ -1,0 +1,18 @@
+webster 1.0
+
+site {
+  title: "Jane Doe"
+  description: "Seoul-based designer"
+  kind: profile
+  lang: "en-US"
+  visibility: unlisted
+  colorMode: light
+  cover: asset("cover.jpg")
+  tags: ["design", "디자인", "ux"]
+}
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "Hello" }
+  }
+}

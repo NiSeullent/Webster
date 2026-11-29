@@ -1,0 +1,13 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+type U = int | string
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "x" }
+  }
+}

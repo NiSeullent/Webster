@@ -1,0 +1,23 @@
+webster 1.0
+
+site {
+  title: "Shop"
+  kind: business
+}
+
+state { items: int = 0 }
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{items}" }
+    Button(label: "add", on tap: {
+      invoke webster.cart.add(productId: "prd_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4", quantity: 2)
+      set items = $result.data?.itemCount ?? items
+    })
+    Button(label: "pay", on tap: {
+      invoke webster.checkout()
+      if $result.data?.status == completed { toast "done" tone success }
+    })
+    Button(label: "book", on tap: invoke webster.booking.request(serviceId: "svc_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4", slot: "2025-03-07T15:05:00Z"))
+  }
+}

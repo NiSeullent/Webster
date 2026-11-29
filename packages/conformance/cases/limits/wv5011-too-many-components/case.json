@@ -1,0 +1,15 @@
+{
+  "synthesize": {
+    "main.wview": {
+      "prefix": "webster 1.0\n\nimport { C0 } from \"./c.wcomp\"\n\nsite { title: \"T\" }\n\npage home { Section(fill: viewport) { C0() } }\n",
+      "repeat": "",
+      "times": 0
+    },
+    "c.wcomp": {
+      "prefix": "webster 1.0\n\n",
+      "repeat": "component C{i} { Text { \"{i}\" } }\n",
+      "times": 501
+    }
+  },
+  "code": "WV5011"
+}

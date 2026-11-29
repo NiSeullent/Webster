@@ -1,0 +1,33 @@
+{
+  "name": "@webster/conformance",
+  "version": "1.0.0",
+  "description": "Webster View language conformance suite: data-driven cases (sources + expected WIR / diagnostics) and a runner for any compiler implementation",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cases/*": "./cases/*"
+  },
+  "files": ["dist", "cases"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "update": "UPDATE_CONFORMANCE=1 vitest run test/conformance.test.ts"
+  },
+  "dependencies": {
+    "@webster/wir": "workspace:*",
+    "@webster/wview-lang": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.15.0"
+  }
+}

@@ -1,0 +1,23 @@
+[
+ {
+  "code": "WV4007",
+  "severity": "error",
+  "file": "e.wdesign",
+  "start": [3, 8],
+  "end": [3, 9]
+ },
+ {
+  "code": "WV3017",
+  "severity": "error",
+  "file": "main.wview",
+  "start": [4, 15],
+  "end": [4, 17]
+ },
+ {
+  "code": "WV4406",
+  "severity": "info",
+  "file": "main.wview",
+  "start": [4, 15],
+  "end": [4, 17]
+ }
+]

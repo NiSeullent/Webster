@@ -1,0 +1,22 @@
+webster 1.0
+
+site {
+  title: "Test"
+}
+
+const i: int = 7 % 3 + 2 * 3 - 1
+const f: float = 7 / 2
+const l: length = 2px * 3 + 4px
+const d: duration = 100ms + 0.2s
+const s: string = "a" + "b"
+const b: bool = !(1 < 2) || 3 >= 3 && 2 != 1
+const n: int? = none
+const c: int = n ?? -1
+const neg: length = -4px
+const t: string = i > 3 ? "big" : "small"
+
+page home "Home" {
+  Section(fill: viewport) {
+    Text { "{i} {f} {l} {d} {s} {b} {c} {neg} {t}" }
+  }
+}

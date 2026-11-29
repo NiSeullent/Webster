@@ -1,0 +1,8 @@
+webster 1.0
+
+import design Mid from "./mid.wdesign"
+
+design Leaf extends Mid {
+  radius { md: 10px }
+  space { md: 20px }
+}
