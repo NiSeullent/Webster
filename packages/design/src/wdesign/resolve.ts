@@ -278,7 +278,8 @@ export function resolveDesign(
     if (colorMode === 'dark') diags.push(diag('WV4041', `colorMode: dark but design ${name} does not support dark; the site renders light`));
   }
 
-  if (opts.checks !== false) diags.push(...checkDesignTables(tables));
+  // §7 findings are per mode key (D-7.2 names the key) and are not deduplicated across keys.
+  const checks = opts.checks !== false ? checkDesignTables(tables) : [];
 
   const wir: WirDesign = {
     name,
@@ -290,7 +291,7 @@ export function resolveDesign(
     tokens: light,
     modes,
   };
-  return { wir, tables, diagnostics: dedupe(diags) };
+  return { wir, tables, diagnostics: [...dedupe(diags), ...checks] };
 }
 
 function mkRaw(key: string, category: DesignTokenCategory, def: TokenDef, level: number, file?: string): RawDef {

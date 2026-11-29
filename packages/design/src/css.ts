@@ -52,7 +52,7 @@ export function lengthToCss(v: LengthValue): string {
     case '%':
       return `${n}%`;
     case 'em':
-      return `${n}em`;
+      return `${trimNumber(v.value, 4)}em`;
     default:
       return v.value === 0 ? '0px' : `${n}px`;
   }
