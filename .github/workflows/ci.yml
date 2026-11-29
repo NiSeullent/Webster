@@ -180,8 +180,9 @@ jobs:
       fail-fast: false
       matrix:
         # real: player/share/deep links on mobile/tablet/desktop (A08b); a05: social/feed/explore; a06: DM/realtime/
-        # notifications/guestbook; studio: Studio edit → compile → publish (A07b); a09: commerce + marketplace.
-        suite: [real, a05, a06, studio, a09, security]
+        # notifications/guestbook; studio: Studio edit → compile → publish (A07b); a09: commerce + marketplace;
+        # full: Master Order Art. 11 end-to-end pipeline + in-site purchase; security: CSP/redirects/links; a11y: axe.
+        suite: [full, real, a05, a06, studio, a09, security, a11y]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

@@ -315,9 +315,9 @@ test('private site: 404 for others, bundle not fetchable; the owner still sees i
   } finally {
     await setVisibility(owner, s.siteId, 'public');
   }
-  // Public again: immutable shared caching.
+  // Public again: shared caching (bounded, ADR-0821).
   const pub = await raw(`/v1/sites/${s.siteId}/builds/${s.buildId}/bundle`);
-  expect(pub.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  expect(pub.headers.get('cache-control')).toBe('public, max-age=300'); // ADR-0821: short shared caching so removals and visibility changes propagate
 });
 
 test('feed: site 1 last page → site 2 (prefetched), signals batched in snake_case, action column', async ({ page }) => {
