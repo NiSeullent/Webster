@@ -164,17 +164,38 @@ test('B sees the site in Feed Mode after a seeded site, and in Explore search', 
   await expect.poll(async () => (await ok<FeedPage>(B.token, 'GET', '/v1/feed?limit=30')).items.some((i) => i.site.id === siteId), { timeout: 60_000 }).toBe(true);
   const all = (await ok<FeedPage>(B.token, 'GET', '/v1/feed?limit=30')).items.filter((i) => SEEDED_HANDLES.includes(i.site.owner.handle));
   expect(all.length, 'seeded sites in the feed').toBeGreaterThan(0);
-  const start = all.sort((x, y) => x.site.page_count - y.site.page_count)[0]!.site.id;
+  // Ranking has seeded jitter: look for a (seeded start site, seed) whose next recommendation is A's site; otherwise a
+  // seed whose plain feed has a seeded site immediately before A's site (then the player walks there site by site).
+  const starts = all.sort((x, y) => x.site.page_count - y.site.page_count).map((i) => i.site.id);
+  let start = '';
   let seed = '';
-  for (let i = 0; i < 200 && !seed; i++) {
-    const f = await ok<FeedPage>(B.token, 'GET', `/v1/feed?limit=5&start_site_id=${start}&seed=full${i}`);
-    if (f.items[0]?.site.id === start && f.items[1]?.site.id === siteId) seed = `full${i}`;
+  let path: string[] = []; // sites shown before the seeded predecessor (no-start mode)
+  for (const s0 of starts) {
+    for (let i = 0; i < 60 && !seed; i++) {
+      const f = await ok<FeedPage>(B.token, 'GET', `/v1/feed?limit=5&start_site_id=${s0}&seed=full${i}`);
+      if (f.items[0]?.site.id === s0 && f.items[1]?.site.id === siteId) [start, seed] = [s0, `full${i}`];
+    }
+    if (seed) break;
   }
-  expect(seed, 'a feed seed with A’s site right after the seeded site').not.toBe('');
+  for (let i = 0; i < 200 && !seed; i++) {
+    const f = await ok<FeedPage>(B.token, 'GET', `/v1/feed?limit=10&seed=free${i}`);
+    const j = f.items.findIndex((x) => x.site.id === siteId);
+    if (j > 0 && j <= 4 && SEEDED_HANDLES.includes(f.items[j - 1]!.site.owner.handle)) {
+      seed = `free${i}`;
+      start = f.items[j - 1]!.site.id;
+      path = f.items.slice(0, j - 1).map((x) => x.site.id);
+    }
+  }
+  expect(seed, 'a feed order with a seeded site right before A’s site').not.toBe('');
 
-  await page.goto(`/feed?start=${start}&seed=${seed}`);
+  await page.goto(seed.startsWith('free') ? `/feed?seed=${seed}` : `/feed?start=${start}&seed=${seed}`);
   const player = page.getByTestId('feed-player');
   await expect(player).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
+  for (const before of path) {
+    await expect(player).toHaveAttribute('data-site-id', before);
+    await settled(page);
+    await leaveSite(page, before);
+  }
   await expect(player).toHaveAttribute('data-site-id', start);
   await settled(page);
   await shot(page, '05-feed-seeded-site', { overflow: false });
