@@ -146,7 +146,7 @@ func (s *Sandbox) doInit() error {
 	}
 	s.node = node
 	if s.cfg.CLI == "" {
-		return errors.New("compile sandbox: wv CLI not found (set WEBSTER_WV_CLI to packages/cli/dist/wv.mjs; build it with `pnpm --filter @webster/cli build`)")
+		return errors.New("compile sandbox: wv CLI not found (set WEBSTER_WV_CLI to packages/cli/dist/wv.mjs; build it with `" + CLIBuildHint + "`)")
 	}
 	src, err := os.ReadFile(s.cfg.CLI)
 	if err != nil {

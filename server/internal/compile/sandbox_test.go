@@ -20,8 +20,8 @@ func requireCLI(t *testing.T) string {
 		t.Skip("WEBSTER_TEST_SKIP_SANDBOX=1")
 	}
 	cli := LocateCLI(os.Getenv("WEBSTER_WV_CLI"), "")
-	if cli == "" {
-		t.Fatal("packages/cli/dist/wv.mjs not found: run `pnpm --filter @webster/cli build` (or set WEBSTER_TEST_SKIP_SANDBOX=1)")
+	if err := CheckCLI(cli); err != nil {
+		t.Fatalf("%v (or set WEBSTER_TEST_SKIP_SANDBOX=1)", err)
 	}
 	return cli
 }
