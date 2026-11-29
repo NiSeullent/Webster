@@ -141,7 +141,9 @@ test('deletion: status with Cancel, banner after signing in again, cancel restor
   const dialog = page.getByRole('dialog', { name: 'Delete account?' });
   await expect(dialog).toContainText('Cancel deletion');
   await dialog.getByLabel('Password').fill(PASSWORD);
+  const requested = page.waitForResponse((r) => r.url().endsWith('/v1/me/deletion') && r.request().method() === 'POST');
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  expect((await requested).status()).toBe(202);
   const d = await api<{ status: string; scheduled_for: string }>(victim.token, 'GET', '/v1/me/deletion');
   expect(d.status).toBe('pending');
   const date = new Date(d.scheduled_for).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' });

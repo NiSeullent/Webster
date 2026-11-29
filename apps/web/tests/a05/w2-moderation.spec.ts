@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, createAdmin, publishSite, raw, register, signedIn, run, type Account } from './w2.helpers';
+import { api, axe, createAdmin, publishSite, raw, register, signedIn, run, type Account } from './w2.helpers';
 
 /**
  * G4.Report + A9.6 (web): reporting content (comment, guestbook entry, collection, product, service, listing, review)
@@ -94,6 +94,30 @@ test('the site owner gets Pin and Delete on other people’s comments in /engage
   await expect(item.getByText('Pinned')).toBeVisible();
   const c = await api<{ pinned: boolean }>(null, 'GET', `/v1/comments/${commentId}`);
   expect(c.pinned).toBe(true);
+
+  // A page target: the owner is resolved through the page's site (comment.site_id), the same Pin / Delete.
+  const site = await api<{ pages: Array<{ id: string }> }>(null, 'GET', `/v1/sites/${siteId}`);
+  const pageId = site.pages[0]!.id;
+  const onPage = (await api<{ id: string }>(reporter.token, 'POST', '/v1/comments', { target_type: 'page', target_id: pageId, body: `On the page ${run}` })).id;
+  await page.goto(`/engage/comments?target_type=page&target_id=${pageId}`);
+  const pageItem = page.locator(`li[data-comment-id="${onPage}"]`);
+  await expect(pageItem.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await pageItem.getByRole('button', { name: 'Pin', exact: true }).click();
+  await expect(pageItem.getByText('Pinned')).toBeVisible();
+  expect((await api<{ pinned: boolean }>(null, 'GET', `/v1/comments/${onPage}`)).pinned).toBe(true);
+
+  // A story target: the owner comes from getStory.
+  const st = await api<{ id: string }>(owner.token, 'POST', '/v1/studio/sites', { kind: 'story', title: `Jiwoo story ${run}`, visibility: 'public', starter: 'story' });
+  const ver = await api<{ id: string }>(owner.token, 'POST', `/v1/studio/sites/${st.id}/versions`, { message: 'story' });
+  const story = await api<{ id: string }>(owner.token, 'POST', '/v1/stories', { site_id: st.id, version_id: ver.id, hours: 24 });
+  const onStory = (await api<{ id: string }>(reporter.token, 'POST', '/v1/comments', { target_type: 'story', target_id: story.id, body: `Nice story ${run}` })).id;
+  await page.goto(`/engage/comments?target_type=story&target_id=${story.id}`);
+  const storyItem = page.locator(`li[data-comment-id="${onStory}"]`);
+  await expect(storyItem.getByRole('button', { name: 'Delete' })).toBeVisible();
+  const del = page.waitForResponse((r) => r.url().endsWith(`/v1/comments/${onStory}`) && r.request().method() === 'DELETE');
+  await storyItem.getByRole('button', { name: 'Delete' }).click();
+  expect((await del).status()).toBe(204);
+  await expect(storyItem).toHaveCount(0);
   await ctx.close();
 });
 
@@ -152,12 +176,16 @@ test('admin console: resolve with remove_content, reverse, audit log, roles; nor
   const { ctx, page } = await signedIn(browser, admin, { width: 1440, height: 900 });
   await page.goto('/admin');
   await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Moderation' })).toBeVisible();
+  await expect(page.getByText(/open$/)).toBeVisible();
+  await axe(page);
   await page.getByRole('link', { name: /Reports/ }).first().click();
   await expect(page).toHaveURL(/\/admin\/reports/);
   const row = page.getByRole('listitem').filter({ hasText: `Fake shop ${run}` });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Review' }).click();
   const sheet = page.getByRole('dialog', { name: /^Report · site/ });
+  await expect(sheet.getByLabel('Reason')).toBeVisible();
+  await axe(page);
   await sheet.getByLabel('Action').selectOption('remove_content');
   await sheet.getByLabel('Reason').fill(`Scam site ${run}`);
   const resolved = page.waitForResponse((r) => r.url().includes('/resolve') && r.ok());
@@ -175,7 +203,8 @@ test('admin console: resolve with remove_content, reverse, audit log, roles; nor
   await rev.getByRole('button', { name: 'Reverse', exact: true }).click();
   await reversed;
   await expect(action.getByText('Reversed')).toBeVisible();
-  expect((await raw(reporter.token, 'GET', `/v1/sites/${siteId}`)).status).toBe(200);
+  // The sites module restores the publication from the moderation.action_reversed event (outbox → consumer).
+  await expect(async () => expect((await raw(reporter.token, 'GET', `/v1/sites/${siteId}`)).status).toBe(200)).toPass({ timeout: 30_000 });
 
   // Audit log filtered by target id: the resolution is recorded on the report, the action and its reversal on the site.
   await page.goto('/admin/audit');
@@ -192,12 +221,14 @@ test('admin console: resolve with remove_content, reverse, audit log, roles; nor
   const reverseRow = audit.getByRole('listitem').filter({ hasText: 'moderation.action_reverse' });
   await expect(reverseRow).toBeVisible();
   await expect(reverseRow.getByText(`@${admin.handle}`)).toBeVisible();
+  await axe(page);
 
   // Roles: grant moderator to the reporter, then revoke.
   await page.goto('/admin/roles');
   await page.getByLabel('Handle').fill(reporter.handle);
   await page.getByRole('button', { name: 'Find' }).click();
   await expect(page.getByText(reporter.name)).toBeVisible();
+  await axe(page);
   const granted = page.waitForResponse((r) => r.url().includes(`/roles/moderator`) && r.request().method() === 'PUT' && r.ok());
   await page.getByRole('button', { name: 'Grant moderator' }).click();
   await granted;
@@ -213,6 +244,7 @@ test('admin console: resolve with remove_content, reverse, audit log, roles; nor
   await n.page.goto('/admin');
   await expect(n.page.getByRole('heading', { name: '403 · Staff only' })).toBeVisible();
   await expect(n.page.getByRole('link', { name: 'Moderation' })).toHaveCount(0);
+  await axe(n.page);
   await n.page.goto('/admin/reports');
   await expect(n.page.getByRole('heading', { name: '403 · Staff only' })).toBeVisible();
   expect((await raw(owner.token, 'GET', '/v1/admin/reports')).status).toBe(403);

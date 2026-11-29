@@ -3,6 +3,7 @@
  * real Go API (API_PORT, default 18005) and the `next start` web app (WEB_PORT, default 13005); accounts are fresh per
  * run (`run` suffix) so the suite can be re-run against the same database.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -151,4 +152,10 @@ export function pngBytes(): Buffer {
     'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC',
     'base64',
   );
+}
+
+/** axe-core with the WCAG 2.0/2.1 A + AA tags (same rule set as tests/a11y): no violations on the current state. */
+export async function axe(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`), `axe on ${page.url()}`).toEqual([]);
 }

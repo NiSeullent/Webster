@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, raw, register, publishSite, signedIn, run, type Account } from './w2.helpers';
+import { api, axe, raw, register, publishSite, signedIn, run, type Account } from './w2.helpers';
 
 /**
  * G4.Privacy + G4.Notifications (web): every PrivacySettings field is editable in /settings/privacy and its effect holds
@@ -36,6 +36,8 @@ test('every privacy field is set through /settings/privacy and enforced for a st
   const { ctx, page } = await signedIn(browser, owner);
   await page.goto('/settings/privacy');
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Who can see my profile' })).toBeVisible();
+  await axe(page);
 
   await pick(page, 'Who can see my profile', 'Friends');
   await pick(page, 'Who can see my followers and following', 'Only me');
@@ -104,6 +106,7 @@ test('per-category notification channels and quiet hours are stored; engagement 
   await page.getByRole('switch', { name: 'Quiet hours' }).click();
   await page.getByLabel('From').fill('22:30');
   await page.getByLabel('Until').fill('07:15');
+  await axe(page);
   done = put();
   await page.getByRole('button', { name: 'Save quiet hours' }).click();
   await done;

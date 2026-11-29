@@ -62,11 +62,11 @@ export function ProfileScreen({ userId }: { userId?: string }) {
             </div>
             {p.bio && <p className={s.bio}>{p.bio}</p>}
             {(p.pronouns || p.location || p.links.length > 0) && (
-              <p className={s.bio} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', justifyContent: 'inherit' }}>
+              <p className={s.meta}>
                 {p.pronouns && <span>{p.pronouns}</span>}
                 {p.location && <span>{p.location}</span>}
                 {p.links.map((l) => (
-                  <a key={l.url} href={l.url} rel="noopener noreferrer nofollow ugc" target="_blank">
+                  <a key={l.url} className={s.metaLink} href={l.url} rel="noopener noreferrer nofollow ugc" target="_blank">
                     {l.label}
                   </a>
                 ))}
