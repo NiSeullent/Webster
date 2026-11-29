@@ -4,7 +4,7 @@
  * through the payment adapter), install into one of your projects or start a new site from it, reviews; the seller's
  * listings and listing creation from a project version (re-compiled in the server sandbox).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isApiError, type Schema } from '@webster/sdk';
@@ -12,8 +12,10 @@ import { Avatar, Badge, Button, ButtonLink, Card, Input, List, ListRow, Segmente
 import { browserApi } from '@/lib/api/browser';
 import { useApiQuery, useCursorList, useMutation } from '@/lib/api/hooks';
 import { LoadMore, QueryState, errorMessage } from '@/lib/api/QueryState';
+import { useSession } from '@/lib/session';
 import { PageHeader, Screen } from '@/shell/PageHeader';
-import { money, timeAgo } from '../common/format';
+import { longDate, money, timeAgo } from '../common/format';
+import { ReportSheet } from '../moderation/ReportSheet';
 import s from './commerce.module.css';
 
 type Kind = 'all' | Schema<'ListingKind'>;
@@ -98,8 +100,15 @@ export function MarketplaceScreen() {
 export function ListingScreen({ listingId }: { listingId: string }) {
   const listing = useApiQuery('getListing', { path: { listingId } });
   const reviews = useCursorList('listListingReviews', { path: { listingId } });
+  const versions = useCursorList('listListingVersions', { path: { listingId } });
+  const { viewer } = useSession();
   const router = useRouter();
   const toast = useToast();
+  const [reporting, setReporting] = useState(false);
+  const remove = useMutation(async () => {
+    await browserApi().call('deleteListing', { path: { listingId } });
+    return true;
+  });
   const [installOpen, setInstallOpen] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const acquire = useMutation(() => browserApi().call('acquireListing', { path: { listingId }, body: {} }));
@@ -171,21 +180,63 @@ export function ListingScreen({ listingId }: { listingId: string }) {
                     <Button variant="primary" loading={acquire.pending} onClick={onAcquire}>{l.price.amount === 0 ? 'Get for free' : `Buy · ${money(l.price)}`}</Button>
                   )}
                   {l.demo_site_id ? <ButtonLink href={`/s/${l.demo_site_id}`} icon="external">Live demo</ButtonLink> : null}
+                  {l.viewer?.is_seller ? (
+                    <Button
+                      variant="danger"
+                      loading={remove.pending}
+                      onClick={async () => {
+                        if (!window.confirm('Withdraw this listing? People who already got it keep access.')) return;
+                        if (await remove.run()) {
+                          toast({ message: 'Listing withdrawn', tone: 'success' });
+                          router.push('/marketplace/sell');
+                        }
+                      }}
+                    >
+                      Withdraw listing
+                    </Button>
+                  ) : viewer ? (
+                    <Button variant="ghost" icon="flag" onClick={() => setReporting(true)}>
+                      Report listing
+                    </Button>
+                  ) : null}
                 </div>
+                {remove.error ? <p role="alert" className={s.error}>{errorMessage(remove.error)}</p> : null}
               </div>
             </Card>
+            <section aria-label="Versions" className={s.stack}>
+              <h2 className={s.h2}>Versions</h2>
+              <QueryState loading={versions.loading} error={versions.error} empty={versions.items.length === 0} emptyState={{ icon: 'marketplace', title: 'No versions yet' }}>
+                <List label="Versions">
+                  {versions.items.map((v) => (
+                    <ListRow key={v.id} icon="marketplace" title={`v${v.version}${l.current_version?.id === v.id ? ' (current)' : ''}`} subtitle={[v.changelog, longDate(v.created_at)].filter(Boolean).join(' · ')} />
+                  ))}
+                </List>
+                <LoadMore hasMore={versions.hasMore} loading={versions.loadingMore} onClick={versions.loadMore} />
+              </QueryState>
+            </section>
             <section aria-label="Reviews" className={s.stack}>
               <h2 className={s.h2}>Reviews</h2>
-              {acqId && !l.viewer?.is_seller && !reviewed ? <ReviewForm listingId={listingId} onDone={() => { setReviewed(true); reviews.reload(); listing.reload(); }} /> : null}
+              {acqId && !l.viewer?.is_seller && !reviewed && !reviews.items.some((r) => r.author.id === viewer?.id) ? <ReviewForm listingId={listingId} onDone={() => { setReviewed(true); reviews.reload(); listing.reload(); }} /> : null}
               <QueryState loading={reviews.loading} error={reviews.error} empty={reviews.items.length === 0} emptyState={{ icon: 'comment', title: 'No reviews yet' }}>
                 <List label="Reviews">
                   {reviews.items.map((r) => (
-                    <ReviewRow key={r.id} review={r} isSeller={Boolean(l.viewer?.is_seller)} onChange={(x) => reviews.setItems((xs) => xs.map((y) => (y.id === x.id ? x : y)))} />
+                    <ReviewRow
+                      key={r.id}
+                      review={r}
+                      isSeller={Boolean(l.viewer?.is_seller)}
+                      onChange={(x) => reviews.setItems((xs) => xs.map((y) => (y.id === x.id ? x : y)))}
+                      onRemoved={() => {
+                        reviews.setItems((xs) => xs.filter((y) => y.id !== r.id));
+                        setReviewed(false);
+                        listing.reload();
+                      }}
+                    />
                   ))}
                 </List>
               </QueryState>
             </section>
             {installOpen && acqId && <InstallSheet acquisitionId={acqId} onClose={() => setInstallOpen(false)} />}
+            {reporting && <ReportSheet open onClose={() => setReporting(false)} target={{ target_type: 'listing', target_id: l.id }} subject={`“${l.title}”`} />}
           </>
         )}
       </QueryState>
@@ -193,16 +244,48 @@ export function ListingScreen({ listingId }: { listingId: string }) {
   );
 }
 
-function ReviewRow({ review, isSeller, onChange }: { review: Schema<'Review'>; isSeller: boolean; onChange: (r: Schema<'Review'>) => void }) {
+function ReviewRow({ review, isSeller, onChange, onRemoved }: { review: Schema<'Review'>; isSeller: boolean; onChange: (r: Schema<'Review'>) => void; onRemoved: () => void }) {
+  const { viewer } = useSession();
+  const toast = useToast();
+  const mine = Boolean(viewer && review.author.id === viewer.id);
   const [reply, setReply] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [rating, setRating] = useState(review.rating);
+  const [body, setBody] = useState(review.body);
+  const [reporting, setReporting] = useState(false);
   const send = useMutation(() => browserApi().call('replyListingReview', { path: { reviewId: review.id }, body: { body: reply.trim() } }));
+  const update = useMutation(() => browserApi().call('updateListingReview', { path: { reviewId: review.id }, body: { rating, body: body.trim() } }));
+  const remove = useMutation(async () => {
+    await browserApi().call('deleteListingReview', { path: { reviewId: review.id } });
+    return true;
+  });
   return (
     <ListRow
       leading={<Avatar name={review.author.display_name} src={review.author.avatar?.url} size={40} />}
       title={<><span className={s.stars} aria-label={`${review.rating} of 5`}>{stars(review.rating)}</span> {review.author.display_name}</>}
       subtitle={
         <>
-          {review.body} <span className={s.muted}>· {timeAgo(review.created_at)}</span>
+          {editing ? (
+            <span className={s.form} style={{ display: 'grid', marginTop: 8 }}>
+              <span className={s.slots} role="radiogroup" aria-label="Edit rating">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" role="radio" aria-checked={rating === n} className={s.slot} aria-pressed={rating === n} onClick={() => setRating(n)}>
+                    {n}★
+                  </button>
+                ))}
+              </span>
+              <TextArea label="Edit review" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={2} />
+              {update.error ? <span role="alert" className={s.error}>{errorMessage(update.error)}</span> : null}
+              <span className={s.row}>
+                <Button size="sm" variant="primary" loading={update.pending} onClick={async () => { const r = await update.run(); if (r) { onChange(r); setEditing(false); } }}>Save review</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+              </span>
+            </span>
+          ) : (
+            <>
+              {review.body} <span className={s.muted}>· {timeAgo(review.created_at)}{review.updated_at !== review.created_at ? ' · edited' : ''}</span>
+            </>
+          )}
           {review.seller_reply ? <><br />Seller: {review.seller_reply}</> : null}
           {isSeller && !review.seller_reply ? (
             <span className={s.row} style={{ marginTop: 8 }}>
@@ -210,7 +293,34 @@ function ReviewRow({ review, isSeller, onChange }: { review: Schema<'Review'>; i
               <Button size="sm" disabled={!reply.trim()} loading={send.pending} onClick={async () => { const r = await send.run(); if (r) onChange(r); }}>Reply</Button>
             </span>
           ) : null}
+          {remove.error ? <span role="alert" className={s.error}>{errorMessage(remove.error)}</span> : null}
+          {reporting && <ReportSheet open onClose={() => setReporting(false)} target={{ target_type: 'review', target_id: review.id }} subject={`${review.author.display_name}’s review`} />}
         </>
+      }
+      actions={
+        mine && !editing ? (
+          <>
+            <Button size="sm" onClick={() => { setRating(review.rating); setBody(review.body); setEditing(true); }}>Edit review</Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={remove.pending}
+              onClick={async () => {
+                if (!window.confirm('Delete your review?')) return;
+                if (await remove.run()) {
+                  toast({ message: 'Review deleted', tone: 'success' });
+                  onRemoved();
+                }
+              }}
+            >
+              Delete review
+            </Button>
+          </>
+        ) : viewer && !mine ? (
+          <Button size="sm" variant="ghost" icon="flag" aria-label={`Report review by ${review.author.display_name}`} onClick={() => setReporting(true)}>
+            Report
+          </Button>
+        ) : undefined
       }
     />
   );
@@ -339,18 +449,63 @@ export function AcquisitionsScreen() {
 export function SellScreen() {
   const mine = useCursorList('listMyListings');
   const [open, setOpen] = useState(false);
+  const [versionFor, setVersionFor] = useState<{ id: string; title: string } | null>(null);
+  const toast = useToast();
   return (
     <Screen>
       <PageHeader title="Sell on the marketplace" subtitle="List a template, component or design from one of your projects" backHref="/marketplace" actions={<Button variant="primary" icon="plus" onClick={() => setOpen(true)}>New listing</Button>} />
       <QueryState loading={mine.loading} error={mine.error} onRetry={mine.reload} empty={mine.items.length === 0} emptyState={{ icon: 'marketplace', title: 'No listings yet', description: 'Save a version of a project that uses your template, component or design, then list it.' }}>
         <List label="Your listings">
           {mine.items.map((l) => (
-            <ListRow key={l.id} href={`/marketplace/${l.id}`} icon="marketplace" title={l.title} subtitle={`${l.kind} · ${money(l.price)} · ${l.acquisition_count} uses · ${l.rating.count} reviews`} />
+            <ListRow
+              key={l.id}
+              href={`/marketplace/${l.id}`}
+              icon="marketplace"
+              title={l.title}
+              subtitle={`${l.kind} · ${money(l.price)} · ${l.acquisition_count} uses · ${l.rating.count} reviews`}
+              actions={
+                <>
+                  <Button size="sm" aria-label={`New version of ${l.title}`} onClick={() => setVersionFor(l)}>
+                    New version
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Withdraw ${l.title}`}
+                    onClick={async () => {
+                      if (!window.confirm(`Withdraw “${l.title}”? People who already got it keep access.`)) return;
+                      try {
+                        await browserApi().call('deleteListing', { path: { listingId: l.id } });
+                        mine.setItems((xs) => xs.filter((x) => x.id !== l.id));
+                        toast({ message: 'Listing withdrawn', tone: 'success' });
+                      } catch (e) {
+                        toast({ message: errorMessage(e), tone: 'danger' });
+                      }
+                    }}
+                  >
+                    Withdraw
+                  </Button>
+                </>
+              }
+            />
           ))}
         </List>
         <LoadMore hasMore={mine.hasMore} loading={mine.loadingMore} onClick={mine.loadMore} />
       </QueryState>
       {open && <NewListingSheet onClose={() => setOpen(false)} onCreated={() => { setOpen(false); mine.reload(); }} />}
+      {versionFor && (
+        <NewVersionSheet
+          key={versionFor.id}
+          listingId={versionFor.id}
+          title={versionFor.title}
+          onClose={() => setVersionFor(null)}
+          onCreated={(v) => {
+            setVersionFor(null);
+            toast({ message: `Published v${v.version}`, tone: 'success' });
+            mine.reload();
+          }}
+        />
+      )}
     </Screen>
   );
 }
@@ -438,6 +593,89 @@ function NewListingSheet({ onClose, onCreated }: { onClose: () => void; onCreate
         <label className={s.row}>
           <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publish right away
         </label>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Publish a new version of a listing (createListingVersion) from a saved project version; re-compiled in the sandbox. */
+function NewVersionSheet({ listingId, title, onClose, onCreated }: { listingId: string; title: string; onClose: () => void; onCreated: (v: Schema<'ListingVersion'>) => void }) {
+  const sites = useCursorList('listStudioSites');
+  const [siteId, setSiteId] = useState('');
+  const projectVersions = useCursorList('listVersions', { path: { siteId } }, { enabled: Boolean(siteId) });
+  const published = useCursorList('listListingVersions', { path: { listingId } });
+  const listing = useApiQuery('getListing', { path: { listingId } });
+  const [versionId, setVersionId] = useState('');
+  const [entry, setEntry] = useState('');
+  const [version, setVersion] = useState('');
+  // Defaults from the current version: same entry, next minor version number.
+  const cur = listing.data?.current_version;
+  useEffect(() => {
+    if (!cur) return;
+    setEntry((e) => e || cur.entry);
+    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(cur.version);
+    setVersion((v) => v || (m ? `${m[1]}.${Number(m[2]) + 1}.0` : '1.0.0'));
+  }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [changelog, setChangelog] = useState('');
+  const create = useMutation(() =>
+    browserApi().call('createListingVersion', {
+      path: { listingId },
+      body: { source_version_id: versionId, version, entry: entry.trim(), ...(changelog.trim() ? { changelog: changelog.trim() } : {}) },
+    }),
+  );
+  const valid = versionId && /^\d+\.\d+\.\d+$/.test(version) && /^[A-Z][A-Za-z0-9_]{0,63}$/.test(entry.trim());
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`New version of ${title}`}
+      description="The project version is re-compiled in the WEBSTER sandbox; people who got the listing can update to it."
+      actions={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="version-form" loading={create.pending} disabled={!valid}>
+            Publish version
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="version-form"
+        className={s.form}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const v = await create.run();
+          if (v) onCreated(v);
+        }}
+      >
+        {create.error ? <p role="alert" className={s.error}>{isApiError(create.error) && create.error.status === 409 ? 'This version number already exists.' : gateError(create.error)}</p> : null}
+        <label className={s.label}>
+          Project
+          <select className={s.select} value={siteId} onChange={(e) => { setSiteId(e.target.value); setVersionId(''); }}>
+            <option value="">Choose a project…</option>
+            {sites.items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>
+        </label>
+        <label className={s.label}>
+          Project version
+          <select className={s.select} value={versionId} onChange={(e) => setVersionId(e.target.value)} disabled={!siteId}>
+            <option value="">Choose a version…</option>
+            {projectVersions.items.map((v) => <option key={v.id} value={v.id}>#{v.number} {v.message || ''} · {timeAgo(v.created_at)}</option>)}
+          </select>
+        </label>
+        <div className={s.formRow}>
+          <Input label="Version number" value={version} onChange={(e) => setVersion(e.target.value.trim())} maxLength={20} hint="major.minor.patch" />
+          <Input label="Entry" value={entry} onChange={(e) => setEntry(e.target.value)} maxLength={64} />
+        </div>
+        <TextArea label="Changelog" value={changelog} onChange={(e) => setChangelog(e.target.value)} maxLength={2000} rows={2} />
+        <div>
+          <span className={s.label}>Published versions</span>
+          <List label="Published versions">
+            {published.items.map((v) => (
+              <ListRow key={v.id} icon="marketplace" title={`v${v.version}`} subtitle={[v.changelog, longDate(v.created_at)].filter(Boolean).join(' · ')} />
+            ))}
+          </List>
+        </div>
       </form>
     </Sheet>
   );

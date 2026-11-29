@@ -33,6 +33,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   const stories = useCursorList('listUserStories', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'stories' && !hidden });
   const collections = useCursorList('listUserCollections', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'collections' && !hidden });
   const [report, setReport] = useState(false);
+  const siteItems = sites.items.filter((x) => x.kind !== 'story');
 
   if (!id) return <QueryState loading={false} error={null} />;
   const rel = p?.relationship;
@@ -46,6 +47,10 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   return (
     <Screen>
       <QueryState loading={profile.loading && !p} error={profile.error} onRetry={profile.reload} feature="Profiles" skeletonRows={2}>
+        {p && p.cover && !hidden && (
+          // eslint-disable-next-line @next/next/no-img-element -- media-origin URL
+          <img src={p.cover.url} alt={p.cover.alt ?? ''} style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 16, display: 'block', marginBottom: 12 }} />
+        )}
         {p && (
           <header className={s.header}>
             <Avatar name={p.display_name} src={p.avatar?.url} size={96} ring={p.has_active_story} />
@@ -56,6 +61,17 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               </p>
             </div>
             {p.bio && <p className={s.bio}>{p.bio}</p>}
+            {(p.pronouns || p.location || p.links.length > 0) && (
+              <p className={s.bio} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', justifyContent: 'inherit' }}>
+                {p.pronouns && <span>{p.pronouns}</span>}
+                {p.location && <span>{p.location}</span>}
+                {p.links.map((l) => (
+                  <a key={l.url} href={l.url} rel="noopener noreferrer nofollow ugc" target="_blank">
+                    {l.label}
+                  </a>
+                ))}
+              </p>
+            )}
             {p.counts && (
               // A list of counters (a <dl> may not contain links as groups, axe definition-list/dlitem): each entry
               // reads "12 Followers", the number first as shown.
@@ -109,11 +125,12 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               error={sites.error}
               onRetry={sites.reload}
               feature="Sites"
-              empty={sites.items.length === 0}
+              empty={siteItems.length === 0}
               emptyState={{ icon: 'feed', title: 'No sites yet', description: isMe ? 'Publish a site from Studio.' : undefined, action: isMe ? <ButtonLink href="/studio" variant="primary">Open Studio</ButtonLink> : undefined }}
             >
               <SiteGrid>
-                {sites.items.map((site) => (
+                {/* Story sites belong to the Stories tab (they expire), never to the Sites grid. */}
+                {siteItems.map((site) => (
                   <SiteCardItem key={site.id} site={site}>
                     <EngageBar site={site} />
                   </SiteCardItem>

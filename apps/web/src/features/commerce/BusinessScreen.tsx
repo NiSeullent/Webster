@@ -269,6 +269,10 @@ function ProductSheet({ product, currency, onClose, onSaved }: { product: Schema
     if (product) return browserApi().call('updateProduct', { path: { productId: product.id }, body });
     return browserApi().call('createProduct', { body });
   });
+  const remove = useMutation(async (id: string) => {
+    await browserApi().call('deleteProduct', { path: { productId: id } });
+    return true;
+  });
   const valid = title.trim() !== '' && /^\d+$/.test(price) && (stock === '' || /^\d+$/.test(stock));
   return (
     <Sheet
@@ -277,6 +281,18 @@ function ProductSheet({ product, currency, onClose, onSaved }: { product: Schema
       title={product ? 'Edit product' : 'New product'}
       actions={
         <>
+          {product && (
+            <Button
+              variant="danger"
+              loading={remove.pending}
+              onClick={async () => {
+                if (!window.confirm(`Delete “${product.title}”? It disappears from your shop; past orders keep their copy.`)) return;
+                if (await remove.run(product.id)) onSaved();
+              }}
+            >
+              Delete
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" form="product-form" loading={save.pending} disabled={!valid}>Save</Button>
         </>
@@ -291,6 +307,7 @@ function ProductSheet({ product, currency, onClose, onSaved }: { product: Schema
         }}
       >
         {save.error ? <p role="alert" className={s.error}>{errorMessage(save.error)}</p> : null}
+        {remove.error ? <p role="alert" className={s.error}>{errorMessage(remove.error)}</p> : null}
         <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
         <div className={s.formRow}>
           <Input label={`Price (${currency})`} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} required />
@@ -307,33 +324,25 @@ function ProductSheet({ product, currency, onClose, onSaved }: { product: Schema
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
+type Service = Schema<'Service'>;
+
+/** Weekly availability rules ({mon:[{start,end}],…}) → the editor's open days and one time window. */
+function readAvailability(v: Service | null): { days: string[]; start: string; end: string } {
+  const a = (v?.availability ?? {}) as Record<string, unknown>;
+  const days = DAYS.filter((d) => Array.isArray(a[d]) && (a[d] as unknown[]).length > 0);
+  const first = days.length ? (a[days[0]!] as Array<{ start: string; end: string }>)[0] : undefined;
+  return { days: v ? days : ['mon', 'tue', 'wed', 'thu', 'fri'], start: first?.start ?? '10:00', end: first?.end ?? '18:00' };
+}
+
 function ServicesPanel({ business }: { business: Business }) {
   const list = useCursorList('listServices', { path: { businessId: business.id } });
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [minutes, setMinutes] = useState('60');
-  const [price, setPrice] = useState('');
-  const [capacity, setCapacity] = useState('1');
-  const [days, setDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri']);
-  const [start, setStart] = useState('10:00');
-  const [end, setEnd] = useState('18:00');
-  const create = useMutation(() =>
-    browserApi().call('createService', {
-      body: {
-        title: title.trim(),
-        duration_minutes: Number(minutes),
-        price_amount: price === '' ? null : Number(price),
-        capacity: Number(capacity),
-        availability: Object.fromEntries(days.map((d) => [d, [{ start, end }]])),
-      },
-    }),
-  );
+  const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const archive = useMutation((id: string) => browserApi().call('deleteService', { path: { serviceId: id } }));
   return (
     <div className={s.stack}>
       <div className={s.between}>
         <p className={s.muted}>Bookable services with weekly availability.</p>
-        <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>Add service</Button>
+        <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add service</Button>
       </div>
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} empty={list.items.length === 0} emptyState={{ icon: 'story', title: 'No services', description: 'Add a service to take booking requests.' }}>
         <List label="Services">
@@ -343,58 +352,97 @@ function ServicesPanel({ business }: { business: Business }) {
               icon="story"
               title={v.title}
               subtitle={`${v.duration_minutes} min · ${v.price ? money(v.price) : 'price on request'} · ${v.capacity} per slot`}
-              trailing={<Button size="sm" variant="ghost" onClick={async () => { await archive.run(v.id); list.reload(); }}>Archive</Button>}
+              trailing={
+                <span className={s.row}>
+                  <Button size="sm" aria-label={`Edit ${v.title}`} onClick={() => setEditing(v)}>Edit</Button>
+                  <Button size="sm" variant="ghost" onClick={async () => { await archive.run(v.id); list.reload(); }}>Archive</Button>
+                </span>
+              }
             />
           ))}
         </List>
       </QueryState>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title="New service"
-        actions={
-          <>
-            <Button onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" form="service-form" loading={create.pending} disabled={!title.trim() || days.length === 0 || start >= end}>Save</Button>
-          </>
-        }
-      >
-        <form
-          id="service-form"
-          className={s.form}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await create.run()) {
-              setOpen(false);
-              setTitle('');
-              list.reload();
-            }
+      {editing && (
+        <ServiceSheet
+          service={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            list.reload();
           }}
-        >
-          {create.error ? <p role="alert" className={s.error}>{errorMessage(create.error)}</p> : null}
-          <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
-          <div className={s.formRow}>
-            <Input label="Duration (min)" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/[^\d]/g, ''))} />
-            <Input label="Price" hint="Empty = on request" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} />
-            <Input label="Per slot" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value.replace(/[^\d]/g, ''))} />
-          </div>
-          <fieldset className={s.stack} style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className={s.label}>Open days</legend>
-            <div className={s.slots}>
-              {DAYS.map((d) => (
-                <button key={d} type="button" className={s.slot} aria-pressed={days.includes(d)} onClick={() => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]))}>
-                  {d}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <div className={s.formRow}>
-            <Input label="From" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-            <Input label="To" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </div>
-        </form>
-      </Sheet>
+        />
+      )}
     </div>
+  );
+}
+
+/** New service (createService) or edit (updateService): title, description, duration, price, capacity, availability. */
+function ServiceSheet({ service, onClose, onSaved }: { service: Service | null; onClose: () => void; onSaved: () => void }) {
+  const init = readAvailability(service);
+  const [title, setTitle] = useState(service?.title ?? '');
+  const [description, setDescription] = useState(service?.description ?? '');
+  const [minutes, setMinutes] = useState(String(service?.duration_minutes ?? 60));
+  const [price, setPrice] = useState(service?.price ? String(service.price.amount) : '');
+  const [capacity, setCapacity] = useState(String(service?.capacity ?? 1));
+  const [days, setDays] = useState<string[]>(init.days);
+  const [start, setStart] = useState(init.start);
+  const [end, setEnd] = useState(init.end);
+  const save = useMutation(() => {
+    const body = {
+      title: title.trim(),
+      description,
+      duration_minutes: Number(minutes),
+      price_amount: price === '' ? null : Number(price),
+      capacity: Number(capacity),
+      availability: Object.fromEntries(days.map((d) => [d, [{ start, end }]])),
+    };
+    return service ? browserApi().call('updateService', { path: { serviceId: service.id }, body }) : browserApi().call('createService', { body });
+  });
+  const valid = title.trim() !== '' && days.length > 0 && start < end && /^\d+$/.test(minutes) && Number(minutes) >= 5 && /^\d+$/.test(capacity) && Number(capacity) >= 1;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={service ? 'Edit service' : 'New service'}
+      actions={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="service-form" loading={save.pending} disabled={!valid}>Save</Button>
+        </>
+      }
+    >
+      <form
+        id="service-form"
+        className={s.form}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await save.run()) onSaved();
+        }}
+      >
+        {save.error ? <p role="alert" className={s.error}>{errorMessage(save.error)}</p> : null}
+        <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
+        <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} rows={2} />
+        <div className={s.formRow}>
+          <Input label="Duration (min)" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/[^\d]/g, ''))} />
+          <Input label="Price" hint="Empty = on request" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ''))} />
+          <Input label="Per slot" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value.replace(/[^\d]/g, ''))} />
+        </div>
+        <fieldset className={s.stack} style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className={s.label}>Open days</legend>
+          <div className={s.slots}>
+            {DAYS.map((d) => (
+              <button key={d} type="button" className={s.slot} aria-pressed={days.includes(d)} onClick={() => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]))}>
+                {d}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className={s.formRow}>
+          <Input label="From" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+          <Input label="To" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </div>
+      </form>
+    </Sheet>
   );
 }
 
