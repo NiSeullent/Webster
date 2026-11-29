@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -20,6 +21,7 @@ import (
 
 	"golang.org/x/image/webp"
 
+	"webster/server/internal/media"
 	"webster/server/internal/testkit"
 )
 
@@ -510,7 +512,7 @@ func TestVariants(t *testing.T) {
 	}
 	orig, _ := get(owner, "")
 	loc, cc := get(other, "w=320")
-	if cc != "public, max-age=3600" {
+	if cc != fmt.Sprintf("public, max-age=%d", int(media.PublicRedirectMaxAge.Seconds())) { // ADR-0822
 		t.Errorf("public redirect Cache-Control %q", cc)
 	}
 	if locationKey(t, loc) == locationKey(t, orig) {
