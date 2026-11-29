@@ -1,14 +1,21 @@
-import { List, QueryState, Screen } from '@/ui';
+import { View } from 'react-native';
+import { QueryState, Screen } from '@/ui';
 import { useCursorList } from '@/lib/hooks';
-import { SiteRow } from '@/features/SiteRow';
+import { HomeSiteRow, StoryRingStrip } from '@/features/social';
 
-/** Home: relationship timeline (getHome). */
+/** Home: story ring (getStoryRing) + relationship timeline (getHome). */
 export default function HomeScreen() {
   const home = useCursorList('getHome');
+  const sites = home.items.filter((it) => it.type === 'site' && it.site);
   return (
     <Screen title="Home" subtitle="From people you follow and your friends">
-      <QueryState loading={home.loading} error={home.error} onRetry={home.reload} feature="Home" empty={home.items.length === 0} emptyTitle="Your home is quiet" emptyIcon="home">
-        <List>{home.items.map((it, i) => (it.site ? <SiteRow key={`${it.site.id}-${i}`} site={it.site} /> : null))}</List>
+      <StoryRingStrip />
+      <QueryState loading={home.loading} error={home.error} onRetry={home.reload} feature="Home" empty={sites.length === 0} emptyTitle="Your home is quiet" emptyIcon="home">
+        <View style={{ gap: 12 }}>
+          {sites.map((it, i) => (
+            <HomeSiteRow key={`${it.site!.id}-${i}`} site={it.site!} reason={it.reason} />
+          ))}
+        </View>
       </QueryState>
     </Screen>
   );

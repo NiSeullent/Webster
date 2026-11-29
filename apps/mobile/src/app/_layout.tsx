@@ -34,6 +34,7 @@ function RootStack() {
           <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />
           <Stack.Screen name="messages/[conversationId]" options={{ title: 'Conversation' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="friends" options={{ title: 'Friends' }} />
         </Stack.Protected>
         {/* Auth */}
         <Stack.Protected guard={!signedIn}>

@@ -8,6 +8,7 @@ export default function MyProfileScreen() {
   return (
     <Screen>
       {viewer ? <ProfileView userId={viewer.id} /> : null}
+      <Button title="Friends" icon="users" onPress={() => router.push('/friends')} />
       <Button title="Settings" icon="settings" onPress={() => router.push('/settings')} />
     </Screen>
   );
