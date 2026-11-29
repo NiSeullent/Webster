@@ -38,7 +38,7 @@ var tableOwner = map[string]string{
 	"guestbooks": "guestbook", "guestbook_entries": "guestbook",
 	"share_links": "share", "share_link_daily": "share",
 	"feed_signals": "feed", "site_stats": "feed", "site_stats_daily": "feed", "user_interests": "feed",
-	"user_affinities": "feed", "feed_feedback": "feed",
+	"user_affinities": "feed", "feed_feedback": "feed", "feed_sites": "feed",
 	"businesses": "business", "products": "business", "product_variants": "business", "services": "business",
 	"inquiries": "business", "booking_requests": "business", "carts": "business", "cart_items": "business",
 	"orders": "business", "order_items": "business", "payments": "business", "payment_webhook_events": "business",
