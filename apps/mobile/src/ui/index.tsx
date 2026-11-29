@@ -3,7 +3,7 @@
  * Service UI only: site content is rendered by @webster/renderer-native with site tokens.
  */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type ColorValue, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, ToastAndroid, View, type ColorValue, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICON_PATHS, ICON_STROKE_WIDTH, fontFamily, type ServiceIconName } from '@webster/ui-tokens';
@@ -24,7 +24,7 @@ export function Icon({ name, size = 24, color, filled }: { name: ServiceIconName
 
 type Variant = 'title1' | 'title2' | 'title3' | 'body' | 'bodyStrong' | 'callout' | 'footnote' | 'caption';
 
-export function Text({ variant = 'body', secondary, style, children, ...rest }: { variant?: Variant; secondary?: boolean; style?: TextStyle; children: ReactNode; numberOfLines?: number; accessibilityRole?: 'header' | 'text' | 'alert' }) {
+export function Text({ variant = 'body', secondary, style, children, ...rest }: { variant?: Variant; secondary?: boolean; style?: TextStyle; children: ReactNode; numberOfLines?: number; accessibilityRole?: 'header' | 'text' | 'alert'; accessibilityLabel?: string }) {
   const { c, type } = useTokens();
   const t = type[variant];
   return (
@@ -152,17 +152,124 @@ export function EmptyState({ icon = 'info', title, description, action }: { icon
   );
 }
 
-/** Loading / 501 coming soon / error / empty states, like the web <QueryState>. */
-export function QueryState({ loading, error, empty, emptyTitle, emptyIcon, feature, onRetry, children }: { loading: boolean; error: unknown; empty?: boolean; emptyTitle?: string; emptyIcon?: ServiceIconName; feature?: string; onRetry?: () => void; children?: ReactNode }) {
+/** Error text for an API / network failure (shared by QueryState, alerts and toasts). */
+export function errorText(error: unknown): string {
+  return isApiError(error) ? error.message : isNetworkError(error) ? 'Can’t reach WEBSTER. Check your connection.' : 'Something went wrong.';
+}
+
+/**
+ * Loading / error / empty states, like the web <QueryState>. Every error (501 included) renders the error state with
+ * the server's message; `privateTitle` replaces it for a 403 (e.g. a follower list hidden by privacy settings).
+ * `feature` names what failed for screen readers.
+ */
+export function QueryState({ loading, error, empty, emptyTitle, emptyIcon, feature, onRetry, privateTitle, children }: { loading: boolean; error: unknown; empty?: boolean; emptyTitle?: string; emptyIcon?: ServiceIconName; feature?: string; onRetry?: () => void; privateTitle?: string; children?: ReactNode }) {
   const { c } = useTokens();
   if (loading && !error) return <ActivityIndicator accessibilityLabel="Loading" color={c.textSecondary} style={{ paddingVertical: 32 }} />;
   if (error) {
-    if (isApiError(error) && error.status === 501) return <EmptyState icon="info" title="Coming soon" description={`${feature ?? 'This feature'} isn’t available on this server yet.`} />;
-    const message = isApiError(error) ? error.message : isNetworkError(error) ? 'Can’t reach WEBSTER. Check your connection.' : 'Something went wrong.';
-    return <EmptyState icon="alert" title="Couldn’t load" description={message} action={onRetry ? <Button title="Try again" onPress={onRetry} /> : undefined} />;
+    if (privateTitle && isApiError(error) && error.status === 403) return <EmptyState icon="lock" title={privateTitle} description={error.message} />;
+    return (
+      <View accessibilityLabel={feature ? `${feature}: couldn’t load` : undefined}>
+        <EmptyState icon="alert" title="Couldn’t load" description={errorText(error)} action={onRetry ? <Button title="Try again" onPress={onRetry} /> : undefined} />
+      </View>
+    );
   }
   if (empty) return <EmptyState icon={emptyIcon} title={emptyTitle ?? 'Nothing here yet'} />;
   return <>{children}</>;
+}
+
+/** Short confirmation (Android toast, iOS alert). */
+export function notify(message: string): void {
+  if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.SHORT);
+  else Alert.alert(message);
+}
+
+/** Shows an API failure to the user. */
+export function notifyError(e: unknown, title = 'Something went wrong'): void {
+  Alert.alert(title, errorText(e));
+}
+
+/** Bottom sheet (React Native Modal) for service UI: members, settings, viewers, pickers. */
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children?: ReactNode }) {
+  const { c, radius, space } = useTokens();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
+        <SafeAreaView edges={['bottom']} style={{ backgroundColor: c.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, maxHeight: '85%' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.md }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="title3" accessibilityRole="header">
+                {title}
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={onClose} style={{ padding: 6 }}>
+              <Icon name="close" size={20} color={c.textSecondary} />
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+            {children}
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
+/** Single-choice chips (tabs, sort orders, settings choices). */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange: (v: T) => void }) {
+  const { c } = useTokens();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text variant="footnote" secondary>
+        {label}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityRole="tablist" accessibilityLabel={label}>
+        {options.map((o) => (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: o.value === value }}
+            onPress={() => onChange(o.value)}
+            style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: o.value === value ? c.text : c.surface }}
+          >
+            <Text variant="footnote" style={{ color: o.value === value ? c.bg : c.text }}>
+              {o.label}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Labeled switch row. */
+export function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+      <View style={{ flex: 1 }}>
+        <Text>{label}</Text>
+      </View>
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} />
+    </View>
+  );
+}
+
+/** Small text button for inline tools (Reply, Edit, View replies…). */
+export function TextButton({ title, onPress, danger, accessibilityLabel }: { title: string; onPress: () => void; danger?: boolean; accessibilityLabel?: string }) {
+  const { c } = useTokens();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} hitSlop={6} onPress={onPress} style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
+      <Text variant="footnote" style={{ color: danger ? c.danger : c.textSecondary, fontWeight: '600' }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** "Load more" for cursor lists. */
+export function LoadMore({ hasMore, loading, onPress }: { hasMore: boolean; loading: boolean; onPress: () => void }) {
+  if (!hasMore) return null;
+  return <Button title="Load more" variant="ghost" loading={loading} onPress={onPress} />;
 }
 
 export const fonts = fontFamily;

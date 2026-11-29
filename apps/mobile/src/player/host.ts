@@ -15,6 +15,9 @@ import type { EngineSite, EnginePage } from '@webster/viewport/native';
 import type { HostChange, PageTarget, PlatformResult, SiteContext, Viewer, ViewportMode } from '@webster/wir';
 import { api, tokenStore } from '@/lib/api';
 import { API_ORIGIN, PUBLIC_ORIGIN } from '@/lib/config';
+import { commentsRoute } from '@/features/comments/route';
+import { collectionPicker, pickerRoute } from '@/features/collections/picker';
+import { dmComposeRoute } from '@/features/dm-model';
 
 export type PublicSite = Schema<'PublicSite'>;
 export type Story = Schema<'Story'>;
@@ -77,10 +80,17 @@ function ui(site: () => PublicSite | null, toast: (m: string) => void): Platform
     openHandoff: async (url) => {
       await WebBrowser.openBrowserAsync(url);
     },
-    openCommentSheet: () => toast('Comments are coming soon.'),
-    openGuestbookSheet: () => toast('The guestbook is coming soon.'),
-    openDmComposer: (r) => router.push(`/messages?user=${encodeURIComponent(r.userId)}` as never),
-    pickCollection: async () => null,
+    // webster.comment.open → the comments screen (listComments / replies / create / edit / delete / pin).
+    openCommentSheet: (r) => router.push(commentsRoute({ target_type: r.target_type, target_id: r.target_id, site: r.site.siteId, highlight: r.highlight?.id ?? null }) as never),
+    // webster.guestbook.open: the SDK resolved the guestbook (getUserGuestbook for profile sites, getSiteGuestbook otherwise).
+    openGuestbookSheet: (r) => router.push(`/guestbook/${r.guestbook.id}` as never),
+    openDmComposer: (r) => router.push(dmComposeRoute(r.userId, r.draft) as never),
+    // webster.collection.add without a collectionId: the picker screen resolves the chosen col_ id (or null).
+    pickCollection: (r) => {
+      const { token, promise } = collectionPicker.begin();
+      router.push(pickerRoute(r, token) as never);
+      return promise;
+    },
     confirmBooking: async () => null,
     confirmCheckout: async () => null,
   };

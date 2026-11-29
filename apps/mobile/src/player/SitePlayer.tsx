@@ -225,7 +225,7 @@ export function apiFeedSource(startSiteId: string | null): MobileFeedSource {
           if (!buf.length && cursor === null) return null;
         } catch (e) {
           if (isApiError(e) && e.status === 501) {
-            src.notice = 'Recommendations are coming soon.';
+            src.notice = 'Recommendations aren’t available on this server.';
             fallback = startSiteId ? [startSiteId] : [];
             return src.next();
           }

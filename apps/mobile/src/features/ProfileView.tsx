@@ -1,12 +1,30 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
-import { Button, EmptyState, List, ListRow, QueryState, Text } from '@/ui';
+import { Pressable, View } from 'react-native';
+import { Button, EmptyState, List, ListRow, QueryState, Text, useTokens } from '@/ui';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { Initial, RelationshipBar } from './social';
 import { SiteRow } from './SiteRow';
+import { dmComposeRoute } from './dm-model';
 
-/** A user's profile (getUser) with relationship actions, published sites (listUserSites) and active stories. */
+function Count({ n, label, to }: { n: number; label: string; to: string }) {
+  const { c } = useTokens();
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={`${n} ${label}`} hitSlop={6} onPress={() => router.push(to as never)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}>
+      <Text variant="footnote" style={{ color: c.text }}>
+        <Text variant="footnote" style={{ fontWeight: '700' }}>
+          {String(n)}
+        </Text>{' '}
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A user's profile (getUser) with relationship actions (follow, friend, mute, block, report), tappable follower /
+ * following / friend counts (lists in /u/<id>/…), the guestbook, published sites (listUserSites) and active stories.
+ */
 export function ProfileView({ userId }: { userId: string }) {
   const { viewer } = useSession();
   const profile = useApiQuery('getUser', { path: { userId } });
@@ -20,7 +38,7 @@ export function ProfileView({ userId }: { userId: string }) {
       <QueryState loading={profile.loading && !p} error={profile.error} onRetry={profile.reload} feature="Profiles">
         {p ? (
           <View style={{ alignItems: 'center', gap: 8 }}>
-            <Initial name={p.display_name} size={96} ring={p.has_active_story} />
+            <Initial name={p.display_name} size={96} ring={p.has_active_story} uri={p.avatar?.url} />
             <Text variant="title1" accessibilityRole="header">
               {p.display_name}
             </Text>
@@ -31,16 +49,23 @@ export function ProfileView({ userId }: { userId: string }) {
             </Text>
             {p.bio ? <Text>{p.bio}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button title="Guestbook" icon="guestbook" onPress={() => router.push(`/guestbook/${p.id}`)} />
+              <Button title="Guestbook" icon="guestbook" onPress={() => router.push(`/u/${p.id}/guestbook`)} />
               {viewer && viewer.id !== p.id && p.relationship?.can_dm !== false ? (
-                <Button title="Message" icon="message" onPress={() => router.push(`/messages/new?user=${p.id}`)} />
+                <Button title="Message" icon="message" onPress={() => router.push(dmComposeRoute(p.id) as never)} />
               ) : null}
             </View>
             {p.counts ? (
-              <Text variant="footnote" secondary>
-                {p.counts.followers} followers · {p.counts.following} following · {p.counts.friends} friends
-              </Text>
-            ) : null}
+              <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }} accessibilityLabel="Connections">
+                <Count n={p.counts.followers} label={p.counts.followers === 1 ? 'follower' : 'followers'} to={`/u/${p.id}/followers`} />
+                <Count n={p.counts.following} label="following" to={`/u/${p.id}/following`} />
+                <Count n={p.counts.friends} label={p.counts.friends === 1 ? 'friend' : 'friends'} to={`/u/${p.id}/friends`} />
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button title="Followers" variant="ghost" onPress={() => router.push(`/u/${p.id}/followers`)} />
+                <Button title="Following" variant="ghost" onPress={() => router.push(`/u/${p.id}/following`)} />
+              </View>
+            )}
             {!isMe && p.relationship ? <RelationshipBar user={p} rel={p.relationship} onChanged={profile.reload} /> : null}
           </View>
         ) : null}
