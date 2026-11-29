@@ -2,7 +2,7 @@
 # Runs ONE real full-stack Playwright suite of apps/web against the real Go API, the sandboxed compiler and the dev
 # infrastructure (brief §7). Used by the `e2e-real` CI job (one matrix entry per suite) and runnable locally.
 #
-#   apps/web/tests/ci/e2e-suite.sh <real|a05|a06|studio|a09>
+#   apps/web/tests/ci/e2e-suite.sh <real|a05|a06|studio|a09|security>
 #
 # Prerequisites: infrastructure up (pnpm dev:infra), workspace packages built (pnpm turbo run build
 # --filter=@webster/web^... --filter=@webster/cli), Chromium for Playwright (PW_CHROMIUM, default
@@ -16,8 +16,9 @@
 #   a06     18006  13006  a06        webster_a06       playwright.a06.config.ts (go run)
 #   studio  18007  13007  a07        webster_a07       playwright.studio.config.ts (WEBSTER_SERVER_BIN)
 #   a09     18009  13009  a09        webster_a09       this script (seed + serve + next start), playwright.a09.config.ts
+#   security 18013 13013 a13       webster_a13_sec   playwright.security.config.ts (tests/security/start-api.sh, recreated)
 set -euo pipefail
-suite="${1:?usage: e2e-suite.sh <real|a05|a06|studio|a09>}"
+suite="${1:?usage: e2e-suite.sh <real|a05|a06|studio|a09|security>}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 web="$(cd "$here/../.." && pwd)"
 root="$(cd "$web/../.." && pwd)"
@@ -52,6 +53,10 @@ trap cleanup EXIT
 
 cd "$web"
 case "$suite" in
+  security)
+    build_web 18013 13013
+    WEBSTER_SEC_BIN="$bin" npx playwright test -c playwright.security.config.ts --trace off
+    ;;
   real)
     build_web 18008 13008
     WEBSTER_E2E_BIN="$bin" npx playwright test -c playwright.real.config.ts --trace off

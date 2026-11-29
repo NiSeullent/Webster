@@ -15,6 +15,7 @@
     "test:e2e:a05": "playwright test -c playwright.a05.config.ts --trace off",
     "test:e2e:a09": "playwright test -c playwright.a09.config.ts --trace off",
     "test:e2e:studio": "playwright test -c playwright.studio.config.ts --trace off",
+    "test:e2e:security": "WEBSTER_API_ORIGIN=http://localhost:${API_PORT:-18013} WEBSTER_PUBLIC_ORIGIN=http://localhost:${WEB_PORT:-13013} NEXT_TELEMETRY_DISABLED=1 next build && playwright test -c playwright.security.config.ts --trace off",
     "test:e2e:full": "WEBSTER_API_ORIGIN=http://localhost:${API_PORT:-18011} WEBSTER_PUBLIC_ORIGIN=http://localhost:${WEB_PORT:-13011} NEXT_TELEMETRY_DISABLED=1 next build && playwright test -c playwright.full.config.ts --trace off"
   },
   "dependencies": {

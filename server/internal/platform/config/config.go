@@ -27,6 +27,7 @@ type Config struct {
 	TrustedProxies  []*net.IPNet
 	CookieSecure    bool
 	CookieDomain    string
+	HSTS            bool   // WEBSTER_HSTS: send Strict-Transport-Security (default: production with an https public URL)
 	SecretKey       []byte // HMAC key for cursors and anonymous ids
 	ShutdownTimeout time.Duration
 
@@ -96,6 +97,7 @@ func LoadFrom(getenv func(string) string) (*Config, error) {
 	c.AllowedOrigins = e.list("WEBSTER_ALLOWED_ORIGINS", []string{"http://localhost:3000", c.PublicURL})
 	c.CookieSecure = e.bool("WEBSTER_COOKIE_SECURE", c.Env == "production")
 	c.CookieDomain = e.str("WEBSTER_COOKIE_DOMAIN", "")
+	c.HSTS = e.bool("WEBSTER_HSTS", c.Env == "production" && strings.HasPrefix(c.PublicURL, "https://"))
 	c.ShutdownTimeout = e.dur("WEBSTER_SHUTDOWN_TIMEOUT", 20*time.Second)
 
 	secret := e.str("WEBSTER_SECRET_KEY", "")
