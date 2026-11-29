@@ -7,7 +7,7 @@ import { Avatar, Badge, Icon, ListRow } from '@/ui';
 import { compact, timeAgo } from './format';
 import s from './items.module.css';
 
-export function UserRow({ user, subtitle, trailing }: { user: Schema<'UserSummary'>; subtitle?: ReactNode; trailing?: ReactNode }) {
+export function UserRow({ user, subtitle, trailing, actions }: { user: Schema<'UserSummary'>; subtitle?: ReactNode; trailing?: ReactNode; actions?: ReactNode }) {
   return (
     <ListRow
       href={`/u/${user.id}`}
@@ -20,15 +20,16 @@ export function UserRow({ user, subtitle, trailing }: { user: Schema<'UserSummar
       }
       subtitle={subtitle ?? `@${user.handle}`}
       trailing={trailing}
+      actions={actions}
       chevron={false}
     />
   );
 }
 
 /** Tappable card of a published site (opens the share URL `/s/<siteId>`, where the player lives). */
-export function SiteCardItem({ site, reason }: { site: Schema<'SiteCard'>; reason?: string }) {
+export function SiteCardItem({ site, reason, children }: { site: Schema<'SiteCard'>; reason?: string; children?: ReactNode }) {
   return (
-    <article className={s.siteCard}>
+    <article className={s.siteCard} data-site-id={site.id}>
       <Link href={`/s/${site.id}`} className={s.siteLink}>
         <div className={s.cover} aria-hidden>
           {site.cover ? (
@@ -60,6 +61,7 @@ export function SiteCardItem({ site, reason }: { site: Schema<'SiteCard'>; reaso
           {site.published_at && <time dateTime={site.published_at}>{timeAgo(site.published_at)}</time>}
         </span>
       </div>
+      {children}
     </article>
   );
 }

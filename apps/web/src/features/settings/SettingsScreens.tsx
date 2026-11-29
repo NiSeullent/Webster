@@ -298,7 +298,7 @@ export function BlockedScreen() {
             <UserRow
               key={b.user.id}
               user={b.user}
-              trailing={
+              actions={
                 <Button
                   size="sm"
                   onClick={async () => {
@@ -335,7 +335,7 @@ export function MutedScreen() {
               key={m.user.id}
               user={m.user}
               subtitle={[m.mute_sites && 'sites', m.mute_stories && 'stories'].filter(Boolean).join(' · ') || undefined}
-              trailing={
+              actions={
                 <Button
                   size="sm"
                   onClick={async () => {

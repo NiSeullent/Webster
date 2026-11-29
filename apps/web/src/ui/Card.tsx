@@ -28,6 +28,8 @@ export interface ListRowProps {
   leading?: ReactNode;
   icon?: IconName;
   trailing?: ReactNode;
+  /** Buttons rendered beside the row's link/button (never nested inside it). */
+  actions?: ReactNode;
   href?: string;
   onClick?: () => void;
   /** Show a disclosure chevron (default when `href` is set). */
@@ -36,7 +38,7 @@ export interface ListRowProps {
 }
 
 /** One row of a list: leading visual, title/subtitle, trailing content; a link or a button when interactive. */
-export function ListRow({ title, subtitle, leading, icon, trailing, href, onClick, chevron, className }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, icon, trailing, actions, href, onClick, chevron, className }: ListRowProps) {
   const content = (
     <>
       {leading ?? (icon ? <span className={s.rowIcon}><Icon name={icon} size={20} /></span> : null)}
@@ -50,25 +52,28 @@ export function ListRow({ title, subtitle, leading, icon, trailing, href, onClic
   );
   if (href) {
     return (
-      <li className={cx(s.row, className)}>
+      <li className={cx(s.row, actions ? s.rowWithActions : undefined, className)}>
         <Link href={href} className={s.rowInteractive}>
           {content}
         </Link>
+        {actions && <span className={s.rowActions}>{actions}</span>}
       </li>
     );
   }
   if (onClick) {
     return (
-      <li className={cx(s.row, className)}>
+      <li className={cx(s.row, actions ? s.rowWithActions : undefined, className)}>
         <button type="button" onClick={onClick} className={s.rowInteractive}>
           {content}
         </button>
+        {actions && <span className={s.rowActions}>{actions}</span>}
       </li>
     );
   }
   return (
-    <li className={cx(s.row, className)}>
+    <li className={cx(s.row, actions ? s.rowWithActions : undefined, className)}>
       <div className={s.rowStatic}>{content}</div>
+      {actions && <span className={s.rowActions}>{actions}</span>}
     </li>
   );
 }

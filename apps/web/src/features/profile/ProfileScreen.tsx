@@ -1,81 +1,59 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { Schema } from '@webster/sdk';
-import { Avatar, Button, ButtonLink, List, ListRow, Menu, Section, Tabs, useToast } from '@/ui';
-import { browserApi } from '@/lib/api/browser';
+import { Avatar, Badge, ButtonLink, EmptyState, List, ListRow, Section, Tabs } from '@/ui';
 import { useApiQuery, useCursorList } from '@/lib/api/hooks';
-import { LoadMore, QueryState, errorMessage } from '@/lib/api/QueryState';
+import { LoadMore, QueryState } from '@/lib/api/QueryState';
 import { useSession } from '@/lib/session';
 import { Screen } from '@/shell/PageHeader';
 import { SECONDARY_NAV } from '@/shell/nav';
 import { SiteCardItem, SiteGrid } from '../common/items';
-import { compact } from '../common/format';
+import { compact, timeAgo } from '../common/format';
+import { EngageBar } from '../engage/EngageBar';
 import { ReportSheet } from '../moderation/ReportSheet';
+import { RelationshipActions } from '../social/RelationshipActions';
 import s from './profile.module.css';
 
-function FollowButton({ profile, onChange }: { profile: Schema<'UserProfile'>; onChange: (following: boolean, followers: number) => void }) {
-  const toast = useToast();
-  const [pending, setPending] = useState(false);
-  const following = profile.relationship?.following ?? false;
-  return (
-    <Button
-      variant={following ? 'secondary' : 'primary'}
-      loading={pending}
-      aria-pressed={following}
-      onClick={async () => {
-        setPending(true);
-        try {
-          const r = following
-            ? await browserApi().call('unfollowUser', { path: { userId: profile.id } })
-            : await browserApi().call('followUser', { path: { userId: profile.id }, body: {} });
-          onChange(r.following, r.follower_count);
-        } catch (e) {
-          toast({ message: errorMessage(e), tone: 'danger' });
-        } finally {
-          setPending(false);
-        }
-      }}
-    >
-      {following ? 'Following' : 'Follow'}
-    </Button>
-  );
-}
+type Tab = 'sites' | 'stories' | 'collections' | 'more';
 
-/** Profile of any user (getUser + listUserSites). `userId` omitted = the signed-in viewer. */
+/**
+ * Profile of any user (getUser): header with counts and the relationship actions, the published sites grid
+ * (listUserSites), active stories (listUserStories) and visible collections (listUserCollections). `userId` omitted
+ * = the signed-in viewer. A restricted profile (privacy) shows the summary only; a blocked one only "Unblock".
+ */
 export function ProfileScreen({ userId }: { userId?: string }) {
   const { viewer } = useSession();
   const id = userId ?? viewer?.id ?? '';
   const isMe = Boolean(viewer && viewer.id === id);
   const profile = useApiQuery('getUser', { path: { userId: id } }, { enabled: Boolean(id) });
-  const sites = useCursorList('listUserSites', { path: { userId: id } }, { enabled: Boolean(id) });
-  const [tab, setTab] = useState<'sites' | 'more'>('sites');
-  const [report, setReport] = useState(false);
-  const toast = useToast();
   const p = profile.data;
-
-  const router = useRouter();
-  async function act(fn: () => Promise<unknown>, ok: string) {
-    try {
-      await fn();
-      toast({ message: ok, tone: 'success' });
-    } catch (e) {
-      toast({ message: errorMessage(e), tone: 'danger' });
-    }
-  }
+  const hidden = !p || p.restricted || Boolean(p.relationship?.blocking);
+  const [tab, setTab] = useState<Tab>('sites');
+  const sites = useCursorList('listUserSites', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'sites' && !hidden });
+  const stories = useCursorList('listUserStories', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'stories' && !hidden });
+  const collections = useCursorList('listUserCollections', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'collections' && !hidden });
+  const [report, setReport] = useState(false);
 
   if (!id) return <QueryState loading={false} error={null} />;
+  const rel = p?.relationship;
+  const tabs: Array<{ key: Tab; label: string }> = [
+    { key: 'sites', label: 'Sites' },
+    { key: 'stories', label: 'Stories' },
+    { key: 'collections', label: 'Collections' },
+  ];
+  if (isMe) tabs.push({ key: 'more', label: 'More' });
 
   return (
     <Screen>
-      <QueryState loading={profile.loading} error={profile.error} onRetry={profile.reload} feature="Profiles" skeletonRows={2}>
+      <QueryState loading={profile.loading && !p} error={profile.error} onRetry={profile.reload} feature="Profiles" skeletonRows={2}>
         {p && (
           <header className={s.header}>
             <Avatar name={p.display_name} src={p.avatar?.url} size={96} ring={p.has_active_story} />
             <div className={s.identity}>
               <h1 className={s.name}>{p.display_name}</h1>
-              <p className={s.handle}>@{p.handle}</p>
+              <p className={s.handle}>
+                @{p.handle} {rel?.friend && <Badge tone="success">Friend</Badge>} {rel?.followed_by && !isMe && <Badge>Follows you</Badge>}
+              </p>
             </div>
             {p.bio && <p className={s.bio}>{p.bio}</p>}
             {p.counts && (
@@ -88,10 +66,10 @@ export function ProfileScreen({ userId }: { userId?: string }) {
                   <dt>Following</dt>
                   <dd>{compact(p.counts.following)}</dd>
                 </Link>
-                <div>
+                <Link href={`/u/${p.id}/friends`}>
                   <dt>Friends</dt>
                   <dd>{compact(p.counts.friends)}</dd>
-                </div>
+                </Link>
                 <div>
                   <dt>Sites</dt>
                   <dd>{compact(p.counts.sites)}</dd>
@@ -102,80 +80,73 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               {isMe ? (
                 <>
                   <ButtonLink href="/settings/profile" icon="studio">Edit profile</ButtonLink>
+                  <ButtonLink href="/stories/new" icon="story">New story</ButtonLink>
                   <ButtonLink href="/settings" icon="settings">Settings</ButtonLink>
                 </>
               ) : (
-                <>
-                  <FollowButton
-                    profile={p}
-                    onChange={(following, followers) =>
-                      profile.setData((prev) => ({
-                        ...prev!,
-                        relationship: prev!.relationship ? { ...prev!.relationship, following } : prev!.relationship,
-                        counts: prev!.counts ? { ...prev!.counts, followers } : prev!.counts,
-                      }))
-                    }
-                  />
-                  {p.relationship?.can_dm !== false && <ButtonLink href={`/messages/new?user=${p.id}`} icon="message">Message</ButtonLink>}
-                  <Menu
-                    label="More actions"
-                    items={[
-                      { key: 'guestbook', label: 'Guestbook', icon: 'guestbook', onSelect: () => router.push(`/guestbook/${p.guestbook_id}`) },
-                      {
-                        key: 'mute',
-                        label: 'Mute',
-                        icon: 'mute',
-                        onSelect: () => void act(() => browserApi().call('muteUser', { path: { userId: p.id }, body: { mute_sites: true, mute_stories: true } }), `Muted @${p.handle}`),
-                      },
-                      {
-                        key: 'block',
-                        label: 'Block',
-                        icon: 'block',
-                        danger: true,
-                        onSelect: () => void act(() => browserApi().call('blockUser', { path: { userId: p.id } }), `Blocked @${p.handle}`),
-                      },
-                      { key: 'report', label: 'Report', icon: 'flag', danger: true, onSelect: () => setReport(true) },
-                    ]}
-                  />
-                </>
+                rel && <RelationshipActions user={p} rel={rel} guestbookId={p.guestbook_id} onChanged={profile.reload} onReport={() => setReport(true)} />
               )}
             </div>
           </header>
         )}
       </QueryState>
 
-      <Tabs
-        label="Profile sections"
-        value={tab}
-        onChange={setTab}
-        items={isMe ? [{ key: 'sites', label: 'Sites' }, { key: 'more', label: 'More' }] : [{ key: 'sites', label: 'Sites' }]}
-      >
-        {tab === 'sites' ? (
-          <QueryState
-            loading={sites.loading}
-            error={sites.error}
-            onRetry={sites.reload}
-            feature="Sites"
-            empty={sites.items.length === 0}
-            emptyState={{ icon: 'feed', title: 'No sites yet', description: isMe ? 'Publish a site from Studio.' : undefined, action: isMe ? <ButtonLink href="/studio" variant="primary">Open Studio</ButtonLink> : undefined }}
-          >
-            <SiteGrid>
-              {sites.items.map((site) => (
-                <SiteCardItem key={site.id} site={site} />
-              ))}
-            </SiteGrid>
-            <LoadMore hasMore={sites.hasMore} loading={sites.loadingMore} onClick={sites.loadMore} />
-          </QueryState>
-        ) : (
-          <Section>
-            <List label="More">
-              {SECONDARY_NAV.map((n) => (
-                <ListRow key={n.href} href={n.href} icon={n.icon} title={n.label} />
-              ))}
-            </List>
-          </Section>
-        )}
-      </Tabs>
+      {p && rel?.blocking ? (
+        <EmptyState icon="block" title={`You blocked @${p.handle}`} description="You won’t see each other’s sites, stories, comments or search results." />
+      ) : p?.restricted ? (
+        <EmptyState icon="lock" title="This profile is private" description="Follow or befriend this person to see more." />
+      ) : (
+        <Tabs label="Profile sections" value={tab} onChange={setTab} items={tabs}>
+          {tab === 'sites' && (
+            <QueryState
+              loading={sites.loading}
+              error={sites.error}
+              onRetry={sites.reload}
+              feature="Sites"
+              empty={sites.items.length === 0}
+              emptyState={{ icon: 'feed', title: 'No sites yet', description: isMe ? 'Publish a site from Studio.' : undefined, action: isMe ? <ButtonLink href="/studio" variant="primary">Open Studio</ButtonLink> : undefined }}
+            >
+              <SiteGrid>
+                {sites.items.map((site) => (
+                  <SiteCardItem key={site.id} site={site}>
+                    <EngageBar site={site} />
+                  </SiteCardItem>
+                ))}
+              </SiteGrid>
+              <LoadMore hasMore={sites.hasMore} loading={sites.loadingMore} onClick={sites.loadMore} />
+            </QueryState>
+          )}
+          {tab === 'stories' && (
+            <QueryState loading={stories.loading} error={stories.error} onRetry={stories.reload} feature="Stories" empty={stories.items.length === 0} emptyState={{ icon: 'story', title: 'No active stories' }}>
+              <List label="Stories">
+                {stories.items.map((st) => (
+                  <ListRow key={st.id} href={`/st/${st.id}`} icon="story" title={`Story · ${st.pages.length} pages`} subtitle={`${st.seen ? 'Seen' : 'New'} · posted ${timeAgo(st.created_at)}`} />
+                ))}
+              </List>
+              <LoadMore hasMore={stories.hasMore} loading={stories.loadingMore} onClick={stories.loadMore} />
+            </QueryState>
+          )}
+          {tab === 'collections' && (
+            <QueryState loading={collections.loading} error={collections.error} onRetry={collections.reload} feature="Collections" empty={collections.items.length === 0} emptyState={{ icon: 'collection', title: 'No collections to show' }}>
+              <List label="Collections">
+                {collections.items.map((c) => (
+                  <ListRow key={c.id} href={`/collections/${c.id}`} icon="collection" title={c.title} subtitle={`${compact(c.item_count)} items · ${c.visibility}`} />
+                ))}
+              </List>
+              <LoadMore hasMore={collections.hasMore} loading={collections.loadingMore} onClick={collections.loadMore} />
+            </QueryState>
+          )}
+          {tab === 'more' && (
+            <Section>
+              <List label="More">
+                {SECONDARY_NAV.map((n) => (
+                  <ListRow key={n.href} href={n.href} icon={n.icon} title={n.label} />
+                ))}
+              </List>
+            </Section>
+          )}
+        </Tabs>
+      )}
       {p && <ReportSheet open={report} onClose={() => setReport(false)} target={{ target_type: 'user', target_id: p.id }} subject={`@${p.handle}`} />}
     </Screen>
   );

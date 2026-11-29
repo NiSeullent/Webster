@@ -385,6 +385,21 @@
   flex: none;
   color: var(--wui-color-text-tertiary);
 }
+.rowWithActions {
+  display: flex;
+  align-items: center;
+}
+.rowWithActions > .rowInteractive,
+.rowWithActions > .rowStatic {
+  flex: 1;
+  min-width: 0;
+}
+.rowActions {
+  display: flex;
+  flex: none;
+  gap: var(--wui-space-xs);
+  padding-right: var(--wui-space-lg);
+}
 
 /* Skeleton / empty / badge */
 .skeleton {

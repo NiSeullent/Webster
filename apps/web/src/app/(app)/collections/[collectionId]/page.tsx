@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CollectionScreen } from '@/features/library/LibraryScreens';
+import { CollectionScreen } from '@/features/collections/CollectionScreens';
 
 export const metadata: Metadata = { title: 'Collection' };
 

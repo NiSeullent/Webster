@@ -1,0 +1,13 @@
+.form {
+  display: grid;
+  gap: var(--wui-space-md);
+}
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+}
+.itemTools {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--wui-space-sm) var(--wui-space-md) var(--wui-space-md);
+}
