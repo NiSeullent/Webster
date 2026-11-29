@@ -52,7 +52,7 @@ func testModerationFlags(t *testing.T, w *World) {
 			o.Get("/v1/stories/" + id).Expect(http.StatusOK) // the owner keeps it (with a notice)
 			// Reversal restores it.
 			w.Moderator.Post("/v1/admin/actions/"+act+"/reverse", map[string]any{"reason": "appeal"}).Expect(http.StatusOK)
-			env.Eventually(func() bool { return f.NoValidate().Get("/v1/stories/"+id).Status == http.StatusOK }, 40*time.Second,
+			eventually(t, func() bool { return f.NoValidate().Get("/v1/stories/"+id).Status == http.StatusOK }, 40*time.Second,
 				"story visible again after reversal")
 		}
 	})

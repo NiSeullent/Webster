@@ -31,7 +31,7 @@ func testErasure(t *testing.T, w *World) {
 	if bundleKey == "" || assetKey == "" {
 		t.Fatal("fixture: no storage keys")
 	}
-	env.Eventually(func() bool {
+	eventually(t, func() bool {
 		return strings.Contains(string(w.Anon.Get("/v1/explore/search?type=all&q=Zebra").Body), p.SiteID)
 	}, 30*time.Second, "victim site indexed")
 	bundle := "/v1/sites/" + p.SiteID + "/builds/" + p.BuildID + "/bundle"
@@ -54,7 +54,7 @@ func testErasure(t *testing.T, w *World) {
 	if st := w.Anon.NoValidate().Get("/v1/users/" + victim.ID).Status; st != http.StatusNotFound {
 		t.Errorf("pending deletion: getUser → %d, want 404", st)
 	}
-	env.Eventually(func() bool {
+	eventually(t, func() bool {
 		return !strings.Contains(string(w.Anon.Get("/v1/explore/search?type=all&q=Zebra").Body), p.SiteID)
 	}, 30*time.Second, "pending-deletion site still in search")
 
@@ -63,7 +63,7 @@ func testErasure(t *testing.T, w *World) {
 	if err := env.App.Scheduler.RunJob(ctx, "privacy.deletion_due"); err != nil {
 		t.Fatal(err)
 	}
-	env.Eventually(func() bool {
+	eventually(t, func() bool {
 		return env.QueryInt(`SELECT count(*) FROM deletion_requests WHERE id = $1 AND status = 'completed'`, del) == 1
 	}, 60*time.Second, "erasure did not complete")
 	victim.NoValidate().Get("/v1/auth/me").Expect(http.StatusUnauthorized)

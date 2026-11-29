@@ -118,7 +118,6 @@ func testSiteMatrix(t *testing.T, w *World) {
 }
 
 func testListSurfaces(t *testing.T, w *World) {
-	env := w.Env
 	all := []string{"public", "unlisted", "followers", "friends", "private", "removed", "deleted"}
 	// listable on a surface (§5.3): profile = public + followers/friends when eligible (+ private for the owner);
 	// explore/feed = public only; never unlisted, removed, deleted or drafts.
@@ -143,7 +142,7 @@ func testListSurfaces(t *testing.T, w *World) {
 		}
 	}
 	// Search: wait until the public site is indexed (explore consumer), then query the titles ("Secret …").
-	env.Eventually(func() bool {
+	eventually(t, func() bool {
 		return strings.Contains(string(w.Anon.Get("/v1/explore/search?type=sites&q=Secret").Body), w.Sites["public"].SiteID)
 	}, 30*time.Second, "public site indexed")
 	for _, a := range w.actors() {

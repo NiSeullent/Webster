@@ -85,6 +85,19 @@ func (w *World) forTest(t *testing.T) *World {
 	return &n
 }
 
+// eventually polls cond and fails t (not the env's test) on timeout.
+func eventually(t *testing.T, cond func() bool, timeout time.Duration, msg string, args ...any) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("timed out: "+msg, args...)
+}
+
 // user rebinds a user created inside a suite to the suite's test.
 func user(t *testing.T, u *testkit.User) *testkit.User {
 	n := *u
