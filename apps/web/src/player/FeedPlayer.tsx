@@ -11,7 +11,7 @@
  * actions → SDK), as a 56 px site bar over the canvas bottom on compact stages and beside the column otherwise.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { isApiError } from '@webster/sdk';
+import { isApiError, type Schema } from '@webster/sdk';
 import { WebsterCanvas, WebsterPage } from '@webster/renderer-web';
 import { ViewportHost, type EngineSite, type NextSiteResult, type PageChangeInfo, type PageKeyRef, type PrevSiteResult, type ViewportHandle } from '@webster/viewport/web';
 import { Avatar, Button, EmptyState, Icon, useToast } from '@/ui';
@@ -21,6 +21,7 @@ import { useHostDialogs } from './HostDialogs';
 import type { FeedEntry, FeedSource } from './feedSource';
 import { PlayerStage, useStage } from './PlayerStage';
 import { browserAppearance, browserTimeZone, createSiteSession, fetchBundle, type SessionEnv, type SiteSession } from './session';
+import { base64ToBytes } from './model';
 import { createSignalUploader } from './signals';
 import { usePlatformHostFactory } from './useWebPlatformHost';
 import s from './player.module.css';
@@ -37,6 +38,8 @@ interface Slot {
 
 export interface FeedPlayerProps {
   source: FeedSource;
+  /** First site + bundle (base64) primed by the server for the first feed entry (feedPrime.ts). */
+  primed?: { site: Schema<'PublicSite'>; bundle: string } | null;
   /** Testing hook: overrides the stage label. */
   label?: string;
 }
@@ -45,7 +48,8 @@ function envOf(): SessionEnv {
   return { locale: typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en', timeZone: browserTimeZone(), origin: window.location.origin };
 }
 
-export function FeedPlayer({ source, label }: FeedPlayerProps) {
+export function FeedPlayer({ source, label, primed = null }: FeedPlayerProps) {
+  const primedRef = useRef(primed);
   const factory = usePlatformHostFactory();
   const factoryRef = useRef(factory);
   factoryRef.current = factory;
@@ -72,9 +76,11 @@ export function FeedPlayer({ source, label }: FeedPlayerProps) {
     if (slot.pending) return slot.pending;
     slot.pending = (async () => {
       try {
-        const api = browserApi();
-        const site = await api.call('getPublicSite', { path: { siteId: slot.entry.siteId } });
-        const bytes = await fetchBundle(site.id, site.build.build_id);
+        const p = primedRef.current;
+        primedRef.current = null; // used once: later visits re-check access with the API
+        const usePrimed = p && p.site.id === slot.entry.siteId;
+        const site = usePrimed ? p.site : await browserApi().call('getPublicSite', { path: { siteId: slot.entry.siteId } });
+        const bytes = usePrimed ? base64ToBytes(p.bundle) : await fetchBundle(site.id, site.build.build_id);
         const sess = createSiteSession({
           site,
           bytes,

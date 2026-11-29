@@ -30,7 +30,8 @@ const (
 	feedP95        = 150 * time.Millisecond
 	siteP95        = 100 * time.Millisecond
 	bundleP95      = 100 * time.Millisecond
-	compileP95Ms   = 6000
+	compileP95Ms   = 2000
+	bundleMaxBytes = 64 << 10 // .wvb (gzip) of the largest seeded sample
 	loadWorkers    = 8
 	loadPerWorker  = 40
 	maxErrorRate   = 0.0
@@ -136,17 +137,19 @@ func TestPerformanceBudgets(t *testing.T) {
 	report := map[string]any{}
 
 	// Compile time of the seeded samples (site_builds.duration_ms, written by the compile module).
-	rows, err := env.Deps.DB.Pool.Query(context.Background(), `SELECT duration_ms FROM site_builds WHERE duration_ms IS NOT NULL ORDER BY duration_ms`)
+	rows, err := env.Deps.DB.Pool.Query(context.Background(), `SELECT (stats->>'duration_ms')::int, coalesce(bundle_bytes, 0) FROM site_builds WHERE kind = 'release' AND stats ? 'duration_ms'`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var ms []time.Duration
+	maxBundle := 0
 	for rows.Next() {
-		var v int
-		if err := rows.Scan(&v); err != nil {
+		var v, b int
+		if err := rows.Scan(&v, &b); err != nil {
 			t.Fatal(err)
 		}
 		ms = append(ms, time.Duration(v)*time.Millisecond)
+		maxBundle = max(maxBundle, b)
 	}
 	rows.Close()
 	if len(ms) < minSeededSites {
@@ -154,6 +157,10 @@ func TestPerformanceBudgets(t *testing.T) {
 	}
 	cs := summarize(ms, 0)
 	report["compile"] = map[string]any{"builds": cs.n, "p50_ms": cs.p50.Milliseconds(), "p95_ms": cs.p95.Milliseconds(), "max_ms": cs.max.Milliseconds()}
+	report["bundle"] = map[string]any{"max_bytes": maxBundle}
+	if maxBundle > bundleMaxBytes {
+		t.Errorf("largest release bundle %d bytes > budget %d", maxBundle, bundleMaxBytes)
+	}
 	if cs.p95 > time.Duration(float64(compileP95Ms)*k)*time.Millisecond {
 		t.Errorf("compile p95 %v > budget %dms", cs.p95, compileP95Ms)
 	}

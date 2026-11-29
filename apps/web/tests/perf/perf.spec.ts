@@ -88,19 +88,25 @@ async function currentKey(page: Page): Promise<string> {
   }, CURRENT);
 }
 
-/** Time from activating the current page's skip control (navigate, input a11y) until another surface is current. */
-async function timeSkip(page: Page): Promise<number> {
+/**
+ * Activates the current page's skip control (navigate, input a11y) and returns `first`: the first animation frame in
+ * which the transition runs (the incoming surface is mounted and moving — viewport.md §12 "first paint of the next
+ * page after commit"), and `done`: when another surface is current and settled (includes the 320 ms slide).
+ */
+async function timeSkip(page: Page): Promise<{ first: number; done: number }> {
   const before = await currentKey(page);
   const t = await page.evaluate(
     ({ sel, before }) =>
-      new Promise<number>((resolve, reject) => {
+      new Promise<{ first: number; done: number }>((resolve, reject) => {
         const start = performance.now();
+        let first = -1;
         document.querySelector<HTMLButtonElement>(`${sel} .wv-skip`)!.click();
         const poll = () => {
           const el = document.querySelector<HTMLElement>(sel);
           const key = el ? `${el.dataset.wvSite}/${el.dataset.wvPage ?? el.dataset.wvSurface}` : 'none';
           const state = document.querySelector('[data-wv-viewport]')?.getAttribute('data-wv-state');
-          if (key !== before && state !== 'transitioning') resolve(performance.now() - start);
+          if (first < 0 && (state === 'transitioning' || key !== before)) first = performance.now() - start;
+          if (key !== before && state !== 'transitioning') resolve({ first, done: performance.now() - start });
           else if (performance.now() - start > 15_000) reject(new Error('no transition'));
           else requestAnimationFrame(poll);
         };
@@ -109,7 +115,7 @@ async function timeSkip(page: Page): Promise<number> {
     { sel: CURRENT, before },
   );
   await expect.poll(async () => (await page.getAttribute('[data-wv-viewport]', 'data-wv-state')) ?? '').toMatch(/^(idle|scrolling|atEdge)$/);
-  return Math.round(t);
+  return { first: Math.round(t.first), done: Math.round(t.done) };
 }
 
 test('transitions: next page (preloaded) and next site in the feed (prefetched), 4× CPU', async ({ browser }) => {
@@ -139,7 +145,9 @@ test('transitions: next page (preloaded) and next site in the feed (prefetched),
   expect((await currentKey(f.page)).split('/')[0]).not.toBe(site0);
   await f.ctx.close();
 
-  Object.assign(results, { nextPageMs: nextPage, nextSiteMs: nextSite });
-  expect.soft(nextPage, 'next page after commit').toBeLessThanOrEqual(BUDGETS.nextPageAfterCommit!);
-  expect.soft(nextSite, 'next site transition').toBeLessThanOrEqual(BUDGETS.nextSiteTransition!);
+  Object.assign(results, { nextPageFirstFrameMs: nextPage.first, nextPageDoneMs: nextPage.done, nextSiteFirstFrameMs: nextSite.first, nextSiteDoneMs: nextSite.done });
+  expect.soft(nextPage.first, 'next page: first frame after commit').toBeLessThanOrEqual(BUDGETS.nextPageFirstFrame!);
+  expect.soft(nextSite.first, 'next site: first frame after commit').toBeLessThanOrEqual(BUDGETS.nextSiteFirstFrame!);
+  expect.soft(nextPage.done, 'next page: settled').toBeLessThanOrEqual(BUDGETS.transitionSettled!);
+  expect.soft(nextSite.done, 'next site: settled').toBeLessThanOrEqual(BUDGETS.transitionSettled!);
 });

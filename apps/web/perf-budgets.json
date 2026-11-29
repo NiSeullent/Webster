@@ -8,10 +8,11 @@
     "default": 185
   },
   "timingsMs": {
-    "lcpFeedThrottled": 3500,
-    "lcpStandaloneThrottled": 3000,
+    "lcpFeedThrottled": 3000,
+    "lcpStandaloneThrottled": 1500,
     "lcpServiceThrottled": 2500,
-    "nextPageAfterCommit": 400,
-    "nextSiteTransition": 1500
+    "nextPageFirstFrame": 100,
+    "nextSiteFirstFrame": 150,
+    "transitionSettled": 500
   }
 }
