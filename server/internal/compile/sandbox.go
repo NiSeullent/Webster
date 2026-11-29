@@ -452,7 +452,8 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 		// and the bundle size check because the -f block size differs between shells.
 		name = "/bin/sh"
 		argv = []string{"-c", `ulimit -t ` + cpu + ` && ulimit -v ` + strconv.FormatInt(s.cfg.AddressSpace/1024, 10) +
-			` && ulimit -c 0 && ulimit -n 256 && exec "$0" "$@"`, s.node}
+			` && ulimit -c 0 && ulimit -n 256 && { unset PWD OLDPWD SHLVL _; exec "$0" "$@"; }`, s.node}
+		// (the shell exports PWD/SHLVL it creates itself; unset them so node still sees an empty environment)
 	}
 	argv = append(argv, args...)
 	if s.seccomp {

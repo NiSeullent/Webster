@@ -358,6 +358,20 @@ func TestSandboxNetworkWithoutNamespaces(t *testing.T) {
 	})
 }
 
+// TestSandboxShellLimiterKeepsEnvEmpty: without prlimit the limits are applied by /bin/sh, and busybox ash (the
+// Alpine image) exports SHLVL and PWD to the program it execs; the environment must still be empty.
+func TestSandboxShellLimiterKeepsEnvEmpty(t *testing.T) {
+	s := newSandbox(t, SandboxConfig{CLI: hostile(t)})
+	if _, err := s.Info(); err != nil {
+		t.Fatal(err)
+	}
+	s.limiter = "sh"
+	rep := hostileProbe(t, s)
+	if env, _ := rep["env"].([]any); len(env) != 0 {
+		t.Fatalf("environment leaked through the shell limiter: %v", env)
+	}
+}
+
 // TestSandboxIsolationPolicy: by default (IsolationRequire) the sandbox refuses to compile when it cannot isolate the
 // network and processes; before ADR-0832 it fell back to "no isolation" with a WARN line.
 func TestSandboxIsolationPolicy(t *testing.T) {
