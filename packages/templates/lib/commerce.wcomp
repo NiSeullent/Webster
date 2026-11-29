@@ -1,0 +1,212 @@
+webster 1.0
+
+// @webster/ui/commerce — commerce blocks for business sites: product tiles and grids, service rows with booking,
+// a checkout bar, menus and opening hours. Product and service ids are real catalog ids (prd_… / svc_…); WEBSTER
+// writes them into a site's `fill products = […]` / `fill services = […]` block when the owner syncs the catalog.
+
+type Product = {
+  id: string,
+  title: string,
+  price: int,
+  currency: string?,
+  compareAt: int?,
+  badge: string?,
+  description: string?,
+  soldOut: bool?,
+}
+
+type Service = {
+  id: string,
+  title: string,
+  minutes: int,
+  price: int?,
+  currency: string?,
+  description: string?,
+}
+
+type MenuItem = { name: string, price: int, note: string?, tag: string? }
+
+type MenuGroup = { title: string, items: list<MenuItem> }
+
+type Hours = { day: string, time: string }
+
+// One product: card with price, optional badge and description, and an add-to-cart button.
+component ProductTile(
+  product: Product,
+  cta: string = "장바구니 담기",
+  added: string = "장바구니에 담았어요",
+) {
+  ProductCard(
+    productId: product.id,
+    title: product.title,
+    price: product.price,
+    currency: product.currency ?? "KRW",
+    compareAt: product.compareAt,
+    badge: product.badge,
+  ) {
+    if !is_none(product.description) {
+      Text(variant: small, color: $color.muted, maxLines: 3) {
+        product.description ?? ""
+      }
+    }
+    if product.soldOut ?? false {
+      Badge(tone: neutral) { "품절 · Sold out" }
+    } else {
+      BuyButton(
+        productId: product.id,
+        label: cta,
+        on added: toast added tone success,
+      )
+    }
+  }
+}
+
+// Products in a two-column grid, or an empty state while the catalog is not synced yet.
+component ProductGrid(
+  products: list<Product>,
+  columns: int = 2,
+  cta: string = "장바구니 담기",
+) {
+  if len(products) == 0 {
+    EmptyState(
+      title: "상품 준비 중",
+      message: "곧 새로운 상품으로 찾아올게요. Products are coming soon.",
+      icon: "shopping-bag",
+    )
+  } else {
+    Grid(columns: columns, gap: $space.md) {
+      for p in products key p.id {
+        ProductTile(product: p, cta: cta)
+      }
+    }
+  }
+}
+
+// A featured product as a large card (first page of a shop).
+component FeaturedProduct(
+  product: Product,
+  eyebrow: string = "이번 주 추천 · Featured",
+) {
+  Card(
+    variant: filled,
+    padding: $space.lg,
+    radius: $radius.lg,
+    gap: $space.sm,
+  ) {
+    Text(variant: label, color: $color.primary) { eyebrow }
+    Heading(level: 2) { product.title }
+    if !is_none(product.description) {
+      Text(color: $color.muted) { product.description ?? "" }
+    }
+    Row(gap: $space.sm, align: center) {
+      PriceTag(
+        amount: product.price,
+        currency: product.currency ?? "KRW",
+        compareAt: product.compareAt,
+        size: lg,
+      )
+      if !is_none(product.badge) {
+        Badge(tone: accent, variant: solid) { product.badge ?? "" }
+      }
+    }
+    BuyButton(
+      productId: product.id,
+      label: "바로 담기",
+      on added: toast "장바구니에 담았어요" tone success,
+    )
+  }
+}
+
+// Sticky-style checkout call to action.
+component CheckoutBar(
+  label: string = "주문하기 · Checkout",
+  note: string = "결제는 WEBSTER의 안전한 결제 화면에서 진행돼요.",
+) {
+  Card(variant: outlined, padding: $space.md, gap: $space.sm) {
+    Text(variant: small, color: $color.muted) { note }
+    Button(
+      label: label,
+      variant: primary,
+      full: true,
+      icon: "shopping-cart",
+      on tap: {
+        invoke webster.checkout()
+        if $result.ok {
+          toast "주문이 접수됐어요" tone success
+        } else {
+          toast $result.message ?? "주문하지 못했어요" tone danger
+        }
+      },
+    )
+  }
+}
+
+// One bookable service with duration, price and a booking button.
+component ServiceRow(service: Service, cta: string = "예약하기") {
+  ServiceItem(
+    serviceId: service.id,
+    title: service.title,
+    duration: service.minutes * 60000ms,
+    price: service.price,
+    currency: service.currency ?? "KRW",
+    description: service.description,
+  ) {
+    BookingButton(
+      serviceId: service.id,
+      label: cta,
+      variant: secondary,
+      on requested: toast "예약 요청을 보냈어요" tone success,
+    )
+  }
+}
+
+// All services, or an empty state.
+component ServiceList(services: list<Service>, cta: string = "예약하기") {
+  if len(services) == 0 {
+    EmptyState(
+      title: "예약 준비 중",
+      message: "예약 가능한 서비스를 곧 열어둘게요.",
+      icon: "calendar",
+    )
+  } else {
+    Stack(gap: $space.md) {
+      for s in services key s.id {
+        ServiceRow(service: s, cta: cta)
+      }
+    }
+  }
+}
+
+// A restaurant or café menu section.
+component MenuSection(group: MenuGroup, currency: string = "KRW") {
+  Stack(gap: $space.sm) {
+    Heading(level: 3) { group.title }
+    for item in group.items key item.name {
+      Row(gap: $space.sm, align: start, justify: between) {
+        Stack(gap: $space.xs, width: fill) {
+          Row(gap: $space.xs, align: center) {
+            Text(weight: medium) { item.name }
+            if !is_none(item.tag) { Badge(tone: accent) { item.tag ?? "" } }
+          }
+          if !is_none(item.note) {
+            Text(variant: small, color: $color.muted) { item.note ?? "" }
+          }
+        }
+        PriceTag(amount: item.price, currency: currency, size: sm)
+      }
+    }
+  }
+}
+
+// Opening hours as a compact list.
+component HoursTable(hours: list<Hours>, title: string = "영업시간 · Hours") {
+  Stack(gap: $space.xs) {
+    Text(variant: label, color: $color.muted) { title }
+    for h in hours key h.day {
+      Row(justify: between) {
+        Text { h.day }
+        Text(weight: medium) { h.time }
+      }
+    }
+  }
+}

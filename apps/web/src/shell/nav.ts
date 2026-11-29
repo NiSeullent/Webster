@@ -38,6 +38,7 @@ export const SECONDARY_NAV: readonly NavItem[] = [
   { href: '/activity', label: 'Activity', icon: 'activity' },
   { href: '/share', label: 'Share links', icon: 'link' },
   { href: '/business', label: 'Business', icon: 'business' },
+  { href: '/cart', label: 'Cart & orders', icon: 'business', match: ['/cart', '/orders'] },
   { href: '/marketplace', label: 'Marketplace', icon: 'marketplace' },
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];

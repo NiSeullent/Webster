@@ -1,0 +1,133 @@
+webster 1.0
+
+import { EngageBar } from "@webster/ui/social"
+import design Pastel from "@webster/themes/pastel"
+
+type Scene = { emoji: string, title: string, text: string }
+
+// Storybook — a multi-page story (kind story, 24 h by default): a cover, up to five scenes, one page each, and an
+// ending with reactions. Every page fills the canvas; swipe up to turn the page.
+template Storybook(
+  title: string,
+  subtitle: string = "",
+  author: string = "",
+  ending: string = "읽어줘서 고마워요 · Thanks for reading",
+) {
+  site {
+    kind: story
+    design: Pastel
+  }
+
+  slot scenes: list<Scene>
+  slot cover
+
+  page cover "Cover" {
+    Section(
+      fill: viewport,
+      background: $color.primary,
+      justify: center,
+      align: center,
+      gap: $space.lg,
+    ) {
+      Text(variant: label, color: $color.onPrimary) {
+        "STORY · {len(scenes)} scenes"
+      }
+      Heading(
+        level: 1,
+        textStyle: $type.display,
+        color: $color.onPrimary,
+        textAlign: center,
+      ) { title }
+      if subtitle != "" {
+        Text(variant: lead, color: $color.onPrimary, textAlign: center) {
+          subtitle
+        }
+      }
+      slot cover
+      if author != "" { Badge(tone: neutral, variant: solid) { "by {author}" } }
+      NextHint(label: "넘겨보기", color: $color.onPrimary)
+    }
+  }
+
+  page scene1 "Scene 1" {
+    Section(
+      fill: viewport,
+      background: $color.surface,
+      justify: center,
+      gap: $space.lg,
+    ) {
+      for s in slice(scenes, 0, 1) key s.title {
+        Text(textStyle: $type.display, textAlign: center) { s.emoji }
+        Heading(level: 2, textAlign: center) { s.title }
+        Text(variant: lead, textAlign: center) { s.text }
+      }
+      PageIndicator(style: dots)
+    }
+  }
+
+  page scene2 "Scene 2" {
+    Section(
+      fill: viewport,
+      background: $color.surfaceAlt,
+      justify: center,
+      gap: $space.lg,
+    ) {
+      for s in slice(scenes, 1, 2) key s.title {
+        Text(textStyle: $type.display, textAlign: center) { s.emoji }
+        Heading(level: 2, textAlign: center) { s.title }
+        Text(variant: lead, textAlign: center) { s.text }
+      }
+      PageIndicator(style: dots)
+    }
+  }
+
+  page scene3 "Scene 3" {
+    Section(
+      fill: viewport,
+      background: $color.surface,
+      justify: center,
+      gap: $space.lg,
+    ) {
+      for s in slice(scenes, 2, 3) key s.title {
+        Text(textStyle: $type.display, textAlign: center) { s.emoji }
+        Heading(level: 2, textAlign: center) { s.title }
+        Text(variant: lead, textAlign: center) { s.text }
+      }
+      PageIndicator(style: dots)
+    }
+  }
+
+  page scene4 "Scene 4" {
+    Section(
+      fill: viewport,
+      background: $color.surfaceAlt,
+      justify: center,
+      gap: $space.lg,
+    ) {
+      for s in slice(scenes, 3, 4) key s.title {
+        Text(textStyle: $type.display, textAlign: center) { s.emoji }
+        Heading(level: 2, textAlign: center) { s.title }
+        Text(variant: lead, textAlign: center) { s.text }
+      }
+      PageIndicator(style: dots)
+    }
+  }
+
+  page ending "The end" {
+    Section(
+      fill: viewport,
+      background: $color.surfaceAlt,
+      justify: center,
+      gap: $space.lg,
+    ) {
+      Text(textStyle: $type.display, textAlign: center) { "🌙" }
+      Heading(level: 2, textAlign: center) { ending }
+      EngageBar(comments: true)
+      Button(
+        label: "처음부터 다시 · Read again",
+        variant: ghost,
+        on tap: navigate first,
+      )
+    }
+  }
+}

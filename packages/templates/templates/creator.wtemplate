@@ -1,0 +1,133 @@
+webster 1.0
+
+import { Product, ProductGrid } from "@webster/ui/commerce"
+
+import {
+  SectionTitle,
+  Milestones,
+  Milestone,
+  FigureGrid,
+  Figure,
+} from "@webster/ui/content"
+import {
+  ProfileActions,
+  SocialRow,
+  SocialLink,
+  EngageBar,
+  FollowCard,
+} from "@webster/ui/social"
+import design Neon from "@webster/themes/neon"
+
+type Release = {
+  title: string,
+  kind: string,
+  year: int,
+  note: string,
+  href: url?,
+}
+
+// Creator — for musicians, illustrators and artists: countdown to the next drop or show, releases, upcoming
+// shows, optional merch (from the business catalog) and a follow call to action.
+template Creator(
+  name: string,
+  craft: string = "Artist",
+  tagline: string = "",
+  nextTitle: string = "",
+  nextAt: string = "",
+) {
+  site {
+    kind: portfolio
+    design: Neon
+  }
+
+  slot releases: list<Release> = []
+  slot shows: list<Milestone> = []
+  slot figures: list<Figure> = []
+  slot socials: list<SocialLink> = []
+  slot products: list<Product> = []
+
+  page home "Home" {
+    Section(
+      fill: viewport,
+      background: $color.surface,
+      gap: $space.lg,
+      justify: between,
+    ) {
+      Row(justify: between, align: center) {
+        Badge(tone: accent, variant: solid) { upper(craft) }
+        ShareButton(target: site, label: "공유", variant: ghost)
+      }
+      Stack(gap: $space.md) {
+        Heading(level: 1, textStyle: $type.display) { name }
+        if tagline != "" { Text(variant: lead) { tagline } }
+        ProfileActions()
+      }
+      if nextAt != "" {
+        Card(variant: filled, padding: $space.lg, gap: $space.sm) {
+          Text(variant: label, color: $color.accent) { "NEXT UP" }
+          Heading(level: 2) { nextTitle }
+          Countdown(
+            to: nextAt,
+            format: dhms,
+            label: nextTitle,
+            endText: "지금 진행 중 · Live now",
+            tone: accent,
+          )
+        }
+      } else {
+        NextHint(label: "작품 보기")
+      }
+    }
+  }
+
+  page releases "Releases" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Discography & works", title: "Releases")
+      for r in releases key r.title {
+        Card(variant: outlined, padding: $space.md, gap: $space.xs) {
+          Row(justify: between, align: center) {
+            Tag(tone: accent) { r.kind }
+            Text(variant: small, color: $color.muted) { str(r.year) }
+          }
+          Heading(level: 3) { r.title }
+          Text(color: $color.muted) { r.note }
+          if !is_none(r.href) { Link(href: r.href) { "듣기 / 보기 →" } }
+        }
+      }
+      if len(figures) > 0 { FigureGrid(figures: figures) }
+    }
+  }
+
+  page shows "Shows" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "On stage",
+        title: "Upcoming shows",
+        lead: "공연·전시 일정이에요. 팔로우하면 새 일정 알림을 받아요.",
+      )
+      if len(shows) > 0 {
+        Milestones(items: shows)
+      } else {
+        EmptyState(
+          title: "예정된 일정이 없어요",
+          message: "No shows scheduled.",
+          icon: "calendar",
+        )
+      }
+      FollowCard()
+    }
+  }
+
+  page merch "Merch" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "Support",
+        title: "Merch & prints",
+        lead: "구매는 WEBSTER 장바구니로 안전하게 진행돼요.",
+      )
+      ProductGrid(products: products, cta: "담기")
+      if len(socials) > 0 { SocialRow(links: socials, style: buttons) }
+      EngageBar()
+    }
+  }
+}

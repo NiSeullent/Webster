@@ -1,0 +1,77 @@
+webster 1.0
+
+import { Step, MakerNote } from "./maker.wcomp"
+
+import template Shop from "@webster/templates/shop"
+
+// Sample "shop": Dohyun Yoon's handmade ceramics store from the official Shop template, with a local component in
+// the template's `about` slot. The seeder creates the business and products and syncs their ids into the catalog
+// block below; buyers add to cart with BuyButton (webster.cart.add) and check out (webster.checkout).
+site {
+  title: "윤도현 도자기 · Yoon Ceramics"
+  description: "광주의 작은 작업실에서 빚는 생활 도자기 · Everyday ceramics from Gwangju"
+  kind: business
+  tags: ["shop", "ceramics", "handmade"]
+  template: Shop(
+    name: "Yoon Ceramics",
+    eyebrow: "핸드메이드 도자기 · Handmade ceramics",
+    tagline: "매일 쓰는 그릇을 손으로 빚습니다. 하나도 같은 것이 없어요.",
+    story: "흙을 고르고, 물레를 차고, 1250℃ 가마에서 두 번 굽습니다. 한 달에 60점만 만들어요.",
+    shipping: "5만원 이상 무료배송 · 모든 그릇은 뽁뽁이 3겹 포장",
+    email: "dohyun@demo.webster.local",
+  )
+}
+
+const steps: list<Step> = [
+  { title: "흙 고르기", text: "경기 이천 백토와 광주 산청토를 섞어요." },
+  { title: "성형", text: "물레로 하나씩. 손자국이 조금씩 남아요." },
+  { title: "초벌 · 재벌", text: "850℃, 1250℃ 두 번 구워 단단하게." },
+]
+
+fill about {
+  MakerNote(name: "윤도현 Dohyun Yoon", steps: steps)
+}
+
+fill highlights = ["핸드메이드", "식기세척기 OK", "전자레인지 OK", "선물 포장 무료"]
+
+fill hours = [
+  { day: "작업실 방문 화–토", time: "13:00–18:00" },
+  { day: "택배 발송 월–금", time: "오후 3시 마감" },
+]
+
+// webster:catalog products — generated from your business catalog; edits inside this block are replaced on sync.
+fill products = [
+  {
+    id: "prd_01JC0FFEE00000000000000D01",
+    title: "달항아리 Moon jar (S)",
+    price: 48000,
+    currency: "KRW",
+    badge: "BEST",
+    description: "백자 높이 18cm. 꽃 한 송이 꽂기 좋은 크기.",
+  },
+  {
+    id: "prd_01JC0FFEE00000000000000D02",
+    title: "분청 찻잔 Tea cup",
+    price: 18000,
+    currency: "KRW",
+    compareAt: 22000,
+    description: "손에 쏙 들어오는 150ml.",
+  },
+  {
+    id: "prd_01JC0FFEE00000000000000D03",
+    title: "재유 접시 Ash-glaze plate",
+    price: 26000,
+    currency: "KRW",
+    description: "지름 21cm, 파스타 한 접시.",
+  },
+  {
+    id: "prd_01JC0FFEE00000000000000D04",
+    title: "머그 Morning mug",
+    price: 24000,
+    currency: "KRW",
+    badge: "NEW",
+    description: "350ml, 두툼한 손잡이.",
+  },
+]
+
+// webster:end products

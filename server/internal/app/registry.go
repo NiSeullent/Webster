@@ -30,6 +30,8 @@ import (
 	"webster/server/internal/share"
 	// --- end A08 imports ---
 	// --- A09 imports ---
+	"webster/server/internal/business"
+	"webster/server/internal/marketplace"
 	// --- end A09 imports ---
 )
 
@@ -70,5 +72,7 @@ var Factories = []kernel.Factory{
 	// --- end A08 ---
 
 	// --- A09 (business, marketplace) ---
+	business.New,
+	marketplace.New,
 	// --- end A09 ---
 }

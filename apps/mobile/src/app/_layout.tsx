@@ -39,6 +39,14 @@ function RootStack() {
           <Stack.Screen name="messages/new" options={{ title: 'New message' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="friends" options={{ title: 'Friends' }} />
+          {/* Commerce and marketplace (A09) */}
+          <Stack.Screen name="business/index" options={{ title: 'Business' }} />
+          <Stack.Screen name="cart" options={{ title: 'Cart' }} />
+          <Stack.Screen name="orders/index" options={{ title: 'Orders' }} />
+          <Stack.Screen name="orders/[orderId]" options={{ title: 'Order' }} />
+          <Stack.Screen name="b/[businessId]" options={{ title: 'Shop' }} />
+          <Stack.Screen name="marketplace/index" options={{ title: 'Marketplace' }} />
+          <Stack.Screen name="marketplace/[listingId]" options={{ title: 'Listing' }} />
         </Stack.Protected>
         {/* Auth */}
         <Stack.Protected guard={!signedIn}>

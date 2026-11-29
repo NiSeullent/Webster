@@ -1,0 +1,59 @@
+webster 1.0
+
+import template Cafe from "@webster/templates/cafe"
+
+site {
+  title: "Moonbean Coffee"
+  description: "제주 함덕의 작은 로스터리 카페 · Small roastery café in Hamdeok, Jeju"
+  kind: business
+  tags: ["cafe", "jeju", "coffee"]
+  template: Cafe(
+    name: "Moonbean Coffee",  // webster:title
+    tagline: "바다 앞에서 직접 볶은 커피 · Roasted by the sea",
+    todaySpecial: "한라봉 에이드 · Hallabong ade ₩6,500",
+    address: "제주 제주시 조천읍 함덕리 00",
+    phone: "064-000-0000",
+  )
+}
+
+fill menu = [
+  {
+    title: "Coffee",
+    items: [
+      { name: "아메리카노 Americano", price: 4500, note: "에티오피아 + 콜롬비아 블렌드" },
+      { name: "카페 라떼 Café latte", price: 5000 },
+      {
+        name: "달빛 크림 라떼 Moonbean cream",
+        price: 6000,
+        note: "시그니처 · 크림 위 흑당",
+        tag: "BEST",
+      },
+    ],
+  },
+  {
+    title: "Non-coffee",
+    items: [
+      { name: "한라봉 에이드 Hallabong ade", price: 6500, tag: "제주" },
+      { name: "말차 라떼 Matcha latte", price: 5500 },
+    ],
+  },
+  {
+    title: "Bakery",
+    items: [
+      { name: "소금빵 Salt bread", price: 3500, note: "매일 오전 11시 굽기" },
+      { name: "당근 케이크 Carrot cake", price: 6500 },
+    ],
+  },
+]
+
+fill hours = [
+  { day: "월–금 Mon–Fri", time: "09:00–19:00" },
+  { day: "토–일 Sat–Sun", time: "10:00–20:00" },
+]
+
+fill notes = ["원두 200g 포장 판매합니다.", "반려동물 동반 가능 (테라스)."]
+
+// webster:catalog services — generated from your business catalog; edits inside this block are replaced on sync.
+fill services = []
+
+// webster:end services

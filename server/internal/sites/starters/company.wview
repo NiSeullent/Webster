@@ -1,0 +1,74 @@
+webster 1.0
+
+import template Company from "@webster/templates/company"
+
+site {
+  title: "Hanbit Robotics"
+  description: "물류 로봇으로 사람의 일을 가볍게 · Warehouse robots that lighten human work"
+  kind: business
+  tags: ["company", "robotics", "careers"]
+  template: Company(
+    name: "Hanbit Robotics",  // webster:title
+    mission: "사람의 일을 가볍게 하는 로봇",
+    summary: "중소 물류센터를 위한 자율주행 운반 로봇을 만듭니다. Autonomous carts for small warehouses.",
+    email: "hello@hanbit.example",
+    phone: "031-000-0000",
+    address: "경기 성남시 분당구 판교로 00",
+  )
+}
+
+fill figures = [
+  { value: "120+", label: "warehouses" },
+  { value: "38%", label: "less walking" },
+  { value: "64", label: "people" },
+  { value: "2019", label: "founded" },
+]
+
+fill offerings = [
+  { icon: "zap", title: "Hanbit Cart", text: "선반 사이를 스스로 다니는 운반 로봇. 설치 하루." },
+  { icon: "map", title: "Fleet OS", text: "로봇 50대까지 한 화면에서 관리." },
+  { icon: "users", title: "Onsite team", text: "도입 첫 달은 엔지니어가 현장에 상주해요." },
+]
+
+fill history = [
+  { date: "2026", title: "Series B", text: "누적 투자 320억 원, 일본 진출" },
+  { date: "2023", title: "100th site", text: "100번째 물류센터 도입" },
+  { date: "2019", title: "Founded", text: "판교의 작은 차고에서 시작" },
+]
+
+fill team = [
+  { name: "박서연 Seoyeon Park", role: "CEO", bio: "물류센터에서 5년간 일한 엔지니어." },
+  { name: "Daniel Cho", role: "CTO", bio: "자율주행 연구 15년." },
+  { name: "이준호 Junho Lee", role: "Head of Ops" },
+  { name: "Aiko Tanaka", role: "Japan GM" },
+]
+
+fill openings = [
+  {
+    title: "Robotics Software Engineer",
+    team: "Autonomy",
+    place: "Pangyo",
+    kind: "Full-time",
+  },
+  {
+    title: "Field Service Engineer",
+    team: "Operations",
+    place: "Incheon",
+    kind: "Full-time",
+  },
+  {
+    title: "Product Designer",
+    team: "Fleet OS",
+    place: "Pangyo / Hybrid",
+    kind: "Full-time",
+  },
+]
+
+fill socials = [
+  {
+    kind: "linkedin",
+    url: "https://linkedin.com/company/webster",
+    label: "LinkedIn",
+  },
+  { kind: "youtube", url: "https://youtube.com/@webster", label: "YouTube" },
+]

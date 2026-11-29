@@ -1,0 +1,38 @@
+webster 1.0
+
+import template Personal from "@webster/templates/personal"
+
+site {
+  title: "Haneul Seo"
+  description: "디자이너이자 주말 베이커. Designer and weekend baker in Seoul."
+  kind: profile
+  template: Personal(
+    name: "Haneul Seo",  // webster:title
+    role: "Product designer · 프로덕트 디자이너",
+    bio: "조용하고 친절한 소프트웨어를 만듭니다. 주말에는 사워도우를 굽고 한강을 달려요.",
+    location: "Seoul",
+    status: "새 프로젝트 찾는 중 · Open to work",
+  )
+}
+
+fill links = [
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+  { kind: "github", url: "https://github.com/webster", label: "GitHub" },
+  { kind: "mail", url: "mailto:haneul@example.com", label: "Email" },
+]
+
+fill interests = [
+  { icon: "palette", title: "인터페이스 디자인", text: "작은 화면에서도 읽기 쉬운 화면을 고민해요." },
+  { icon: "coffee", title: "사워도우", text: "매주 토요일 아침, 72시간 발효 빵을 굽습니다." },
+  { icon: "zap", title: "러닝", text: "한강 10K를 50분 안에 뛰는 게 올해 목표." },
+]
+
+fill timeline = [
+  { date: "2025", title: "Freelance", text: "스타트업 6곳의 모바일 앱 디자인" },
+  { date: "2022", title: "Fintech studio", text: "결제 경험 리디자인 리드" },
+  { date: "2019", title: "Hongik Univ.", text: "시각디자인 학사" },
+]

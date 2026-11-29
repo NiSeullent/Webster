@@ -1,0 +1,58 @@
+webster 1.0
+
+// Dawn-run palette: river blue before sunrise, sun orange, chalk white.
+design Dawn extends base {
+  color {
+    primary: #1D3557
+    onPrimary: #F1FAEE
+    secondary: #B8472C
+    onSecondary: #FFFFFF
+    accent: #F4A261
+    onAccent: #1D1A16
+    surface: #F1FAEE
+    onSurface: #13202F
+    surfaceAlt: #DCE9F2
+    onSurfaceAlt: #13202F
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #13202F
+    muted: #4A5868
+    outline: #5F6C7B
+    divider: #C9D6E0
+    link: #1D3557
+    focus: $color.primary
+  }
+  type {
+    display: {
+      family: $font.display,
+      size: 60px,
+      weight: 900,
+      line: 1.0,
+      tracking: -0.03em,
+    }
+  }
+  radius {
+    md: 16px
+    lg: 24px
+  }
+
+  mode dark {
+    color {
+      primary: #A8C5E8
+      onPrimary: #0B1A2C
+      secondary: #F08A6C
+      onSecondary: #2A0E05
+      accent: #F4A261
+      onAccent: #1D1A16
+      surface: #0F1824
+      onSurface: #EAF1F8
+      surfaceAlt: #172332
+      onSurfaceAlt: #EAF1F8
+      surfaceRaised: #1E2C3D
+      onSurfaceRaised: #EAF1F8
+      muted: #A3B1C0
+      outline: #6E7D8E
+      divider: #263547
+      link: #A8C5E8
+    }
+  }
+}

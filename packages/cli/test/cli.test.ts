@@ -129,7 +129,7 @@ describe('usage and exit codes', () => {
 describe('init / check / compile / bundle', () => {
   it('every starter template initialises, checks, compiles and is canonically formatted', () => {
     const names = run(['init', '--list']).out.trim().split('\n');
-    expect(names).toEqual(['blank', 'business', 'portfolio', 'profile', 'story']);
+    expect(names).toEqual(['blank', 'business', 'cafe', 'company', 'creator', 'gallery', 'invitation', 'linkinbio', 'personal', 'portfolio', 'profile', 'service', 'shop', 'story', 'storybook']);
     for (const n of names) {
       const dir = join(work, 'tpl-' + n);
       const i = run(['init', dir, '--template', n]);
@@ -143,7 +143,7 @@ describe('init / check / compile / bundle', () => {
     }
     expect(run(['init', join(work, 'tpl-blank')]).code).toBe(2); // not empty
     expect(run(['init', join(work, 'x'), '--template', 'nope']).code).toBe(2);
-  });
+  }, 60_000);
 
   it('compile --json follows the ADR-0650 contract', () => {
     const dir = join(work, 'ok');

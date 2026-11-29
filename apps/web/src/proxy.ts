@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const SESSION_COOKIE = 'wst';
 
-const PUBLIC_PREFIXES = ['/login', '/register', '/feed', '/explore', '/s/', '/st/', '/h/', '/c/', '/l', '/embed/', '/u/'];
+const PUBLIC_PREFIXES = ['/login', '/register', '/feed', '/explore', '/s/', '/st/', '/h/', '/c/', '/l', '/embed/', '/u/', '/b/', '/marketplace'];
 
 export function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/@')) return true;

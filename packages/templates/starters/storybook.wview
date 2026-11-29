@@ -1,0 +1,29 @@
+webster 1.0
+
+import template Storybook from "@webster/templates/storybook"
+
+site {
+  title: "제주 3일 · Three days in Jeju"
+  description: "비 오는 제주에서 보낸 사흘의 기록"
+  kind: story
+  template: Storybook(
+    title: "제주 3일 · Three days in Jeju",  // webster:title
+    subtitle: "비가 와도 좋았던 사흘",
+    author: "Jiwoo",
+  )
+}
+
+fill scenes = [
+  {
+    emoji: "🌧️",
+    title: "Day 1 · 도착",
+    text: "공항을 나서자마자 비. 렌터카 와이퍼 소리를 들으며 동쪽으로 달렸다.",
+  },
+  {
+    emoji: "🍊",
+    title: "Day 2 · 귤밭",
+    text: "비가 그친 오후, 귤밭 사장님이 바구니 가득 귤을 따 주셨다.",
+  },
+  { emoji: "🌊", title: "Day 3 · 바다", text: "마지막 날 아침, 함덕 바다는 거짓말처럼 맑았다." },
+  { emoji: "✈️", title: "Home", text: "다음엔 맑은 날 오자고 했지만, 사실 비 오는 제주가 더 좋았다." },
+]

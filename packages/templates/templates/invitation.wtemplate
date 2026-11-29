@@ -1,0 +1,132 @@
+webster 1.0
+
+import {
+  SectionTitle,
+  Milestones,
+  Milestone,
+  FaqList,
+  Faq,
+  ContactCard,
+} from "@webster/ui/content"
+import { EngageBar } from "@webster/ui/social"
+import design Ink from "@webster/themes/ink"
+
+// Invitation — an event or invitation: date with a live countdown, the programme, the venue, an RSVP form
+// (form id `rsvp`; replies arrive in Studio) and FAQ.
+template Invitation(
+  title: string,
+  hosts: string = "",
+  dateText: string,
+  startsAt: string,
+  venue: string,
+  address: string = "",
+  message: string = "",
+  dressCode: string = "",
+) {
+  site {
+    kind: page
+    design: Ink
+  }
+
+  slot schedule: list<Milestone> = []
+  slot faqs: list<Faq> = []
+
+  page invite "Invitation" {
+    Section(fill: viewport, justify: between, gap: $space.lg) {
+      Row(justify: between, align: center) {
+        Text(variant: label) { "INVITATION · 초대장" }
+        ShareButton(target: site, label: "공유", variant: ghost)
+      }
+      Stack(gap: $space.md, align: center) {
+        if hosts != "" {
+          Text(variant: label, color: $color.muted, textAlign: center) { hosts }
+        }
+        Heading(level: 1, textStyle: $type.display, textAlign: center) { title }
+        Divider(inset: $space.xl)
+        Text(variant: lead, textAlign: center) { dateText }
+        Text(textAlign: center) { venue }
+        if message != "" { Quote { message } }
+      }
+      Stack(gap: $space.sm) {
+        Card(variant: outlined, padding: $space.md) {
+          Countdown(
+            to: startsAt,
+            format: days,
+            label: "D-day",
+            endText: "오늘이에요! · Today",
+            tone: accent,
+          )
+        }
+        Row(gap: $space.sm) {
+          Button(
+            label: "참석 여부 알리기 · RSVP",
+            variant: primary,
+            full: true,
+            on tap: navigate rsvp,
+          )
+        }
+      }
+    }
+  }
+
+  page details "Details" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Programme", title: "순서 · Schedule")
+      if len(schedule) > 0 { Milestones(items: schedule) }
+      SectionTitle(eyebrow: "Venue", title: venue, level: 3)
+      ContactCard(address: address)
+      if dressCode != "" {
+        Row(gap: $space.sm, align: center) {
+          Icon(name: "sparkles", size: 20px, color: $color.accent)
+          Text { "Dress code · {dressCode}" }
+        }
+      }
+    }
+  }
+
+  page rsvp "RSVP" {
+    Section(
+      fill: viewport,
+      padding: $space.lg,
+      gap: $space.lg,
+      justify: center,
+    ) {
+      SectionTitle(eyebrow: "RSVP", title: "참석 여부를 알려주세요", lead: dateText)
+      Card(variant: elevated, padding: $space.lg) {
+        Form(id: "rsvp", submitLabel: "보내기 · Send", gap: $space.md) {
+          TextField(
+            label: "이름 · Name",
+            name: "name",
+            required: true,
+            maxLength: 80,
+          )
+          Select(label: "참석 · Attending", name: "attending", required: true) {
+            Option(value: "yes", label: "참석할게요 · Yes")
+            Option(value: "no", label: "아쉽지만 불참 · No")
+            Option(value: "maybe", label: "아직 몰라요 · Maybe")
+          }
+          TextField(
+            label: "동반 인원 · Guests",
+            name: "guests",
+            kind: number,
+            maxLength: 2,
+          )
+          TextArea(
+            label: "메시지 · Message",
+            name: "message",
+            rows: 3,
+            maxLength: 500,
+          )
+        }
+      }
+    }
+  }
+
+  page faq "FAQ" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "FAQ", title: "자주 묻는 질문")
+      FaqList(items: faqs)
+      EngageBar(comments: false)
+    }
+  }
+}

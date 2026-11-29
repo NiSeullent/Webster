@@ -1,0 +1,55 @@
+webster 1.0
+
+// Local components of Jiwoo's profile.
+
+type Project = {
+  title: string,
+  client: string,
+  year: int,
+  summary: string,
+  color: color,
+  tags: list<string>,
+}
+
+type Now = { icon: string, label: string, value: string }
+
+// A case-study card with a colour band and tags; tapping it toggles the details.
+component ProjectCard(project: Project) {
+  state { open: bool = false }
+  Card(
+    variant: outlined,
+    padding: 0px,
+    label: project.title,
+    on tap: toggle open,
+  ) {
+    Box(height: 96px, background: project.color)
+    Stack(padding: $space.md, gap: $space.xs) {
+      Text(variant: label, color: $color.muted) {
+        "{project.client} · {project.year}"
+      }
+      Heading(level: 3) { project.title }
+      if open {
+        Text { project.summary }
+      } else {
+        Text(color: $color.muted, maxLines: 2) { project.summary }
+      }
+      Row(gap: $space.xs, wrap: true) {
+        for t in project.tags key t {
+          Tag { t }
+        }
+      }
+    }
+  }
+}
+
+// "What I'm doing now" rows.
+component NowList(items: list<Now>) {
+  List(marker: "none", gap: $space.sm) {
+    for n in items key n.label {
+      ListItem(icon: n.icon) {
+        Text(variant: small, color: $color.muted) { n.label }
+        Text(weight: medium) { n.value }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+// webster:catalog products — generated from your business catalog; edits inside this block are replaced on sync.
+fill products = [
+  { id: "prd_01JC0FFEE0000000000000000A", title: "달항아리 Moon jar", price: 48000, currency: "KRW", compareAt: 52000, badge: "NEW", description: "백자 18cm \{한정\} \"수제\" \\ 1점" },
+  { id: "prd_01JC0FFEE0000000000000000B", title: "Tea cup", price: 18000, currency: "KRW", soldOut: true },
+]
+
+// webster:end products
+// webster:catalog services — generated from your business catalog; edits inside this block are replaced on sync.
+fill services = [
+  { id: "svc_01JC0FFEE0000000000000000A", title: "Wheel class", minutes: 120, price: 65000, currency: "KRW", description: "Two hours at the wheel." },
+  { id: "svc_01JC0FFEE0000000000000000B", title: "Studio visit", minutes: 30, currency: "KRW" },
+]
+
+// webster:end services

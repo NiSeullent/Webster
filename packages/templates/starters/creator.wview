@@ -1,0 +1,63 @@
+webster 1.0
+
+import template Creator from "@webster/templates/creator"
+
+site {
+  title: "NOVA"
+  description: "Synth-pop producer from Seoul · 신스팝 프로듀서"
+  kind: portfolio
+  tags: ["music", "synthpop", "creator"]
+  template: Creator(
+    name: "NOVA",  // webster:title
+    craft: "Producer",
+    tagline: "밤의 도시를 위한 신스팝 · Synth-pop for night cities",
+    nextTitle: "Live at Rolling Hall",
+    nextAt: "2027-01-23T19:30:00+09:00",
+  )
+}
+
+fill releases = [
+  {
+    title: "Neon Rain",
+    kind: "EP",
+    year: 2026,
+    note: "5곡 · 새벽 2시의 홍대 거리에서 녹음한 소리들.",
+    href: "https://example.com/neon-rain",
+  },
+  {
+    title: "Afterglow",
+    kind: "Single",
+    year: 2025,
+    note: "첫 번째 싱글. 스트리밍 100만 회.",
+  },
+  {
+    title: "City Pop Remixes",
+    kind: "Mixtape",
+    year: 2024,
+    note: "80년대 시티팝 리믹스 8곡.",
+  },
+]
+
+fill shows = [
+  { date: "2027.01.23", title: "Rolling Hall, Seoul", text: "단독 공연 · 19:30" },
+  { date: "2027.02.14", title: "Busan Club Bar", text: "발렌타인 나이트 DJ set" },
+]
+
+fill figures = [
+  { value: "1.2M", label: "streams" },
+  { value: "38K", label: "followers" },
+]
+
+fill socials = [
+  { kind: "youtube", url: "https://youtube.com/@webster", label: "YouTube" },
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+]
+
+// webster:catalog products — generated from your business catalog; edits inside this block are replaced on sync.
+fill products = []
+
+// webster:end products

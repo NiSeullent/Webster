@@ -1,0 +1,182 @@
+webster 1.0
+
+// @webster/ui/content — content blocks for every kind of site: section titles, feature lists, stats, FAQs,
+// timelines, quotes, team members, job openings, contact cards and the standard contact form.
+
+type Feature = { icon: string, title: string, text: string }
+
+type Figure = { value: string, label: string }
+
+type Faq = { question: string, answer: string }
+
+type Milestone = { date: string, title: string, text: string }
+
+type Member = { name: string, role: string, bio: string? }
+
+type Opening = { title: string, team: string, place: string, kind: string }
+
+// Eyebrow + heading + lead paragraph used at the top of a section.
+component SectionTitle(
+  title: string,
+  eyebrow: string = "",
+  lead: string = "",
+  level: int = 2,
+) {
+  Stack(gap: $space.xs) {
+    if eyebrow != "" { Text(variant: label, color: $color.primary) { eyebrow } }
+    Heading(level: level) { title }
+    if lead != "" { Text(variant: lead, color: $color.muted) { lead } }
+  }
+}
+
+// Icon + title + text rows.
+component FeatureList(features: list<Feature>) {
+  Stack(gap: $space.md) {
+    for f in features key f.title {
+      Row(gap: $space.md, align: start) {
+        Box(
+          padding: $space.sm,
+          radius: $radius.md,
+          background: $color.surfaceAlt,
+        ) {
+          Icon(name: f.icon, size: 22px, color: $color.primary)
+        }
+        Stack(gap: $space.xs) {
+          Text(weight: bold) { f.title }
+          Text(variant: small, color: $color.muted) { f.text }
+        }
+      }
+    }
+  }
+}
+
+// Key figures in a grid.
+component FigureGrid(figures: list<Figure>, columns: int = 2) {
+  Grid(columns: columns, gap: $space.md) {
+    for f in figures key f.label {
+      Card(variant: filled, padding: $space.md) {
+        Stat(value: f.value, label: f.label)
+      }
+    }
+  }
+}
+
+// Frequently asked questions as an accordion.
+component FaqList(items: list<Faq>) {
+  Accordion(gap: $space.xs) {
+    for q in items key q.question {
+      AccordionItem(title: q.question) {
+        Text(color: $color.muted) { q.answer }
+      }
+    }
+  }
+}
+
+// A vertical timeline of milestones.
+component Milestones(items: list<Milestone>) {
+  Timeline(gap: $space.md) {
+    for m in items key m.date {
+      TimelineItem(title: m.title, date: m.date) {
+        Text(variant: small, color: $color.muted) { m.text }
+      }
+    }
+  }
+}
+
+// A pull quote on a filled card.
+component QuoteCard(text: string, cite: string = "") {
+  Card(variant: filled, padding: $space.lg) {
+    Quote(cite: cite == "" ? none : cite) { text }
+  }
+}
+
+// Team members with initials avatars.
+component TeamGrid(members: list<Member>) {
+  Grid(columns: 2, gap: $space.md) {
+    for m in members key m.name {
+      Card(variant: outlined, padding: $space.md, gap: $space.xs) {
+        Avatar(alt: m.name, size: lg)
+        Text(weight: bold) { m.name }
+        Text(variant: small, color: $color.primary) { m.role }
+        if !is_none(m.bio) {
+          Text(variant: small, color: $color.muted, maxLines: 3) { m.bio ?? "" }
+        }
+      }
+    }
+  }
+}
+
+// Open positions with an apply button that scrolls to the application form page.
+component OpeningList(openings: list<Opening>, applyPage: string = "") {
+  if len(openings) == 0 {
+    EmptyState(
+      title: "지금은 채용 중인 포지션이 없어요",
+      message: "No open positions right now.",
+      icon: "briefcase",
+    )
+  } else {
+    List(marker: "none", gap: $space.sm) {
+      for o in openings key o.title {
+        ListItem(icon: "briefcase") {
+          Text(weight: bold) { o.title }
+          Text(variant: small, color: $color.muted) {
+            "{o.team} · {o.place} · {o.kind}"
+          }
+        }
+      }
+    }
+  }
+}
+
+// Phone / e-mail / address card.
+component ContactCard(
+  phone: string = "",
+  email: string = "",
+  address: string = "",
+) {
+  Card(variant: outlined, padding: $space.md, gap: $space.sm) {
+    if phone != "" {
+      Row(gap: $space.sm, align: center) {
+        Icon(name: "phone", size: 20px, color: $color.primary)
+        Link(href: url("tel:" + replace(phone, " ", ""))) { phone }
+      }
+    }
+    if email != "" {
+      Row(gap: $space.sm, align: center) {
+        Icon(name: "mail", size: 20px, color: $color.primary)
+        Link(href: url("mailto:" + email)) { email }
+      }
+    }
+    if address != "" {
+      Row(gap: $space.sm, align: center) {
+        Icon(name: "map-pin", size: 20px, color: $color.primary)
+        Text { address }
+      }
+    }
+  }
+}
+
+// The standard contact form (form id `contact`; submissions arrive in Studio and the business dashboard).
+component ContactForm(email: string = "", submitLabel: string = "보내기 · Send") {
+  Card(variant: elevated, padding: $space.lg, gap: $space.md) {
+    Form(id: "contact", submitLabel: submitLabel, gap: $space.md) {
+      TextField(label: "이름 · Name", name: "name", required: true, maxLength: 80)
+      TextField(
+        label: "연락처 · Email or phone",
+        name: "contact",
+        kind: email,
+        maxLength: 120,
+      )
+      TextArea(
+        label: "내용 · Message",
+        name: "message",
+        required: true,
+        rows: 4,
+        maxLength: 2000,
+      )
+    }
+    if email != "" {
+      Text(variant: small, color: $color.muted) { "또는 {email} 로 메일 주세요." }
+    }
+  }
+}

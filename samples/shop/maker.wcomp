@@ -1,0 +1,25 @@
+webster 1.0
+
+// The maker's note shown on the shop's story page.
+
+type Step = { title: string, text: string }
+
+component MakerNote(name: string, steps: list<Step>) {
+  Card(variant: outlined, padding: $space.md, gap: $space.sm) {
+    Row(gap: $space.sm, align: center) {
+      Avatar(alt: name, size: md)
+      Stack(gap: $space.xxs) {
+        Text(weight: bold) { name }
+        Text(variant: small, color: $color.muted) { "광주 작업실 · Gwangju studio" }
+      }
+    }
+    List(ordered: true, marker: number, gap: $space.xs) {
+      for s in steps key s.title {
+        ListItem {
+          Text(weight: medium) { s.title }
+          Text(variant: small, color: $color.muted) { s.text }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+webster 1.0
+
+import {
+  LinkStack,
+  LinkItem,
+  SocialRow,
+  SocialLink,
+  ProfileActions,
+} from "@webster/ui/social"
+import design Pop from "@webster/themes/pop"
+
+type Drop = { title: string, text: string, href: url, label: string }
+
+// LinkInBio — one bold page: name, one-liner, the latest drop and a stack of big link buttons.
+template LinkInBio(
+  name: string,
+  tagline: string = "",
+  handle: string = "",
+  emoji: string = "✦",
+) {
+  site {
+    kind: profile
+    design: Pop
+  }
+
+  slot links: list<LinkItem> = []
+  slot socials: list<SocialLink> = []
+  slot drops: list<Drop> = []
+
+  page home "Links" {
+    Section(
+      fill: viewport,
+      background: $color.surface,
+      gap: $space.lg,
+      justify: between,
+    ) {
+      Stack(gap: $space.sm, align: center) {
+        Avatar(alt: name, size: xl, ring: true)
+        Heading(level: 1, textAlign: center) { "{emoji} {name}" }
+        if tagline != "" { Text(variant: lead, textAlign: center) { tagline } }
+        if handle != "" { Badge(tone: accent, variant: solid) { "@{handle}" } }
+      }
+      for d in slice(drops, 0, 1) key d.title {
+        Card(
+          variant: elevated,
+          padding: $space.md,
+          gap: $space.xs,
+          background: $color.primary,
+        ) {
+          Text(variant: label, color: $color.onPrimary) { "NEW DROP" }
+          Heading(level: 2, color: $color.onPrimary) { d.title }
+          Text(color: $color.onPrimary) { d.text }
+          Button(
+            label: d.label,
+            variant: secondary,
+            icon: "arrow-right",
+            on tap: open d.href,
+          )
+        }
+      }
+      LinkStack(links: links)
+      Stack(gap: $space.md, align: center) {
+        if len(socials) > 0 { SocialRow(links: socials) }
+        ProfileActions(message: false)
+      }
+    }
+  }
+}

@@ -69,8 +69,9 @@ Usage:
         [--entry <file>] [--assets <bindings.json>] [--site-id <sit_…>] [--build-id <bld_…>] [--spans]
   wv bundle verify <file.wvb> [--content-hash <hex>] [--site-id <id>] [--build-id <id>] [--json]
   wv bundle inspect <file.wvb> [--wir] [--json]
-  wv init <dir> [--template blank|profile|portfolio|business|story] [--force]
-  wv init --list
+  wv init <dir> [--template <name>] [--force]              new project from a starter (blank, profile, portfolio,
+                                                           business, story, and the official templates: shop, cafe, …)
+  wv init --list                                           list the starters
   wv explain <code> [--json]                               explain a diagnostic code (e.g. WV4101)
   wv version [--json]
 

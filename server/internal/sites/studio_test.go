@@ -49,7 +49,8 @@ func TestCreateAndSettings(t *testing.T) {
 	}
 	owner.Post("/v1/studio/sites", map[string]any{"kind": "page", "title": "x", "slug": "Bad_Slug"}).ExpectError(400, "validation_failed")
 	owner.Post("/v1/studio/sites", map[string]any{"kind": "page", "title": "x", "starter": "nope"}).ExpectError(400, "validation_failed")
-	owner.Post("/v1/studio/sites", map[string]any{"kind": "page", "title": "x", "from_acquisition_id": "acq_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4"}).ExpectError(422, "not_supported")
+	// The marketplace (A09) provides sites.AcquisitionSource: an unknown acquisition is 404 (it was 422 not_supported before).
+	owner.Post("/v1/studio/sites", map[string]any{"kind": "page", "title": "x", "from_acquisition_id": "acq_01J9Z8Q4N6V7W8X9Y0Z1A2B3C4"}).ExpectError(404, "not_found")
 	for _, st := range []string{"blank", "portfolio", "business", "story"} {
 		create(t, owner, map[string]any{"kind": "page", "title": "S " + st, "starter": st})
 	}

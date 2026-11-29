@@ -1,0 +1,31 @@
+webster 1.0
+
+import template Invitation from "@webster/templates/invitation"
+
+site {
+  title: "Jiwoo & Minho"
+  description: "2027년 4월 17일, 저희 결혼합니다 · We're getting married"
+  kind: page
+  template: Invitation(
+    title: "Jiwoo & Minho",  // webster:title
+    hosts: "김지우 · 이민호",
+    dateText: "2027년 4월 17일 토요일 오후 1시 · Sat, Apr 17, 2027",
+    startsAt: "2027-04-17T13:00:00+09:00",
+    venue: "성수 가든홀 · Seongsu Garden Hall",
+    address: "서울 성동구 성수이로 00",
+    message: "서로의 가장 좋은 친구가 되어 새로운 시작을 합니다. 오셔서 축복해 주세요.",
+    dressCode: "Spring pastel",
+  )
+}
+
+fill schedule = [
+  { date: "12:30", title: "Welcome drink", text: "정원에서 웰컴 드링크" },
+  { date: "13:00", title: "Ceremony · 예식", text: "가든홀 1층" },
+  { date: "14:00", title: "Dinner & party", text: "식사와 축하 공연" },
+]
+
+fill faqs = [
+  { question: "주차가 가능한가요?", answer: "건물 지하 주차장을 3시간 무료로 이용할 수 있어요." },
+  { question: "축의금은 어떻게 하나요?", answer: "마음만 감사히 받겠습니다. 와 주시는 것만으로 충분해요." },
+  { question: "아이와 함께 가도 되나요?", answer: "물론이에요! 키즈 테이블을 준비해 둘게요." },
+]

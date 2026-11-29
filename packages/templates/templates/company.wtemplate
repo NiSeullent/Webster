@@ -1,0 +1,156 @@
+webster 1.0
+
+import {
+  SectionTitle,
+  FeatureList,
+  Feature,
+  FigureGrid,
+  Figure,
+  Milestones,
+  Milestone,
+  TeamGrid,
+  Member,
+  OpeningList,
+  Opening,
+  ContactCard,
+  ContactForm,
+} from "@webster/ui/content"
+import { ProfileActions, SocialRow, SocialLink } from "@webster/ui/social"
+import design Corporate from "@webster/themes/corporate"
+
+// Company — a corporate site: mission hero with key figures, what we do, history, team, careers with an
+// application form (form id `apply`) and contact.
+template Company(
+  name: string,
+  mission: string,
+  summary: string = "",
+  email: string = "",
+  phone: string = "",
+  address: string = "",
+) {
+  site {
+    kind: business
+    design: Corporate
+  }
+
+  slot figures: list<Figure> = []
+  slot offerings: list<Feature> = []
+  slot history: list<Milestone> = []
+  slot team: list<Member> = []
+  slot openings: list<Opening> = []
+  slot socials: list<SocialLink> = []
+
+  page home "Home" {
+    Section(
+      fill: viewport,
+      background: $color.primary,
+      justify: between,
+      gap: $space.lg,
+    ) {
+      Row(justify: between, align: center) {
+        Text(variant: label, color: $color.onPrimary) { upper(name) }
+        ShareButton(target: site, label: "공유", variant: secondary)
+      }
+      Stack(gap: $space.md) {
+        Heading(level: 1, textStyle: $type.display, color: $color.onPrimary) {
+          mission
+        }
+        if summary != "" {
+          Text(variant: lead, color: $color.onPrimary) { summary }
+        }
+        Row(gap: $space.sm, wrap: true) {
+          Button(
+            label: "회사 소개 · About",
+            variant: secondary,
+            on tap: navigate about,
+          )
+          Button(
+            label: "채용 · Careers",
+            variant: secondary,
+            icon: "briefcase",
+            on tap: navigate careers,
+          )
+        }
+      }
+      if len(figures) > 0 {
+        FigureGrid(figures: slice(figures, 0, 4))
+      } else {
+        NextHint(label: "더 보기", color: $color.onPrimary)
+      }
+    }
+  }
+
+  page about "About" {
+    Section(padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "What we do", title: "하는 일", lead: summary)
+      FeatureList(features: offerings)
+      if len(history) > 0 {
+        SectionTitle(eyebrow: "History", title: "연혁", level: 3)
+        Milestones(items: history)
+      }
+    }
+  }
+
+  page team "Team" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "People", title: "팀 · Our team")
+      TeamGrid(members: team)
+    }
+  }
+
+  page careers "Careers" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(
+        eyebrow: "Careers",
+        title: "함께 일해요 · Join us",
+        lead: "지원서는 담당자에게 바로 전달돼요.",
+      )
+      OpeningList(openings: openings)
+      Card(variant: elevated, padding: $space.lg) {
+        Form(id: "apply", submitLabel: "지원하기 · Apply", gap: $space.md) {
+          TextField(
+            label: "이름 · Name",
+            name: "name",
+            required: true,
+            maxLength: 80,
+          )
+          TextField(
+            label: "이메일 · Email",
+            name: "email",
+            kind: email,
+            required: true,
+            maxLength: 120,
+          )
+          Select(label: "포지션 · Position", name: "position", required: true) {
+            for o in openings key o.title {
+              Option(value: o.title, label: o.title)
+            }
+            Option(value: "general", label: "기타 · Open application")
+          }
+          TextField(
+            label: "포트폴리오 링크 · Portfolio URL",
+            name: "portfolio",
+            kind: url,
+            maxLength: 300,
+          )
+          TextArea(
+            label: "자기소개 · About you",
+            name: "about",
+            rows: 4,
+            maxLength: 3000,
+          )
+        }
+      }
+    }
+  }
+
+  page contact "Contact" {
+    Section(fill: viewport, padding: $space.lg, gap: $space.lg) {
+      SectionTitle(eyebrow: "Contact", title: "문의 · Get in touch")
+      ContactCard(phone: phone, email: email, address: address)
+      ContactForm(email: email)
+      if len(socials) > 0 { SocialRow(links: socials) }
+      ProfileActions(message: true)
+    }
+  }
+}

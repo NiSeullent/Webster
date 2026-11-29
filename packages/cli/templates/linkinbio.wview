@@ -1,0 +1,53 @@
+webster 1.0
+
+import template LinkInBio from "@webster/templates/linkinbio"
+
+site {
+  title: "Mina Draws"
+  description: "일러스트레이터 미나의 링크 모음 · Illustrator links"
+  kind: profile
+  template: LinkInBio(
+    name: "Mina Draws",  // webster:title
+    tagline: "매일 한 장씩 그립니다 · One drawing a day",
+    emoji: "✏️",
+  )
+}
+
+fill drops = [
+  {
+    title: "2027 Desk Calendar",
+    text: "12장의 고양이 일러스트 달력, 한정 300부.",
+    href: "https://example.com/calendar",
+    label: "구경하기",
+  },
+]
+
+fill links = [
+  {
+    label: "🛍️ 스티커 & 엽서 샵",
+    href: "https://example.com/shop",
+    icon: "shopping-bag",
+    note: "주문 후 3일 안에 발송",
+  },
+  {
+    label: "🎨 커미션 신청",
+    href: "https://example.com/commission",
+    icon: "palette",
+  },
+  {
+    label: "📺 그리는 과정 영상",
+    href: "https://youtube.com/@webster",
+    icon: "youtube",
+  },
+  { label: "✉️ 협업 문의", href: "mailto:mina@example.com", icon: "mail" },
+]
+
+fill socials = [
+  {
+    kind: "instagram",
+    url: "https://instagram.com/webster",
+    label: "Instagram",
+  },
+  { kind: "youtube", url: "https://youtube.com/@webster", label: "YouTube" },
+  { kind: "x", url: "https://x.com/webster", label: "X" },
+]
