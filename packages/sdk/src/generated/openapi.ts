@@ -3705,7 +3705,7 @@ export interface components {
          * @description Canonical error codes (docs/spec/server-modules.md §4). Clients MUST treat unknown codes as the generic error of the HTTP status class.
          * @enum {string}
          */
-        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal";
+        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal" | "not_implemented";
         ValidationIssue: {
             /** @description JSON Pointer (RFC 6901) into the request, or `query.<name>` / `path.<name>`. */
             path: string;
