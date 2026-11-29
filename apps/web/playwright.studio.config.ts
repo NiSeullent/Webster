@@ -12,8 +12,12 @@ import { defineConfig } from '@playwright/test';
  * Chromium is pre-installed in this container (/opt/pw-browsers); never run `playwright install` here.
  */
 const root = path.join(import.meta.dirname, '../..');
-const API = '18007';
-const WEB = '13007';
+// Another agent overrides the isolation values: API_PORT, WEB_PORT, STUDIO_NS, STUDIO_DB, STUDIO_VALKEY_DB.
+const API = process.env.API_PORT ?? '18007';
+const WEB = process.env.WEB_PORT ?? '13007';
+const NS = process.env.STUDIO_NS ?? 'a07';
+const DB = process.env.STUDIO_DB ?? 'webster_a07';
+const VALKEY = process.env.STUDIO_VALKEY_DB ?? '7';
 const serverCmd = process.env.WEBSTER_SERVER_BIN ? `${process.env.WEBSTER_SERVER_BIN} serve` : 'go run ./cmd/webster serve';
 
 export default defineConfig({
@@ -37,11 +41,11 @@ export default defineConfig({
       url: `http://localhost:${API}/readyz`,
       env: {
         GOTOOLCHAIN: 'local',
-        WEBSTER_NAMESPACE: 'a07',
+        WEBSTER_NAMESPACE: NS,
         WEBSTER_HTTP_ADDR: `:${API}`,
         WEBSTER_PUBLIC_URL: `http://localhost:${API}`,
-        WEBSTER_DATABASE_URL: 'postgres://webster:webster@localhost:5432/webster_a07?sslmode=disable',
-        WEBSTER_VALKEY_URL: 'redis://localhost:6379/7',
+        WEBSTER_DATABASE_URL: `postgres://webster:webster@localhost:5432/${DB}?sslmode=disable`,
+        WEBSTER_VALKEY_URL: `redis://localhost:6379/${VALKEY}`,
         WEBSTER_MEILI_KEY: 'webster-dev-master-key',
         WEBSTER_S3_ACCESS_KEY: 'webster',
         WEBSTER_S3_SECRET_KEY: 'webster-secret',

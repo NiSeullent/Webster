@@ -109,6 +109,29 @@ func TestStoriesInShare(t *testing.T) {
 	}
 }
 
+// TestFlushClicksSkipsGoneLinks (A10): pending Valkey click counters of a link that no longer exists (account erased,
+// or a database reset under the same namespace) are dropped instead of failing every share.flush_clicks run.
+func TestFlushClicksSkipsGoneLinks(t *testing.T) {
+	env := start(t)
+	owner := env.NewUser()
+	pub := sitestest.PublishSample(t, env, owner, "profile")
+	code := owner.Post("/v1/share/links", map[string]any{"target_type": "site", "target_id": pub.SiteID}).Expect(http.StatusCreated).Str("code")
+	env.Client().Get("/v1/share/links/" + code).Expect(http.StatusOK)
+	c := env.Deps.Cache
+	day := time.Now().UTC().Format("2006-01-02")
+	c.IncrBy(t.Context(), c.Key("share", "clicks", "ZZgone99", day), 3)
+	c.SAdd(t.Context(), c.Key("share", "dirty"), "ZZgone99|"+day)
+	if err := env.App.Scheduler.RunJob(t.Context(), "share.flush_clicks"); err != nil {
+		t.Fatalf("flush with an orphaned counter: %v", err)
+	}
+	if n := env.QueryInt(`SELECT click_count FROM share_links WHERE code = $1`, code); n != 1 {
+		t.Fatalf("live link clicks: %d", n)
+	}
+	if n := env.QueryInt(`SELECT count(*) FROM share_link_daily WHERE code = 'ZZgone99'`); n != 0 {
+		t.Fatal("orphaned counter written")
+	}
+}
+
 // TestPlayerCountsViewerStateAndGuestbook: PublicSite.counts / viewer.reactions / viewer.bookmarked come from feed and
 // engage; a non-profile site's guestbook_id is the site guestbook (A06), a profile site's is the owner's book.
 func TestPlayerCountsViewerStateAndGuestbook(t *testing.T) {
