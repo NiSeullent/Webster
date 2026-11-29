@@ -39,7 +39,7 @@ export function BusinessScreen() {
         actions={biz.data ? <ButtonLink href={`/b/${biz.data.id}`} icon="external">Public page</ButtonLink> : undefined}
       />
       {notSetUp ? (
-        <SetupForm onDone={(b) => biz.setData(b)} />
+        <SetupForm onDone={() => biz.reload()} />
       ) : (
         <QueryState loading={biz.loading} error={biz.error} onRetry={biz.reload} feature="Business tools">
           {biz.data && (
@@ -70,7 +70,7 @@ export function BusinessScreen() {
   );
 }
 
-function SetupForm({ onDone }: { onDone: (b: Business) => void }) {
+function SetupForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('shop');
   const [description, setDescription] = useState('');
@@ -80,7 +80,7 @@ function SetupForm({ onDone }: { onDone: (b: Business) => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const b = await save.run({ name: name.trim(), category, description, accepts_orders: orders, accepts_bookings: bookings });
-    if (b) onDone(b);
+    if (b) onDone();
   }
   return (
     <Card>
@@ -144,6 +144,7 @@ function Overview({ business, onChange }: { business: Business; onChange: (b: Bu
       const b = await browserApi().call('upsertMyBusiness', { body: { ...base, site_id: created.id } });
       onChange(b);
       await publishCatalog(created.id, business.id);
+      site.reload();
       toast({ message: `“${created.title}” is live`, tone: 'success' });
     } catch (e) {
       setPubError(e);
@@ -223,9 +224,10 @@ function ProductsPanel({ business }: { business: Business }) {
   return (
     <div className={s.stack}>
       <div className={s.between}>
-        <SegmentedControl label="Product status" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Drafts' }, { value: 'archived', label: 'Archived' }]} />
+        <p className={s.muted}>Publish the catalog to your site after changes.</p>
         <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add product</Button>
       </div>
+      <SegmentedControl label="Product status" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Drafts' }, { value: 'archived', label: 'Archived' }]} />
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} empty={list.items.length === 0} emptyState={{ icon: 'business', title: 'No products', description: 'Add your first product, then publish the catalog to your site.' }}>
         <List label="Products">
           {list.items.map((p) => (
@@ -411,8 +413,8 @@ function OrdersPanel() {
               key={o.id}
               href={`/orders/${o.id}`}
               icon="business"
-              title={`${o.buyer?.display_name ?? 'Buyer'} · ${money(o.total)}`}
-              subtitle={`${o.items.map((i) => `${i.title} ×${i.quantity}`).join(', ')} · ${timeAgo(o.placed_at)}`}
+              title={o.buyer?.display_name ?? 'Buyer'}
+              subtitle={`${money(o.total)} · ${o.items.map((i) => `${i.title} ×${i.quantity}`).join(', ')} · ${timeAgo(o.placed_at)}`}
               trailing={<Badge tone={ORDER_TONE[o.status] ?? 'neutral'}>{o.status.replace('_', ' ')}</Badge>}
             />
           ))}

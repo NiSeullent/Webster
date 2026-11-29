@@ -41,16 +41,11 @@ export function MarketplaceScreen() {
   const list = useCursorList('browseListings', { query: { ...(kind === 'all' ? {} : { kind }), sort, ...(query ? { q: query } : {}) } });
   return (
     <Screen>
-      <PageHeader
-        title="Marketplace"
-        subtitle="Templates, components and designs"
-        actions={
-          <span className={s.row}>
-            <ButtonLink href="/marketplace/acquisitions" icon="bookmark">Mine</ButtonLink>
-            <ButtonLink href="/marketplace/sell" icon="plus" variant="primary">Sell</ButtonLink>
-          </span>
-        }
-      />
+      <PageHeader title="Marketplace" subtitle="Templates, components and designs" />
+      <div className={s.row}>
+        <ButtonLink href="/marketplace/acquisitions" icon="bookmark">My library</ButtonLink>
+        <ButtonLink href="/marketplace/sell" icon="plus" variant="primary">Sell</ButtonLink>
+      </div>
       <form
         role="search"
         className={s.row}
@@ -68,7 +63,7 @@ export function MarketplaceScreen() {
         label="Listing kind"
         value={kind}
         onChange={setKind}
-        options={[{ value: 'all', label: 'All' }, { value: 'template', label: 'Templates' }, { value: 'component', label: 'Components' }, { value: 'design', label: 'Designs' }]}
+        options={[{ value: 'all', label: 'All' }, { value: 'template', label: 'Template' }, { value: 'component', label: 'Component' }, { value: 'design', label: 'Design' }]}
       />
       <SegmentedControl label="Sort" value={sort} onChange={setSort} options={[{ value: 'popular', label: 'Popular' }, { value: 'recent', label: 'New' }, { value: 'rating', label: 'Top rated' }]} />
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="The marketplace" empty={list.items.length === 0} emptyState={{ icon: 'marketplace', title: 'No listings found' }}>
@@ -221,6 +216,7 @@ function ReviewRow({ review, isSeller, onChange }: { review: Schema<'Review'>; i
 function ReviewForm({ listingId, onDone }: { listingId: string; onDone: () => void }) {
   const [rating, setRating] = useState(5);
   const [body, setBody] = useState('');
+  const [posted, setPosted] = useState(false);
   const toast = useToast();
   const send = useMutation(() => browserApi().call('createListingReview', { path: { listingId }, body: { rating, body: body.trim() } }));
   async function submit(e: FormEvent) {
@@ -228,9 +224,11 @@ function ReviewForm({ listingId, onDone }: { listingId: string; onDone: () => vo
     if (await send.run()) {
       toast({ message: 'Thanks for the review', tone: 'success' });
       setBody('');
+      setPosted(true);
       onDone();
     }
   }
+  if (posted) return null;
   return (
     <Card>
       <form className={s.form} onSubmit={submit} aria-label="Write a review">
