@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "notes": [
+    "The Webster font catalog (design.md D-4.17). Families listed here are valid in any .wdesign font token without a project asset.",
+    "Hosting: font files are self-hosted by the WEBSTER platform CDN under the path in `files` relative to the configured font base URL. Renderers never fetch fonts from third-party hosts; with no font base URL configured nothing is fetched at runtime and the platform fallback stack (D-4.18) is used.",
+    "Licensing: every family is under the SIL Open Font License 1.1 or Apache 2.0 and may be embedded, subset and redistributed with the app and CDN. The OFL forbids selling the fonts by themselves and requires keeping the copyright notice; WEBSTER ships the license text next to the files (`license` URL).",
+    "Reserved Font Names: modified (subset) builds keep the original family name only where the license has no Reserved Font Name; families marked rfn: true are served unmodified (no subsetting)."
+  ],
+  "fallback": {
+    "web": {
+      "sans": ["system-ui", "-apple-system", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "sans-serif"],
+      "mono": ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"]
+    },
+    "ios": { "sans": ["System"], "mono": ["Menlo"] },
+    "android": { "sans": ["Roboto", "Noto Sans CJK KR"], "mono": ["monospace"] }
+  },
+  "families": [
+    { "family": "Pretendard", "category": "sans", "scripts": ["latin", "hangul"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/orioncactus/pretendard", "files": "pretendard/" },
+    { "family": "Inter", "category": "sans", "scripts": ["latin", "greek", "cyrillic"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/rsms/inter", "files": "inter/" },
+    { "family": "Noto Sans KR", "category": "sans", "scripts": ["latin", "hangul"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/notofonts/noto-cjk", "files": "noto-sans-kr/" },
+    { "family": "Noto Serif KR", "category": "serif", "scripts": ["latin", "hangul"], "weights": [200, 300, 400, 500, 600, 700, 800, 900], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/notofonts/noto-cjk", "files": "noto-serif-kr/" },
+    { "family": "IBM Plex Sans", "category": "sans", "scripts": ["latin", "cyrillic", "greek"], "weights": [100, 200, 300, 400, 500, 600, 700], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": true, "source": "https://github.com/IBM/plex", "files": "ibm-plex-sans/" },
+    { "family": "IBM Plex Sans KR", "category": "sans", "scripts": ["latin", "hangul"], "weights": [100, 200, 300, 400, 500, 600, 700], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": true, "source": "https://github.com/IBM/plex", "files": "ibm-plex-sans-kr/" },
+    { "family": "IBM Plex Mono", "category": "mono", "scripts": ["latin", "cyrillic"], "weights": [100, 200, 300, 400, 500, 600, 700], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": true, "source": "https://github.com/IBM/plex", "files": "ibm-plex-mono/" },
+    { "family": "JetBrains Mono", "category": "mono", "scripts": ["latin", "greek", "cyrillic"], "weights": [100, 200, 300, 400, 500, 600, 700, 800], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/JetBrains/JetBrainsMono", "files": "jetbrains-mono/" },
+    { "family": "Space Mono", "category": "mono", "scripts": ["latin"], "weights": [400, 700], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/googlefonts/spacemono", "files": "space-mono/" },
+    { "family": "Fraunces", "category": "serif", "scripts": ["latin"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/undercasetype/Fraunces", "files": "fraunces/" },
+    { "family": "Playfair Display", "category": "serif", "scripts": ["latin", "cyrillic"], "weights": [400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/clauseggers/Playfair", "files": "playfair-display/" },
+    { "family": "Source Serif 4", "category": "serif", "scripts": ["latin", "greek", "cyrillic"], "weights": [200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": true, "source": "https://github.com/adobe-fonts/source-serif", "files": "source-serif-4/" },
+    { "family": "Lora", "category": "serif", "scripts": ["latin", "cyrillic"], "weights": [400, 500, 600, 700], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/cyrealtype/Lora-Cyrillic", "files": "lora/" },
+    { "family": "Cormorant Garamond", "category": "serif", "scripts": ["latin", "cyrillic"], "weights": [300, 400, 500, 600, 700], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/CatharsisFonts/Cormorant", "files": "cormorant-garamond/" },
+    { "family": "Gowun Batang", "category": "serif", "scripts": ["latin", "hangul"], "weights": [400, 700], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/yangheeryu/Gowun-Batang", "files": "gowun-batang/" },
+    { "family": "Nanum Myeongjo", "category": "serif", "scripts": ["latin", "hangul"], "weights": [400, 700, 800], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://hangeul.naver.com/font", "files": "nanum-myeongjo/" },
+    { "family": "Space Grotesk", "category": "sans", "scripts": ["latin"], "weights": [300, 400, 500, 600, 700], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/floriankarsten/space-grotesk", "files": "space-grotesk/" },
+    { "family": "DM Sans", "category": "sans", "scripts": ["latin"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/googlefonts/dm-fonts", "files": "dm-sans/" },
+    { "family": "DM Serif Display", "category": "serif", "scripts": ["latin"], "weights": [400], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/googlefonts/dm-fonts", "files": "dm-serif-display/" },
+    { "family": "Manrope", "category": "sans", "scripts": ["latin", "cyrillic", "greek"], "weights": [200, 300, 400, 500, 600, 700, 800], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/sharanda/manrope", "files": "manrope/" },
+    { "family": "Nunito", "category": "sans", "scripts": ["latin", "cyrillic"], "weights": [200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/googlefonts/nunito", "files": "nunito/" },
+    { "family": "Gowun Dodum", "category": "sans", "scripts": ["latin", "hangul"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/yangheeryu/Gowun-Dodum", "files": "gowun-dodum/" },
+    { "family": "Syne", "category": "display", "scripts": ["latin"], "weights": [400, 500, 600, 700, 800], "italic": false, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://gitlab.com/bonjour-monde/fonderie/syne-typeface", "files": "syne/" },
+    { "family": "Archivo Black", "category": "display", "scripts": ["latin"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/Omnibus-Type/ArchivoBlack", "files": "archivo-black/" },
+    { "family": "Bebas Neue", "category": "display", "scripts": ["latin", "cyrillic"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/dharmatype/Bebas-Neue", "files": "bebas-neue/" },
+    { "family": "Black Han Sans", "category": "display", "scripts": ["latin", "hangul"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/zesstype/Black-Han-Sans", "files": "black-han-sans/" },
+    { "family": "Do Hyeon", "category": "display", "scripts": ["latin", "hangul"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/woowabros/Do-Hyeon", "files": "do-hyeon/" },
+    { "family": "Jua", "category": "display", "scripts": ["latin", "hangul"], "weights": [400], "italic": false, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/woowabros/Jua", "files": "jua/" },
+    { "family": "Roboto", "category": "sans", "scripts": ["latin", "greek", "cyrillic"], "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900], "italic": true, "variable": true, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/googlefonts/roboto-3-classic", "files": "roboto/" },
+    { "family": "Courier Prime", "category": "mono", "scripts": ["latin"], "weights": [400, 700], "italic": true, "variable": false, "license": "OFL-1.1", "rfn": false, "source": "https://github.com/quoteunquoteapps/CourierPrime", "files": "courier-prime/" }
+  ]
+}
