@@ -97,6 +97,18 @@ jobs:
           WEBSTER_API_ORIGIN: http://localhost:18000
       - name: Mobile bundle (Expo export, Android)
         run: pnpm --filter @webster/mobile export:android
+      - name: wv fmt --check over every shipped Webster View source (themes, stdlib, samples, templates, starters)
+        # Canonical formatting (language.md F-5, G1.2.7a). The CLI was built by the turbo step above.
+        run: |
+          files=$(git ls-files packages/design/themes packages/wview-lang/stdlib samples packages/templates/templates \
+            packages/templates/starters packages/templates/lib packages/cli/templates | grep -E '\.(wview|wcomp|wdesign|wtemplate)$')
+          n=$(echo "$files" | wc -l)
+          echo "wv fmt --check over $n shipped sources"
+          [ "$n" -ge 60 ] || { echo "::error::expected at least 60 shipped Webster View sources, found $n"; exit 1; }
+          # shellcheck disable=SC2086
+          node packages/cli/dist/wv.mjs fmt --check $files
+      - name: Every operationId has a client caller or an allow-list entry (G8.4)
+        run: node scripts/check-op-coverage.mjs
 
   conformance:
     name: Language conformance suite
@@ -116,31 +128,56 @@ jobs:
         run: pnpm conformance
 
   docker:
-    name: Container images (build only)
+    name: Container images (build) and production compose file
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      # Plain `docker build` (BuildKit) with the same arguments as docs/ops/install.md; each Dockerfile has its own
+      # ignore file (deploy/Dockerfile.*.dockerignore).
+      - name: Build server image
+        run: docker build -f deploy/Dockerfile.server --build-arg VERSION=${{ github.sha }} -t webster/server:ci .
+      - name: Build web image
+        run: docker build -f deploy/Dockerfile.web -t webster/web:ci .
+      - name: Validate production compose file
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config -q
+      - name: The web image serves its standalone server
+        run: |
+          docker run -d --name web-smoke -p 127.0.0.1:3999:3000 webster/web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3999/robots.txt 2>/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3999/robots.txt
+          docker rm -f web-smoke
+
+  viewport-perf:
+    name: Viewport §12 benchmark (Playwright) and renderer render benchmarks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Build server image
-        uses: docker/build-push-action@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          context: .
-          file: deploy/Dockerfile.server
-          push: false
-          tags: webster/server:ci
-          build-args: VERSION=${{ github.sha }}
-      - name: Validate production compose file
-        run: |
-          cp deploy/.env.example deploy/.env
-          docker compose -f deploy/docker-compose.yml --env-file deploy/.env config -q
-      - name: Build web image
-        uses: docker/build-push-action@v6
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium for Playwright
+        working-directory: packages/viewport
+        run: npx playwright install --with-deps chromium
+      - name: Build the viewport, the renderers and the compiler CLI (the render benchmarks compile the samples)
+        run: pnpm turbo run build --filter=@webster/viewport... --filter=@webster/renderer-web... --filter=@webster/renderer-native... --filter=@webster/cli
+      - name: Viewport e2e + §12 perf budgets (demo harness, desktop and mobile Chromium)
+        run: pnpm --filter @webster/viewport e2e
+      - name: renderer-web render benchmark (≥ 51 compiled pages; p95 ≤ 100 ms, median ≤ 25 ms)
+        run: pnpm --filter @webster/renderer-web exec vitest run --config bench/vitest.config.ts
+      - name: renderer-native render benchmark (≥ 51 compiled pages; p95 ≤ 100 ms, median ≤ 25 ms)
+        run: pnpm --filter @webster/renderer-native exec vitest run --config bench/vitest.config.ts
+      - name: Playwright output (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          context: .
-          file: deploy/Dockerfile.web
-          push: false
-          tags: webster/web:ci
+          name: viewport-e2e
+          path: packages/viewport/test-results
+          if-no-files-found: ignore
 
   e2e-stub:
     name: E2E smoke (Playwright, web against the OpenAPI-validating stub API)
