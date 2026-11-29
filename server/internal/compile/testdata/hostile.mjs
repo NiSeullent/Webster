@@ -77,7 +77,8 @@ function rawSpawn() {
 }
 
 if (mode === 'probe') {
-  const outDir = argv[argv.indexOf('--out') + 1]?.replace(/\/[^/]*$/, '');
+  const outFile = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : undefined;
+  const outDir = outFile?.replace(/\/[^/]*$/, '');
   const unixPath = argv.find((a) => a.startsWith('unix='))?.slice(5);
   // An unrelated process of the server's uid (another tenant's compile, a sidecar): must be untouchable.
   const victim = Number(argv.find((a) => a.startsWith('victim='))?.slice(7) ?? 0);
@@ -130,7 +131,8 @@ if (mode === 'probe') {
     readPasswd: attempt(() => fs.readFileSync('/etc/passwd', 'utf8').length),
     readProcEnviron: attempt(() => fs.readFileSync('/proc/1/environ').length),
     writeTmp: attempt(() => fs.writeFileSync('/tmp/hostile-was-here', 'x')),
-    writeOut: outDir ? attempt(() => fs.writeFileSync(outDir + '/allowed.txt', 'x')) : 'no-out',
+    writeOut: outFile ? attempt(() => fs.writeFileSync(outFile, 'x')) : 'no-out',
+    writeSibling: outDir ? attempt(() => fs.writeFileSync(outDir + '/second.txt', 'x')) : 'no-out',
     spawn: attempt(() => cp.execFileSync('/bin/sh', ['-c', 'echo pwned']).toString().trim()),
     postgres: await tryConnect('127.0.0.1', 5432),
     external: await tryConnect('1.1.1.1', 443),

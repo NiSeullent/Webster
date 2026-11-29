@@ -23,19 +23,34 @@ import (
 // The compile sandbox (server-modules.md §2.7, ADR-0651). Every compile spawns
 //
 //	[prlimit --cpu --as --fsize --nofile --core --] node --jitless --max-old-space-size=… --permission
-//	  --allow-fs-read=<private copy of wv.mjs> --allow-fs-write=<per-run output dir> <wv.mjs>
+//	  --allow-fs-read=<private copy of wv.mjs> --allow-fs-write=<output dir>/bundle.wvb <wv.mjs>
 //	  compile --stdin-json --json --out <output dir>/bundle.wvb
 //
 // with an empty environment, sources on stdin (there is no input directory to read at all; the working directory is
 // an empty, read-only directory), its own process group (killed as a whole on timeout), a separate network namespace
-// (CLONE_NEWNET; as root additionally setuid/setgid nobody; unprivileged servers use CLONE_NEWUSER|CLONE_NEWNET),
+// (CLONE_NEWNET; unprivileged servers use CLONE_NEWUSER|CLONE_NEWNET), as uid/gid nobody whenever the server runs as
+// root (in every network mode, also without namespaces; the probe verifies it),
 // a wall-clock deadline, RLIMIT_CPU, RLIMIT_AS, RLIMIT_FSIZE, an output cap on stdout, and a bounded number of
-// concurrent processes. Node's own permission model additionally forbids every other file, child processes and
-// workers; --jitless keeps V8 inside the address-space limit (V8 reserves >512 MiB of virtual memory for JIT code
-// otherwise) and removes writable-executable pages.
+// concurrent processes. Node's own permission model additionally forbids every other file (the only writable path is
+// the bundle file itself, so RLIMIT_FSIZE bounds the disk a compile can use), child processes and workers;
+// --jitless keeps V8 inside the address-space limit (V8 reserves >512 MiB of virtual memory for JIT code otherwise)
+// and removes writable-executable pages.
+//
+// Memory: the real cap is the V8 heap (--max-old-space-size, 384 MiB). RLIMIT_AS (1 GiB) is only a backstop against
+// native allocations: node's resident baseline is small, but its virtual size is not — every thread that allocates
+// gets a glibc malloc arena reservation of 64 MiB, plus V8's heap reservations. A valid near-limit project
+// (TestSandboxCompilesNearLimitProject: 50 pages, ~18 500 WIR nodes, ~160 MiB RSS) peaks at ~620 MiB of address
+// space with V8's default 4 worker threads and ~410 MiB with --v8-pool-size=1; with 512 MiB of RLIMIT_AS it failed
+// as "internal compiler error: memory" at ~80 MiB RSS. --v8-pool-size=2 also keeps the CPU a compile's parallel GC
+// threads burn (all of it counts against RLIMIT_CPU) predictable when Workers compiles run at once.
 
-// bundleFileSlack is how far the bundle file may grow beyond MaxBundleBytes (RLIMIT_FSIZE).
-const bundleFileSlack = 1 << 20
+// bundleFileSlack is how far the bundle file may grow beyond MaxBundleBytes: RLIMIT_FSIZE = maxFileSize. The bundle
+// is the only file the compiler can write, so this bounds the disk one compile can use.
+const (
+	bundleFileSlack = 1 << 20
+	maxFileSize     = MaxBundleBytes + bundleFileSlack
+	nobodyID        = 65534
+)
 
 // SandboxConfig configures the sandbox.
 type SandboxConfig struct {
@@ -44,8 +59,8 @@ type SandboxConfig struct {
 	Workers      int           // concurrent compiles (≤ 0: 2 × CPU)
 	WallTimeout  time.Duration // default 10 s
 	CPUSeconds   int           // RLIMIT_CPU, default 8
-	AddressSpace int64         // RLIMIT_AS, default 512 MiB
-	OutputCap    int64         // stdout and RLIMIT_FSIZE cap, default 64 MiB
+	AddressSpace int64         // RLIMIT_AS, default 1 GiB (a backstop; the heap limit is HeapMB)
+	OutputCap    int64         // stdout cap, default 64 MiB (RLIMIT_FSIZE is MaxBundleBytes + 1 MiB)
 	HeapMB       int           // --max-old-space-size, default 384
 	noSeccomp    bool          // tests: behave like a host without seccomp support
 	noNamespaces bool          // tests: behave like a non-root server in Docker (no network namespaces)
@@ -79,6 +94,7 @@ type Sandbox struct {
 	prlimit    string
 	netMode    string // "netns+nobody" | "userns+netns" | "none"
 	permission bool   // node --permission supported
+	uid        int    // uid the sandboxed process runs as (reported by the probe)
 	seccomp    bool   // processes start through the seccomp shim (seccomp_linux.go)
 	shim       string // private copy of this executable (the shim)
 	compiler   CompilerInfo
@@ -113,7 +129,7 @@ func NewSandbox(cfg SandboxConfig) *Sandbox {
 		cfg.CPUSeconds = 8
 	}
 	if cfg.AddressSpace <= 0 {
-		cfg.AddressSpace = 512 << 20
+		cfg.AddressSpace = 1 << 30
 	}
 	if cfg.OutputCap <= 0 {
 		cfg.OutputCap = 64 << 20
@@ -224,6 +240,7 @@ func (s *Sandbox) doInit() error {
 					lastErr = fmt.Errorf("seccomp filter not effective (tcp connect: %s)", pr.TCP)
 					continue
 				}
+				s.uid = pr.UID
 				s.compiler = info
 				return s.accept(lastErr)
 			}
@@ -244,6 +261,11 @@ func (s *Sandbox) accept(lastErr error) error {
 	if !s.permission {
 		missing = append(missing, "node --permission (file-system isolation)")
 	}
+	if s.uid == 0 {
+		// As root the compiler could renice the server or raise its own priority, read root-only files the permission
+		// model does not cover and signal root processes outside the filter's reach.
+		missing = append(missing, "an unprivileged uid (the compiler would run as uid 0)")
+	}
 	if len(missing) > 0 {
 		if s.cfg.Isolation != IsolationBestEffort {
 			return fmt.Errorf("compile sandbox: refusing to compile without %s (WEBSTER_COMPILE_ISOLATION=%s; set it to %q "+
@@ -257,7 +279,7 @@ func (s *Sandbox) accept(lastErr error) error {
 		s.log.Warn("compile sandbox: network namespaces unavailable; the network is isolated by the seccomp filter (ADR-0832)",
 			"err", lastErr)
 	}
-	s.log.Info("compile sandbox ready", "network", s.netMode, "seccomp", s.seccomp, "limiter", s.limiter,
+	s.log.Info("compile sandbox ready", "network", s.netMode, "seccomp", s.seccomp, "limiter", s.limiter, "uid", s.uid,
 		"permission", s.permission, "compiler", s.compiler.Name+"@"+s.compiler.Version, "workers", s.cfg.Workers)
 	return nil
 }
@@ -312,6 +334,7 @@ func copyFile(src, dst string, mode os.FileMode) error {
 type probeResult struct {
 	Interfaces []string `json:"ifs"` // null when listing them failed (no netlink socket under the seccomp filter)
 	TCP        string   `json:"tcp"` // error code of a TCP connect to 127.0.0.1:9, or "connected"
+	UID        int      `json:"uid"`
 }
 
 func (p probeResult) onlyLoopback() bool {
@@ -323,7 +346,7 @@ func (p probeResult) onlyLoopback() bool {
 	return true
 }
 
-const isolationProbe = `const r={ifs:null,tcp:''};try{r.ifs=Object.keys(require('os').networkInterfaces())}catch{}
+const isolationProbe = `const r={ifs:null,tcp:'',uid:process.getuid()};try{r.ifs=Object.keys(require('os').networkInterfaces())}catch{}
 const s=require('net').connect({host:'127.0.0.1',port:9,timeout:3000});
 const done=(c)=>{if(r.tcp)return;r.tcp=c;s.destroy();process.stdout.write(JSON.stringify(r))};
 s.on('connect',()=>done('connected'));s.on('timeout',()=>done('timeout'));s.on('error',(e)=>done(e.code||'error'))`
@@ -419,8 +442,9 @@ func tail(b []byte, n int) string {
 	return strings.TrimSpace(string(b))
 }
 
-// exec runs node with args under every isolation measure. writeDir is the only writable directory ("" = none).
-func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeArgs []string) (*execResult, error) {
+// exec runs node with args under every isolation measure. writePath is the only writable path ("" = none): a file
+// in a directory of its own, which belongs to the sandbox user.
+func (s *Sandbox) exec(ctx context.Context, stdin []byte, writePath string, nodeArgs []string) (*execResult, error) {
 	runDir, err := os.MkdirTemp(s.dir, "run-")
 	if err != nil {
 		return nil, err
@@ -434,11 +458,14 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 		return nil, err
 	}
 
-	args := []string{"--jitless", "--max-old-space-size=" + strconv.Itoa(s.cfg.HeapMB), "--disallow-code-generation-from-strings"}
+	args := []string{"--jitless", "--max-old-space-size=" + strconv.Itoa(s.cfg.HeapMB), "--v8-pool-size=2",
+		"--disallow-code-generation-from-strings"}
 	if s.permission {
 		args = append(args, "--permission", "--allow-fs-read="+s.cli)
-		if writeDir != "" {
-			args = append(args, "--allow-fs-write="+writeDir)
+		if writePath != "" {
+			// One file, not its directory: a directory grant would let a compromised compiler create any number of
+			// files there (RLIMIT_FSIZE is per file).
+			args = append(args, "--allow-fs-write="+writePath)
 		}
 	}
 	args = append(args, nodeArgs...)
@@ -450,12 +477,13 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 	case "prlimit":
 		name = s.prlimit
 		argv = []string{"--cpu=" + cpu, "--as=" + strconv.FormatInt(s.cfg.AddressSpace, 10),
-			"--fsize=" + strconv.FormatInt(s.cfg.OutputCap, 10), "--nofile=256", "--core=0", "--", s.node}
+			"--fsize=" + strconv.Itoa(maxFileSize), "--nofile=256", "--core=0", "--", s.node}
 	default:
-		// POSIX sh: -t seconds, -v KiB (dash, bash and busybox agree on both); RLIMIT_FSIZE is left to the stdout cap
-		// and the bundle size check because the -f block size differs between shells.
+		// POSIX sh: -t seconds, -v KiB (dash, bash and busybox agree on both), -f in 512-byte blocks (POSIX, dash,
+		// busybox; bash outside POSIX mode counts 1 KiB, i.e. at most twice maxFileSize).
 		name = "/bin/sh"
 		argv = []string{"-c", `ulimit -t ` + cpu + ` && ulimit -v ` + strconv.FormatInt(s.cfg.AddressSpace/1024, 10) +
+			` && ulimit -f ` + strconv.Itoa(maxFileSize/512) +
 			` && ulimit -c 0 && ulimit -n 256 && { unset PWD OLDPWD SHLVL _; exec "$0" "$@"; }`, s.node}
 		// (the shell exports PWD/SHLVL it creates itself; unset them so node still sees an empty environment)
 	}
@@ -472,20 +500,30 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 	cmd.Dir = work
 	cmd.Env = []string{} // empty environment: no proxy settings, no secrets, no HOME
 	attr := &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	// A root server never runs the compiler as root, whatever the network mode: dropping to nobody needs CAP_SETUID,
+	// not namespaces (before, mode "none" kept uid 0).
+	dropRoot := os.Geteuid() == 0 && !s.cfg.keepRoot
 	switch s.netMode {
 	case "netns+nobody":
 		attr.Cloneflags = syscall.CLONE_NEWNET | syscall.CLONE_NEWIPC | syscall.CLONE_NEWUTS
-		attr.Credential = &syscall.Credential{Uid: 65534, Gid: 65534, Groups: []uint32{}}
-		if writeDir != "" {
-			if err := os.Chown(writeDir, 65534, 65534); err != nil {
+	case "userns+netns":
+		attr.Cloneflags = syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET | syscall.CLONE_NEWIPC | syscall.CLONE_NEWUTS
+		uid, gid := os.Getuid(), os.Getgid()
+		if dropRoot {
+			uid, gid = nobodyID, nobodyID          // map nobody to nobody and switch to it inside the namespace
+			attr.GidMappingsEnableSetgroups = true // root may allow setgroups: clear root's supplementary groups
+		}
+		attr.UidMappings = []syscall.SysProcIDMap{{ContainerID: uid, HostID: uid, Size: 1}}
+		attr.GidMappings = []syscall.SysProcIDMap{{ContainerID: gid, HostID: gid, Size: 1}}
+	}
+	if dropRoot {
+		attr.Credential = &syscall.Credential{Uid: nobodyID, Gid: nobodyID, Groups: []uint32{}}
+		if writePath != "" {
+			// The output directory belongs to nobody; node's permission model still grants only writePath in it.
+			if err := os.Chown(filepath.Dir(writePath), nobodyID, nobodyID); err != nil {
 				return nil, err
 			}
 		}
-	case "userns+netns":
-		attr.Cloneflags = syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET | syscall.CLONE_NEWIPC | syscall.CLONE_NEWUTS
-		attr.UidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getuid(), HostID: os.Getuid(), Size: 1}}
-		attr.GidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getgid(), HostID: os.Getgid(), Size: 1}}
-		attr.GidMappingsEnableSetgroups = false
 	}
 	cmd.SysProcAttr = attr
 	var killedByUs atomic.Bool
@@ -625,7 +663,7 @@ func (s *Sandbox) Compile(ctx context.Context, in StdinInput) (*RunResult, error
 	}
 	defer os.RemoveAll(outDir)
 	bundlePath := filepath.Join(outDir, "bundle.wvb")
-	r, err := s.exec(ctx, payload, outDir, []string{s.cli, "compile", "--stdin-json", "--json", "--out", bundlePath})
+	r, err := s.exec(ctx, payload, bundlePath, []string{s.cli, "compile", "--stdin-json", "--json", "--out", bundlePath})
 	if err != nil {
 		return nil, err
 	}
@@ -646,7 +684,7 @@ func (s *Sandbox) Compile(ctx context.Context, in StdinInput) (*RunResult, error
 	case reason == "timeout":
 		return fail("timeout", sandboxDiag("WV5009", fmt.Sprintf("compilation exceeded %d s", int(s.cfg.WallTimeout/time.Second))))
 	case isOOM(r.stderr) && r.exitCode != 0 && r.exitCode != 1:
-		return fail("memory", sandboxDiag("WV0001", fmt.Sprintf("internal compiler error: the compiler exceeded its memory limit (%d MiB)", s.cfg.AddressSpace>>20)))
+		return fail("memory", sandboxDiag("WV0001", fmt.Sprintf("internal compiler error: the compiler exceeded its memory limit (%d MiB heap)", s.cfg.HeapMB)))
 	}
 	var out cliOutput
 	dec := json.NewDecoder(bytes.NewReader(r.stdout))

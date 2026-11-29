@@ -267,14 +267,14 @@ func TestSandboxBoundsDiskWrites(t *testing.T) {
 // nearLimitProject is a valid project close to the language limits (language.md §13): 50 pages (the maximum), close
 // to 20 000 syntax nodes, a ~500 KiB main file (limit 512 KiB), a 60 KiB string literal (limit 64 KiB) and 10
 // component files.
-const textsPerPage = 160
+const textsPerPage = 120
 
 func nearLimitProject() map[string]string {
-	lorem := "Lorem ipsum dolor sit amet"
+	lorem := "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed"
 	var b strings.Builder
 	b.WriteString("webster 1.0\n\n")
 	for i := 0; i < 10; i++ {
-		fmt.Fprintf(&b, "import component Card%d from \"./c%d.wcomp\"\n", i, i)
+		fmt.Fprintf(&b, "import { Card%d } from \"./c%d.wcomp\"\n", i, i)
 	}
 	b.WriteString("\nsite {\n  title: \"Near limit\"\n  kind: page\n}\n\n")
 	for p := 0; p < 50; p++ {

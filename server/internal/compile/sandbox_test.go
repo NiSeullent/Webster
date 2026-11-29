@@ -184,7 +184,8 @@ func TestSandboxEscapeAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := s.exec(context.Background(), nil, out, []string{s.cli, "compile", "mode=probe", "--out", filepath.Join(out, "bundle.wvb")})
+	bundle := filepath.Join(out, "bundle.wvb")
+	r, err := s.exec(context.Background(), nil, bundle, []string{s.cli, "compile", "mode=probe", "--out", bundle})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,15 +215,19 @@ func TestSandboxEscapeAttempts(t *testing.T) {
 			}
 		}
 		if rep["writeOut"] != "ok" {
-			t.Errorf("output directory not writable: %v", rep["writeOut"])
+			t.Errorf("bundle file not writable: %v", rep["writeOut"])
+		}
+		// Only the bundle file: nothing else in its directory (RLIMIT_FSIZE is per file).
+		if v, _ := rep["writeSibling"].(string); !strings.HasPrefix(v, "error:") {
+			t.Errorf("a second file in the output directory was writable: %v", rep["writeSibling"])
 		}
 	}
 	if v, _ := rep["evalBlocked"].(string); !strings.HasPrefix(v, "error:") {
 		t.Errorf("code generation from strings allowed: %v", rep["evalBlocked"])
 	}
-	if os.Geteuid() == 0 && info.Network == "netns+nobody" {
+	if os.Geteuid() == 0 {
 		if uid, _ := rep["uid"].(float64); uid != 65534 {
-			t.Errorf("sandbox uid %v, want 65534", rep["uid"])
+			t.Errorf("sandbox uid %v, want 65534 (network=%s)", rep["uid"], info.Network)
 		}
 	}
 	if _, err := os.Stat("/tmp/hostile-was-here"); err == nil {
@@ -268,8 +273,9 @@ func hostileProbe(t *testing.T, s *Sandbox, extra ...string) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := append([]string{s.cli, "compile", "mode=probe", "--out", filepath.Join(out, "bundle.wvb")}, extra...)
-	r, err := s.exec(context.Background(), nil, out, args)
+	bundle := filepath.Join(out, "bundle.wvb")
+	args := append([]string{s.cli, "compile", "mode=probe", "--out", bundle}, extra...)
+	r, err := s.exec(context.Background(), nil, bundle, args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,6 +332,9 @@ func TestSandboxNetworkWithoutNamespaces(t *testing.T) {
 			if env, _ := rep["env"].([]any); len(env) != 0 {
 				t.Errorf("environment leaked: %v", env)
 			}
+			if uid, _ := rep["uid"].(float64); uid == 0 {
+				t.Errorf("the compiler runs as root (network=%s)", s.netMode)
+			}
 			if tc.permission {
 				for _, k := range []string{"readPasswd", "readParentEnviron", "spawn", "worker"} {
 					if !denied(rep, k) {
@@ -342,7 +351,7 @@ func TestSandboxNetworkWithoutNamespaces(t *testing.T) {
 		}
 		s.netMode, s.permission = "none", false // worst case: only the seccomp filter and rlimits remain
 		out, _ := os.MkdirTemp(s.dir, "out-")
-		r, err := s.exec(context.Background(), nil, out, []string{s.cli, "compile", "mode=forkbomb"})
+		r, err := s.exec(context.Background(), nil, filepath.Join(out, "b.wvb"), []string{s.cli, "compile", "mode=forkbomb"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -429,7 +438,7 @@ func TestSandboxLimits(t *testing.T) {
 		}
 		// Point Compile at the hostile mode through the stdin-ignored argv: exec directly with Compile's argv shape.
 		out, _ := os.MkdirTemp(s.dir, "out-")
-		r, err := s.exec(context.Background(), []byte("{}"), out, []string{s.cli, "compile", "mode=" + mode, "--out", filepath.Join(out, "b.wvb")})
+		r, err := s.exec(context.Background(), []byte("{}"), filepath.Join(out, "b.wvb"), []string{s.cli, "compile", "mode=" + mode, "--out", filepath.Join(out, "b.wvb")})
 		if err != nil {
 			t.Fatal(err)
 		}

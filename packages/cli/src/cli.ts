@@ -394,7 +394,13 @@ async function compile(argv: readonly string[], io: Io): Promise<ExitCode> {
   let ok = r.ok;
   if (r.ok && r.bundle && r.manifest) {
     try {
-      mkdirSync(dirname(out), { recursive: true });
+      // In the server's compile sandbox only the bundle file itself is writable (node --permission), so creating its
+      // existing directory is refused; a missing directory still fails at writeFileSync below.
+      try {
+        mkdirSync(dirname(out), { recursive: true });
+      } catch {
+        /* see writeFileSync */
+      }
       writeFileSync(out, r.bundle);
       bundle = { path: out, bytes: r.bundle.length, sha256: sha256File(r.bundle), contentHash: r.manifest.contentHash };
     } catch (e) {
