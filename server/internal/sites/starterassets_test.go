@@ -36,7 +36,7 @@ func TestStarterImagesFlowThroughTheAssetPipeline(t *testing.T) {
 		}
 	}
 	// Not visible to others before publishing.
-	stranger.Get("/v1/media/" + byPath["shots/moonbean.jpg"]["id"].(string) + "/content").ExpectError(http.StatusNotFound, "not_found")
+	stranger.Get("/v1/media/"+byPath["shots/moonbean.jpg"]["id"].(string)+"/content").ExpectError(http.StatusNotFound, "not_found")
 
 	// Publish the starter as created: the release build binds the images (no WV4303) and carries their placeholders.
 	ver := save(t, owner, id)
