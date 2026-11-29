@@ -38,7 +38,7 @@ function RootStack() {
           <Stack.Screen name="messages/[conversationId]" options={{ title: 'Conversation' }} />
           <Stack.Screen name="messages/requests" options={{ title: 'Message requests' }} />
           <Stack.Screen name="messages/new" options={{ title: 'New message' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
           <Stack.Screen name="friends" options={{ title: 'Friends' }} />
           {/* Commerce and marketplace (A09) */}
           <Stack.Screen name="business/index" options={{ title: 'Business' }} />
@@ -50,6 +50,15 @@ function RootStack() {
           <Stack.Screen name="marketplace/[listingId]" options={{ title: 'Listing' }} />
           <Stack.Screen name="studio/new" options={{ title: 'New site' }} />
           <Stack.Screen name="studio/[siteId]" options={{ title: 'Studio' }} />
+          {/* Settings (W2): settings/index lists them all */}
+          <Stack.Screen name="settings/profile" options={{ title: 'Edit profile' }} />
+          <Stack.Screen name="settings/account" options={{ title: 'Account & security' }} />
+          <Stack.Screen name="settings/privacy" options={{ title: 'Privacy' }} />
+          <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />
+          <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
+          <Stack.Screen name="settings/blocked" options={{ title: 'Blocked accounts' }} />
+          <Stack.Screen name="settings/muted" options={{ title: 'Muted accounts' }} />
+          <Stack.Screen name="settings/reports" options={{ title: 'Your reports' }} />
         </Stack.Protected>
         {/* Auth */}
         <Stack.Protected guard={!signedIn}>

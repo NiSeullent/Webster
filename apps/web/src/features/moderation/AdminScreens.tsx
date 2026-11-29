@@ -317,6 +317,7 @@ export function AdminActionsScreen({ initialTargetId }: { initialTargetId?: stri
         <Input label="Target id" value={targetId} maxLength={40} onChange={(e) => setTargetId(e.target.value)} />
         <Button type="submit">Filter</Button>
       </form>
+      <DirectActionForm onCreated={(a) => list.setItems((xs) => [a, ...xs])} />
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Moderation" empty={list.items.length === 0} emptyState={{ icon: 'shield', title: 'No actions' }}>
         <List label="Moderation actions">
           {list.items.map((a) => (
@@ -349,6 +350,80 @@ export function AdminActionsScreen({ initialTargetId }: { initialTargetId?: stri
         />
       )}
     </Screen>
+  );
+}
+
+const DIRECT_TARGETS: ReadonlyArray<TargetType> = ['user', 'site', 'page', 'story', 'comment', 'message', 'guestbook_entry', 'collection', 'business', 'product', 'service', 'listing', 'review', 'asset'];
+const DIRECT_ACTIONS: ReadonlyArray<ActionKind> = ['remove_content', 'hide_content', 'restore_content', 'limit_reach', 'age_restrict', 'warn', 'suspend_user', 'unsuspend_user', 'ban_user', 'revoke_sessions'];
+
+/** Apply an action without a report (createModerationAction), e.g. after an external complaint. */
+function DirectActionForm({ onCreated }: { onCreated: (a: Action) => void }) {
+  const toast = useToast();
+  const [openForm, setOpenForm] = useState(false);
+  const [type, setType] = useState<TargetType>('site');
+  const [id, setId] = useState('');
+  const [kind, setKind] = useState<ActionKind>('remove_content');
+  const [reason, setReason] = useState('');
+  const create = useMutation(() => browserApi().call('createModerationAction', { body: { action: kind, target_type: USER_ACTIONS.has(kind) ? 'user' : type, target_id: id.trim(), reason: reason.trim() } }));
+  if (!openForm)
+    return (
+      <Button size="sm" style={{ justifySelf: 'start' }} onClick={() => setOpenForm(true)}>
+        Apply an action without a report
+      </Button>
+    );
+  return (
+    <Card padded>
+      <form
+        style={{ display: 'grid', gap: 8 }}
+        aria-label="Apply an action"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const a = await create.run();
+          if (a) {
+            toast({ message: `${a.action} applied`, tone: 'success' });
+            onCreated(a);
+            setId('');
+            setReason('');
+            setOpenForm(false);
+          }
+        }}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span>Action kind</span>
+            <select value={kind} onChange={(e) => setKind(e.target.value as ActionKind)} style={{ padding: 8, borderRadius: 8 }}>
+              {DIRECT_ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!USER_ACTIONS.has(kind) && (
+            <label style={{ display: 'grid', gap: 4 }}>
+              <span>Target type</span>
+              <select value={type} onChange={(e) => setType(e.target.value as TargetType)} style={{ padding: 8, borderRadius: 8 }}>
+                {DIRECT_TARGETS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Input label={USER_ACTIONS.has(kind) ? 'User id' : 'Content id'} value={id} maxLength={40} onChange={(e) => setId(e.target.value)} />
+        </div>
+        <Input label="Why" value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} hint="Recorded in the audit log." error={create.error ? errorMessage(create.error) : null} />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button type="submit" variant="danger" loading={create.pending} disabled={!id.trim() || !reason.trim()}>
+            Apply
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setOpenForm(false)}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 

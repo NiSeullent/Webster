@@ -31,7 +31,8 @@ test('app config declares the scheme, universal links and verified App Links', (
   });
   const c = JSON.parse(out);
   assert.equal(c.scheme, 'webster');
-  assert.deepEqual(c.ios.associatedDomains, ['applinks:links.example.test']);
+  // A6.3: universal links and shared web credentials (the AASA emits both applinks and webcredentials).
+  assert.deepEqual(c.ios.associatedDomains, ['applinks:links.example.test', 'webcredentials:links.example.test']);
   const f = c.android.intentFilters[0];
   assert.equal(f.autoVerify, true);
   assert.deepEqual(
