@@ -21,6 +21,8 @@ import {
   View,
   findNodeHandle,
   type AccessibilityActionEvent,
+  type HostInstance,
+  type ScrollViewInstance,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -164,8 +166,8 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   const state = snap.state;
   const heightRef = useRef(state.viewportHeight);
   const metrics = useRef(new Map<string, Metrics>());
-  const scrollRefs = useRef(new Map<string, ScrollView>());
-  const surfaceRefs = useRef(new Map<string, View>());
+  const scrollRefs = useRef(new Map<string, ScrollViewInstance>());
+  const surfaceRefs = useRef(new Map<string, HostInstance>());
   const offsets = useRef(new Map<string, Animated.Value>());
   const opacities = useRef(new Map<string, Animated.Value>());
   const drag = useRef(new Animated.Value(0)).current;
@@ -418,7 +420,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
           const resting = it.order * H;
           const translateY = Animated.add(Animated.add(offsetFor(it.id), drag), new Animated.Value(resting));
           const common = {
-            ref: (r: View | null) => {
+            ref: (r: HostInstance | null) => {
               if (r) surfaceRefs.current.set(it.id, r);
               else surfaceRefs.current.delete(it.id);
             },

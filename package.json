@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
@@ -18,5 +20,15 @@
     "typescript": "^5.8.0",
     "vitest": "^3.2.0",
     "@types/node": "^22.15.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.3.0",
+      "react-dom": "19.3.0",
+      "react-native": "0.88.1",
+      "react-test-renderer": "19.3.0",
+      "@types/react": "19.3.3",
+      "@types/react-dom": "19.3.0"
+    }
   }
 }
