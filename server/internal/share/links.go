@@ -432,11 +432,15 @@ func (m *Module) pendingClicks(ctx context.Context, code string) int64 {
 
 func (m *Module) applyClicks(ctx context.Context, code, d string, clicks int64, uv int64) error {
 	return m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE share_links SET click_count = click_count + $2, last_clicked_at = now() WHERE code = $1`,
-			code, clicks); err != nil {
+		tag, err := tx.Exec(ctx, `UPDATE share_links SET click_count = click_count + $2, last_clicked_at = now() WHERE code = $1`,
+			code, clicks)
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO share_link_daily (code, day, clicks, unique_visitors) VALUES ($1, $2::date, $3, $4)
+		if tag.RowsAffected() == 0 {
+			return nil // the link is gone (account erased): drop its pending counters instead of failing every flush
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO share_link_daily (code, day, clicks, unique_visitors) VALUES ($1, $2::date, $3, $4)
 			ON CONFLICT (code, day) DO UPDATE SET clicks = share_link_daily.clicks + EXCLUDED.clicks,
 			unique_visitors = greatest(share_link_daily.unique_visitors, EXCLUDED.unique_visitors)`, code, d, clicks, uv)
 		return err

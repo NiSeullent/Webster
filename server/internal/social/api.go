@@ -26,6 +26,9 @@ type Graph interface {
 	FriendIDs(ctx context.Context, userID types.UserID, limit int) ([]types.UserID, error)
 	// FollowedAt returns when followerID started following each of ids (missing = not following). Additive (ADR-0550).
 	FollowedAt(ctx context.Context, followerID types.UserID, ids []types.UserID) (map[types.UserID]time.Time, error)
+	// FollowerIDs pages followers ∪ friends of userID (id > after, ordered by id, at most limit). It satisfies
+	// notify.FollowerSource ("a followed user published a site" fan-out). Additive (A10).
+	FollowerIDs(ctx context.Context, userID types.UserID, after string, limit int) ([]types.UserID, error)
 }
 
 // Writer creates relations outside HTTP (seeding, tooling). Effects, counters and events are those of the API.

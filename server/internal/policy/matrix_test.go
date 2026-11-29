@@ -608,6 +608,18 @@ func TestMatrixGuestbookEntry(t *testing.T) {
 			}
 		}
 	}
+	// ADR-0602 refinement (A10): when the owner and the author block each other (either direction), third parties
+	// and anonymous viewers no longer see the entry.
+	for _, dir := range []Relation{{Blocking: true}, {BlockedBy: true}} {
+		for _, viewer := range []types.Viewer{{UserID: viewerID}, {}} {
+			w := newWorld()
+			e := New(w, w, w, w, nil)
+			w.rel[[2]string{owner, author}] = dir
+			if ok, _ := e.CanViewGuestbookEntry(ctx, viewer, g, author, "public", "approved"); ok {
+				t.Fatalf("entry of an author blocked with the owner (%+v) visible to %q", dir, viewer.UserID)
+			}
+		}
+	}
 	w := newWorld()
 	e := New(w, w, w, w, nil)
 	w.status[author] = "pending_deletion"

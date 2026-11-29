@@ -24,6 +24,7 @@ import (
 	"webster/server/internal/platform/types"
 	"webster/server/internal/policy"
 	"webster/server/internal/privacy"
+	"webster/server/internal/share"
 	"webster/server/internal/sites"
 	"webster/server/internal/social"
 	"webster/server/internal/users"
@@ -64,6 +65,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Reader](d.Registry, "stories", m)
 	kernel.Provide[users.StoryLookup](d.Registry, "stories", m)
 	kernel.Provide[feed.RingSource](d.Registry, "stories", m)
+	kernel.Provide[share.StorySource](d.Registry, "stories", m) // share.go
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "stories", F: m.exportUser})
 	return m, nil
 }

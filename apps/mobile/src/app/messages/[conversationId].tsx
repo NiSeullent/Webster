@@ -1,17 +1,20 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { isApiError } from '@webster/sdk';
+import * as ImagePicker from 'expo-image-picker';
+import { isApiError, uploadMedia } from '@webster/sdk';
 import { Button, QueryState, Screen, Text, TextField } from '@/ui';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
-import { conversationTitle, MessageBubble, messageBody } from '@/features/dm';
+import { refreshUnread } from '@/lib/unread';
+import { clientId, conversationTitle, MessageBubble, messageBody } from '@/features/dm';
 
 /**
  * One conversation with realtime delivery over /v1/ws (A06): live messages, deletions, typing, read receipts
- * ("Seen"), mark-read while open, site shares by pasting a share URL.
+ * ("Seen"), mark-read while open, site shares by pasting a share URL, photo/video attachments from the library
+ * (expo-image-picker, Expo Go compatible) uploaded with `uploadMedia` purpose `message`.
  */
 export default function ConversationScreen() {
   const { conversationId = '' } = useLocalSearchParams<{ conversationId: string }>();
@@ -66,8 +69,8 @@ export default function ConversationScreen() {
   useEffect(() => {
     if (!newest || newest.sender?.id === me || lastMarked.current === newest.id || conv.data?.viewer.state !== 'active') return;
     lastMarked.current = newest.id;
-    if (rt && rt.state === 'open') rt.read(conversationId, newest.id).catch(() => undefined);
-    else api.call('markConversationRead', { path: { conversationId }, body: { message_id: newest.id } }).catch(() => undefined);
+    if (rt && rt.state === 'open') rt.read(conversationId, newest.id).then(refreshUnread, () => undefined);
+    else api.call('markConversationRead', { path: { conversationId }, body: { message_id: newest.id } }).then(refreshUnread, () => undefined);
   }, [newest, me, rt, conversationId, conv.data?.viewer.state]);
 
   const send = useCallback(async () => {
@@ -86,6 +89,34 @@ export default function ConversationScreen() {
       setSending(false);
     }
   }, [text, conversationId, setItems, rt]);
+
+  const attach = useCallback(async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Photos unavailable', 'Allow access to your photos to send an attachment.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, allowsMultipleSelection: false });
+    const a = picked.canceled ? null : picked.assets[0];
+    if (!a) return;
+    setSending(true);
+    try {
+      const name = a.fileName || `attachment.${a.type === 'video' ? 'mp4' : 'jpg'}`;
+      const type = a.mimeType || (a.type === 'video' ? 'video/mp4' : 'image/jpeg');
+      const asset = await uploadMedia(api, { file: { uri: a.uri, name, type }, purpose: 'message' });
+      const caption = text.trim();
+      const m = await api.call('sendMessage', {
+        path: { conversationId },
+        body: { client_id: clientId(), kind: 'attachment', attachment_ids: [asset.id], ...(caption ? { body: caption } : {}) },
+      });
+      setItems((xs) => (xs.some((x) => x.id === m.id) ? xs : [m, ...xs]));
+      if (caption) setText('');
+    } catch (e) {
+      Alert.alert('Not sent', isApiError(e) ? e.message : 'Check your connection.');
+    } finally {
+      setSending(false);
+    }
+  }, [text, conversationId, setItems]);
 
   const ordered = useMemo(() => [...msgs.items].reverse(), [msgs.items]);
   const myLast = msgs.items.find((m) => m.sender?.id === me && !m.deleted);
@@ -135,7 +166,10 @@ export default function ConversationScreen() {
               multiline
               maxLength={4000}
             />
-            <Button title="Send" variant="primary" icon="send" loading={sending} disabled={!text.trim()} onPress={send} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Photo" variant="secondary" icon="plus" disabled={sending} onPress={attach} />
+              <Button title="Send" variant="primary" icon="send" loading={sending} disabled={!text.trim()} onPress={send} />
+            </View>
           </>
         )}
       </QueryState>

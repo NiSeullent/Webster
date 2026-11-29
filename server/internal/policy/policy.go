@@ -906,6 +906,17 @@ func (e *Engine) CanViewGuestbookEntry(ctx context.Context, v types.Viewer, g Gu
 			return false, nil
 		}
 	}
+	// Third parties do not see entries whose author and owner block each other either (ADR-0602 §5 refinement,
+	// A10): a block takes the blocked user's words off the blocker's guestbook for everyone, as it does for the pair.
+	if authorID != g.OwnerID {
+		rel, err := e.Relation(ctx, g.OwnerID, authorID)
+		if err != nil {
+			return false, err
+		}
+		if rel.Blocked() {
+			return false, nil
+		}
+	}
 	st, err := e.status(ctx, authorID)
 	if err != nil {
 		return false, err

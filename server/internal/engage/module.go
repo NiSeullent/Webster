@@ -19,6 +19,7 @@ import (
 	"webster/server/internal/platform/ids"
 	"webster/server/internal/platform/pdata"
 	"webster/server/internal/platform/types"
+	"webster/server/internal/share"
 	"webster/server/internal/sites"
 	"webster/server/internal/stories"
 	"webster/server/internal/users"
@@ -58,6 +59,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Moderation](d.Registry, "engage", m)
 	kernel.Provide[feed.ActivitySource](d.Registry, "engage", m)
 	kernel.Provide[stories.ReactionSource](d.Registry, "engage", m)
+	kernel.Provide[share.ViewerEngagementSource](d.Registry, "engage", m) // share.go
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "engage", F: m.exportUser})
 	d.Hooks.AddEraser(pdata.EraserFunc{N: "engage.comments", F: m.eraseComments})
 	return m, nil

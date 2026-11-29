@@ -15,6 +15,7 @@ import (
 	"webster/server/internal/platform/pdata"
 	"webster/server/internal/platform/scheduler"
 	"webster/server/internal/platform/types"
+	"webster/server/internal/social"
 	"webster/server/internal/users"
 )
 
@@ -58,7 +59,8 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 	if m.sites, err = kernel.MustLookup[media.SiteResolver](d.Registry); err != nil {
 		return err
 	}
-	if m.followers, err = kernel.MustLookup[FollowerSource](d.Registry); err != nil {
+	// social.Graph satisfies FollowerSource (social owns follows and friendships).
+	if m.followers, err = kernel.MustLookup[social.Graph](d.Registry); err != nil {
 		return err
 	}
 	m.dm, _ = kernel.Lookup[dm.Reader](d.Registry)

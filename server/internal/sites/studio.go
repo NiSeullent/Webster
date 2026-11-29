@@ -25,30 +25,31 @@ import (
 
 // StudioSiteJSON is the OpenAPI StudioSite.
 type StudioSiteJSON struct {
-	ID                string          `json:"id"`
-	OwnerID           string          `json:"owner_id"`
-	Kind              string          `json:"kind"`
-	Visibility        string          `json:"visibility"`
-	Title             string          `json:"title"`
-	Description       string          `json:"description"`
-	Slug              string          `json:"slug"`
-	Lang              string          `json:"lang"`
-	Category          *string         `json:"category"`
-	Tags              []string        `json:"tags"`
-	Cover             *types.AssetRef `json:"cover"`
-	CommentsEnabled   bool            `json:"comments_enabled"`
-	ReactionsEnabled  bool            `json:"reactions_enabled"`
-	State             string          `json:"state"`
-	PublishedBuildID  *string         `json:"published_build_id"`
-	FirstPublishedAt  *time.Time      `json:"first_published_at"`
-	LastPublishedAt   *time.Time      `json:"last_published_at"`
-	HeadVersionID     *string         `json:"head_version_id"`
-	DraftRevision     int64           `json:"draft_revision"`
-	TemplateListingID *string         `json:"template_listing_id"`
-	ShareURL          string          `json:"share_url"`
-	DeletedAt         *time.Time      `json:"deleted_at"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
+	ID                string             `json:"id"`
+	OwnerID           string             `json:"owner_id"`
+	Kind              string             `json:"kind"`
+	Visibility        string             `json:"visibility"`
+	Title             string             `json:"title"`
+	Description       string             `json:"description"`
+	Slug              string             `json:"slug"`
+	Lang              string             `json:"lang"`
+	Category          *string            `json:"category"`
+	Tags              []string           `json:"tags"`
+	Cover             *types.AssetRef    `json:"cover"`
+	CommentsEnabled   bool               `json:"comments_enabled"`
+	ReactionsEnabled  bool               `json:"reactions_enabled"`
+	State             string             `json:"state"`
+	PublishedBuildID  *string            `json:"published_build_id"`
+	FirstPublishedAt  *time.Time         `json:"first_published_at"`
+	LastPublishedAt   *time.Time         `json:"last_published_at"`
+	HeadVersionID     *string            `json:"head_version_id"`
+	DraftRevision     int64              `json:"draft_revision"`
+	TemplateListingID *string            `json:"template_listing_id"`
+	ShareURL          string             `json:"share_url"`
+	DeletedAt         *time.Time         `json:"deleted_at"`
+	CreatedAt         time.Time          `json:"created_at"`
+	UpdatedAt         time.Time          `json:"updated_at"`
+	LastBuild         *StudioBuildStatus `json:"last_build"`
 }
 
 func utc(t *time.Time) *time.Time {
@@ -72,6 +73,9 @@ func (m *Module) studioJSON(ctx context.Context, v types.Viewer, s Site) (Studio
 	if s.PublishedBuildID != "" {
 		b := s.PublishedBuildID
 		out.PublishedBuildID = &b
+	}
+	if st, ok := m.buildStatus(ctx, s.ID); ok {
+		out.LastBuild = &st
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}

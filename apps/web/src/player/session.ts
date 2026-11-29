@@ -10,6 +10,8 @@ import type { EngineSite } from '@webster/viewport/web';
 import type { HostChange, PageTarget, PlatformResult, SiteContext, Viewer, ViewerAppearance, ViewportMode } from '@webster/wir';
 import { engineSiteOf, initialPageKey, siteContextOf, viewerOf, type Me, type PublicSite, type RenderEnv, type Story } from './model';
 import type { PlatformHostFactory } from './useWebPlatformHost';
+import { browserApi } from '@/lib/api/browser';
+import { SOCIAL_ACTIONS, createPlayerSocial, type PlayerSocial } from './social';
 
 export interface SessionEnv extends RenderEnv {
   /** Primary WEBSTER origin (URL policy, share URLs): the same on the server and the client. */
@@ -23,6 +25,8 @@ export interface SiteSession {
   readonly host: ApiPlatformHost;
   readonly engine: EngineSite;
   readonly buildId: string;
+  /** Engagement data shown by ReactionBar / CommentsWidget / GuestbookWidget (runtime SocialSource, ADR-0402). */
+  readonly social: PlayerSocial;
   /** Current page (kept in the SiteContext). */
   setPage(pageKey: string): void;
   /** Real viewer data after mount (appearance, time zone, data saver). */
@@ -67,7 +71,8 @@ export function createSiteSession(init: SessionInit): SiteSession {
   let navigate: ((t: PageTarget) => PlatformResult<{ pageId: string; pageIndex: number }>) | null = null;
   let disposed = false;
 
-  const host = init.factory({
+  const social = createPlayerSocial(site, typeof window !== 'undefined' ? browserApi : null);
+  const baseHost = init.factory({
     getSiteContext: () => ctx,
     getViewer: () => viewer,
     getPublicSite: () => site,
@@ -80,6 +85,15 @@ export function createSiteSession(init: SessionInit): SiteSession {
     },
     origin: env.origin,
   });
+  // Social actions refresh the counts the widgets show (the runtime keeps the optimistic UI state meanwhile).
+  const host: ApiPlatformHost = {
+    ...baseHost,
+    invoke: async (action, args, c) => {
+      const r = await baseHost.invoke(action, args, c);
+      if (r.ok && SOCIAL_ACTIONS.has(action)) social.refresh();
+      return r;
+    },
+  };
 
   const rt = createRuntime({
     bundle: init.bytes,
@@ -88,6 +102,7 @@ export function createSiteSession(init: SessionInit): SiteSession {
     mode,
     websterOrigins: [env.origin],
     supportsComponent: webSupportsComponent,
+    social,
     ...(init.snapshot ? { snapshot: init.snapshot } : {}),
     ...(raf ? { scheduleFrame: raf } : {}),
   });
@@ -109,6 +124,7 @@ export function createSiteSession(init: SessionInit): SiteSession {
     host,
     engine,
     buildId: build.build_id,
+    social,
     setPage(pageKey) {
       if (pageKey === ctx.pageId) return;
       ctx = siteContextOf(site, mode, pageKey, story);
@@ -141,6 +157,7 @@ export function createSiteSession(init: SessionInit): SiteSession {
       } catch {
         /* already disposed */
       }
+      social.dispose();
       host.dispose();
     },
     get disposed() {

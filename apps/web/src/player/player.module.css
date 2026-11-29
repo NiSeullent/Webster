@@ -125,6 +125,12 @@
   font-size: var(--wui-type-footnote-size);
   font-weight: 600;
 }
+.actionCount {
+  font-size: var(--wui-type-footnote-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 .compactOnlyHidden {
   display: none;
 }

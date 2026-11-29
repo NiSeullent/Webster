@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"webster/server/internal/compile"
+	"webster/server/internal/dm"
+	"webster/server/internal/guestbook"
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
 	"webster/server/internal/platform/bus"
@@ -53,6 +55,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 		meta: newLRU[buildMeta](1024), cards: newLRU[cardImage](256)}
 	kernel.Provide[Links](d.Registry, "share", m)
 	kernel.Provide[TargetRegistry](d.Registry, "share", m)
+	kernel.Provide[dm.ShareTargets](d.Registry, "share", m) // replaces the bootstrap default (dmtargets.go)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "share", F: m.exportUser})
 	return m, nil
 }
@@ -81,6 +84,13 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 	m.counts, _ = kernel.Lookup[SiteCountsSource](d.Registry)
 	m.engage, _ = kernel.Lookup[ViewerEngagementSource](d.Registry)
 	m.siteGB, _ = kernel.Lookup[SiteGuestbookSource](d.Registry)
+	if m.siteGB == nil {
+		// The guestbook module (A06) is the source of site guestbooks; share adapts its Reader (a Provide from guestbook
+		// would close the import cycle compile → realtime → guestbook → share → compile).
+		if gr, ok := kernel.Lookup[guestbook.Reader](d.Registry); ok {
+			m.siteGB = siteGuestbooks{gr}
+		}
+	}
 	return nil
 }
 

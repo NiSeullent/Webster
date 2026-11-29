@@ -33,6 +33,7 @@ import {
 } from '@webster/studio-core';
 import { Badge, Button, IconButton, SegmentedControl, useToast } from '@/ui';
 import { browserApi } from '@/lib/api/browser';
+import { useRealtime } from '@/lib/realtime';
 import { QueryState, errorMessage } from '@/lib/api/QueryState';
 import { LanguageBridge, usePreviewCompile, useStudioState } from './bridge';
 import { CodeEditor } from './CodeEditor';
@@ -120,6 +121,73 @@ function useBoxSize(): [(el: HTMLDivElement | null) => void, { w: number; h: num
     ro.current.observe(el);
   }, []);
   return [ref, size];
+}
+
+type BuildStatus = Schema<'StudioBuildStatus'>;
+
+function statusOf(b: Schema<'Build'>): BuildStatus {
+  return {
+    build_id: b.id,
+    kind: b.kind,
+    status: b.status,
+    error_count: b.error_count ?? 0,
+    warning_count: b.warning_count ?? 0,
+    completed_at: b.finished_at ?? new Date().toISOString(),
+  };
+}
+
+/**
+ * Server check: the latest server build of the project. Starts from `StudioSite.last_build` (the sites module's
+ * Studio status cache) and follows `build.completed` frames on /v1/ws (publish-dialog checks, publishes, and the
+ * asynchronous check this chip starts with `compileSite wait=false`). The synchronous publish path is unchanged.
+ */
+function ServerCheck(props: { siteId: string; initial: BuildStatus | null; flush: () => Promise<void>; onError: (m: string) => void }): ReactNode {
+  const rt = useRealtime();
+  const [last, setLast] = useState<BuildStatus | null>(props.initial);
+  const [pending, setPending] = useState<string | null>(null);
+  const { siteId } = props;
+  useEffect(() => {
+    if (!rt) return;
+    return rt.on('build.completed', ({ data: d }) => {
+      if (d.site_id !== siteId) return;
+      if (d.build.status !== 'succeeded' && d.build.status !== 'failed' && d.build.status !== 'cancelled') return;
+      setLast((cur: BuildStatus | null) => (cur && cur.build_id > d.build.id ? cur : statusOf(d.build)));
+      setPending((p) => (p === d.build.id ? null : p));
+    });
+  }, [rt, siteId]);
+  async function check() {
+    try {
+      await props.flush();
+      const b = await browserApi().call('compileSite', { path: { siteId }, body: { kind: 'preview', wait: false } });
+      if (b.status === 'queued' || b.status === 'running') setPending(b.id);
+      else setLast(statusOf(b)); // cached or finished synchronously
+    } catch (e) {
+      setPending(null);
+      props.onError(errorMessage(e));
+    }
+  }
+  const label = pending
+    ? 'Checking on server…'
+    : !last
+      ? 'Check on server'
+      : last.status === 'succeeded'
+        ? `Server: ok${last.warning_count ? ` · ${last.warning_count} warning(s)` : ''}`
+        : `Server: ${last.error_count} error(s)`;
+  return (
+    <button
+      type="button"
+      className={s.serverCheck}
+      onClick={check}
+      disabled={!!pending}
+      data-testid="server-check"
+      data-status={pending ? 'running' : (last?.status ?? 'none')}
+      data-build-id={last?.build_id ?? ''}
+      data-live={rt ? 'true' : 'false'}
+      title="Compile the saved project on the server"
+    >
+      {label}
+    </button>
+  );
 }
 
 export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
@@ -499,6 +567,7 @@ export function StudioEditor({ siteId }: { siteId: string }): ReactNode {
           <span className={s.saveStatus} data-testid="save-status" data-status={save.status} data-dirty={state.dirty.length}>
             {saveLabel}
           </span>
+          <ServerCheck siteId={site.id} initial={site.last_build ?? null} flush={() => autosaver.current?.flush() ?? Promise.resolve()} onError={onError} />
           <Button size="sm" onClick={() => setSheet('versions')} data-testid="open-versions">
             Versions
           </Button>

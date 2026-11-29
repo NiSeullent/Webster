@@ -4209,6 +4209,18 @@ export interface components {
             deleted_at: components["schemas"]["Timestamp"] | null;
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
+            /** @description Latest completed build of the project (preview or release), kept by the sites module from `compile.completed` events (Studio status cache). Live updates arrive as `build.completed` frames on /v1/ws. */
+            last_build?: components["schemas"]["StudioBuildStatus"] | null;
+        };
+        /** @description Studio status of the latest completed build of a site project. */
+        StudioBuildStatus: {
+            build_id: components["schemas"]["BuildId"];
+            /** @enum {string} */
+            kind: "preview" | "release";
+            status: components["schemas"]["BuildStatus"];
+            error_count: number;
+            warning_count: number;
+            completed_at: components["schemas"]["Timestamp"];
         };
         /** @description Cursor page of StudioSite. `next_cursor` is null on the last page. */
         StudioSitePage: {

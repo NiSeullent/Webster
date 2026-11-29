@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"webster/server/internal/explore"
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
 	"webster/server/internal/platform/httpx"
@@ -70,6 +71,9 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 		return err
 	}
 	m.parties, _ = kernel.Lookup[AcquisitionParties](d.Registry)
+	if src, ok := kernel.Lookup[explore.Sources](d.Registry); ok {
+		m.registerDocSources(src) // explore.go: Businesses / Products / Services search tabs
+	}
 	return nil
 }
 

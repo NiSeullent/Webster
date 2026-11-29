@@ -70,8 +70,8 @@ host's PlatformHost, which calls the API — the server re-validates everything.
 Each module lives in `server/internal/<module>` with `api.go` (interfaces other modules may use) and `module.go`
 (`New`, `Wire`, `Routes`, `Consumers`, `Jobs`). `internal/archtest` enforces that a module only runs SQL on its own
 tables and imports other modules only through their root package. Cross-module needs are interfaces looked up in
-the registry (for example `policy.RelationSource` from social, `media.SiteResolver` from sites). The few remaining
-transitional defaults live in `internal/bootstrap` (ADR-0502). Every request handler is bound to an OpenAPI
+the registry (for example `policy.RelationSource` from social, `media.SiteResolver` from sites). Every transitional
+default from ADR-0502 has been replaced by its owning module, and `internal/bootstrap` has been removed (Stage C). Every request handler is bound to an OpenAPI
 `operationId`; testkit validates every response against the contract.
 
 ## 6. Isolation and environments

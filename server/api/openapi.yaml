@@ -9410,6 +9410,12 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
+        last_build:
+          anyOf:
+          - $ref: '#/components/schemas/StudioBuildStatus'
+          - type: 'null'
+          description: Latest completed build of the project (preview or release), kept by the sites module from
+            `compile.completed` events (Studio status cache). Live updates arrive as `build.completed` frames on /v1/ws.
       required:
       - id
       - owner_id
@@ -9437,6 +9443,35 @@ components:
       - updated_at
       additionalProperties: false
       description: Owner view of a site project (Studio).
+    StudioBuildStatus:
+      type: object
+      description: Studio status of the latest completed build of a site project.
+      properties:
+        build_id:
+          $ref: '#/components/schemas/BuildId'
+        kind:
+          type: string
+          enum:
+          - preview
+          - release
+        status:
+          $ref: '#/components/schemas/BuildStatus'
+        error_count:
+          type: integer
+          minimum: 0
+        warning_count:
+          type: integer
+          minimum: 0
+        completed_at:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - build_id
+      - kind
+      - status
+      - error_count
+      - warning_count
+      - completed_at
+      additionalProperties: false
     StudioSitePage:
       type: object
       description: Cursor page of StudioSite. `next_cursor` is null on the last page.

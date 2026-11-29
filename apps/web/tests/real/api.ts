@@ -4,7 +4,7 @@
  */
 import { createClient, type Schema, type WebsterClient } from '@webster/sdk';
 
-export const API = process.env.WEBSTER_E2E_API ?? 'http://localhost:18008';
+export const API = process.env.WEBSTER_E2E_API ?? `http://localhost:${process.env.API_PORT ?? '18008'}`;
 
 export interface TestUser {
   id: string;

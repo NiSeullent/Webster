@@ -41,7 +41,12 @@ const config: ExpoConfig = {
       },
     ],
   },
-  plugins: ['expo-router', 'expo-secure-store', 'expo-web-browser'],
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-web-browser',
+    ['expo-image-picker', { photosPermission: 'WEBSTER uses your photos to send them in messages.', cameraPermission: false, microphonePermission: false }],
+  ],
   experiments: { typedRoutes: false },
   extra: {
     apiOrigin: API_ORIGIN,

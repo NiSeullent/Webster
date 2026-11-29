@@ -149,7 +149,9 @@ func (m *Module) Routes(r *httpx.Router) {
 
 func (m *Module) Consumers() []bus.Consumer {
 	return []bus.Consumer{{Durable: "sites-moderation", Subjects: []string{"webster.moderation.action_applied",
-		"webster.moderation.action_reversed"}, Handler: m.onModeration}}
+		"webster.moderation.action_reversed"}, Handler: m.onModeration},
+		// Studio status cache (buildstatus.go).
+		{Durable: "sites-build-status", Subjects: []string{"webster.compile.completed"}, Handler: m.onCompileCompleted}}
 }
 
 func (m *Module) Jobs() []scheduler.Job {

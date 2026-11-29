@@ -50,7 +50,7 @@ var tableOwner = map[string]string{
 
 // notModules are packages under internal/ that are infrastructure, not feature modules.
 var notModules = map[string]bool{"platform": true, "kernel": true, "policy": true, "adapters": true, "app": true,
-	"testkit": true, "bootstrap": true, "seed": true, "archtest": true}
+	"testkit": true, "seed": true, "archtest": true}
 
 // sqlExceptions: "<package dir>|<table>" → reason. Keep this list short.
 var sqlExceptions = map[string]string{

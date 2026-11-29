@@ -18,7 +18,6 @@ import (
 	"webster/server/internal/adapters/payment"
 	"webster/server/internal/adapters/push"
 	"webster/server/internal/auth"
-	"webster/server/internal/bootstrap"
 	"webster/server/internal/kernel"
 	"webster/server/internal/platform/audit"
 	"webster/server/internal/platform/bus"
@@ -144,7 +143,6 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		names[m.Name()] = true
 		a.Modules = append(a.Modules, m)
 	}
-	bootstrap.ProvideDefaults(d)
 	if s, ok := kernel.Lookup[policy.RelationSource](d.Registry); ok {
 		d.Policy.SetRelationSource(s)
 	}

@@ -85,6 +85,27 @@
   text-align: right;
 }
 
+.serverCheck {
+  font: inherit;
+  font-size: 12px;
+  color: var(--wui-color-text-secondary);
+  background: none;
+  border: 1px solid var(--wui-color-border, currentColor);
+  border-radius: 999px;
+  padding: 2px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.serverCheck[data-status='failed'] {
+  color: var(--wui-color-danger, #b42318);
+}
+.serverCheck[data-status='succeeded'] {
+  color: var(--wui-color-success, #067647);
+}
+.serverCheck:disabled {
+  cursor: progress;
+}
+
 .banner {
   display: flex;
   gap: 8px;
