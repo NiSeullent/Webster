@@ -60,6 +60,7 @@ var _ Sources = (*Module)(nil)
 func New(d *kernel.Deps) (kernel.Module, error) {
 	m := &Module{d: d, log: d.Logger("explore"), sources: map[string]DocSource{}, ensured: map[string]bool{}}
 	kernel.Provide[Sources](d.Registry, "explore", m)
+	kernel.Provide[Reindexer](d.Registry, "explore", m) // reindex.go (webster admin reindex)
 	d.Hooks.AddEraser(eraser{m})
 	return m, nil
 }
