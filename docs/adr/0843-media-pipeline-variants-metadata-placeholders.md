@@ -1,6 +1,6 @@
 # ADR 0843 — Media pipeline: variants, metadata stripping, bomb guard, BlurHash
 
-- Status: Accepted
+- Status: Accepted (amended by ADR-0848: frame-level guard, animated WebP/APNG kept, bounded variant shapes, `format=png` of a JPEG gives JPEG, separate decode slots)
 - Date: 2026-11-29
 - Area: A10 Stage C step 2 (Q2), backlog item 22. Amends the media notes of docs/status/A04.md ("resizing is
   delegated to an image proxy").
