@@ -449,7 +449,10 @@ export function ViewportHost(props: ViewportHostProps): ReactNode {
   }, [controller, props.modal]);
   useEffect(() => {
     const s = controller.getState();
-    if (site.siteId === s.site.siteId && site !== s.site && (site.buildId !== s.site.buildId || site.pages !== s.site.pages)) {
+    // Same site, different build or page list (Preview hot reload, V-6.11). Compared structurally so a parent that
+    // rebuilds the descriptor object on every render does not reset the viewport.
+    const sig = (x: EngineSite) => JSON.stringify([x.buildId, x.title, x.pageMotionMs ?? null, x.pages]);
+    if (site.siteId === s.site.siteId && site !== s.site && sig(site) !== sig(s.site)) {
       controller.dispatch({ type: 'replaceSite', t: controller.now(), site });
     }
   }, [controller, site]);
