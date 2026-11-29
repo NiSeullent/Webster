@@ -53,3 +53,33 @@ Without node `--permission` (also a silent fallback) the hostile CLI read `/etc/
 - A host without seccomp (or on another architecture) cannot compile untrusted code unless an operator opts out.
 - The server binary must be executable from `$TMPDIR` (not `noexec`); the copy costs one file per sandbox instance.
 - Probe time grows slightly (one extra exec per attempt); steady-state compile cost is one extra `execve`.
+
+## Addendum (A10 S3, second round): privileges, scheduling syscalls, disk and memory
+
+Confirmed by an adversarial review and proven with failing tests (`sandbox_hardening_test.go`):
+
+5. **No root compiler, in any mode.** A root server now always starts the compiler as uid/gid 65534 (`Credential`,
+   with the bundle's directory chowned to it), also in network mode `none` and in `userns+netns` (where nobody is
+   mapped to nobody and root's supplementary groups are cleared). Before, mode `none` kept uid 0: the compiler could
+   renice the server and other processes and raise its own priority to -20. The probe reports the uid, and `require`
+   refuses a sandbox whose compiler would run as uid 0.
+6. **No changes to other processes without a signal.** The filter allows `setpriority` only for `PRIO_PROCESS` of
+   the caller (who = 0 or its own pid) and `ioprio_set` only for `IOPRIO_WHO_PROCESS` of the caller; `prlimit64`,
+   `sched_setaffinity`/`setscheduler`/`setparam`/`setattr`, `migrate_pages`, `move_pages`, `get_robust_list` only
+   with pid 0 or its own pid (EPERM otherwise). In the unprivileged modes the compiler shares the server's uid and
+   could otherwise renice the server's main thread or other tenants' compiles (`os.setPriority` is not gated by
+   node's permission model) and, with native code, re-limit the server.
+7. **Disk.** Node's permission model now grants write access to the bundle file only (`--allow-fs-write=<dir>/
+   bundle.wvb`), not to its directory, and RLIMIT_FSIZE is `MaxBundleBytes + 1 MiB` (3 MiB; the sh limiter now sets
+   `ulimit -f` too). Before, RLIMIT_FSIZE (64 MiB) was per file and the directory was writable: 300 × 1 MiB files in
+   0.5 s. The CLI tolerates that it may not `mkdir` the existing directory.
+8. **Memory.** RLIMIT_AS is 1 GiB and node runs with `--v8-pool-size=2`; the V8 heap (`--max-old-space-size=384`)
+   is the real cap. 512 MiB of address space was exhausted by glibc arena and V8 reservations at ~80 MiB RSS, so a
+   valid 40-page project failed as "internal compiler error: memory". A project at the language limits (50 pages,
+   ~18 500 WIR nodes, 560 KB of source, a 60 KiB string) now compiles in the sandbox in every mode.
+9. **Diagnostics are output too.** `Compile` keeps at most 1 000 diagnostics plus one `WV5013` summary, codes
+   `WVnnnn` (anything else becomes WV0001 = internal), known severities, re-encoded ranges and ≤ 1 KiB messages/hints,
+   before they reach `site_builds.diagnostics` and the API (before: 8 000 forged entries = 38 MB were stored as is).
+
+Not addressed: without node's permission model (`best-effort` only) the compiler can still create files in its
+directory; that mode is already an explicit operator override that requires other isolation.

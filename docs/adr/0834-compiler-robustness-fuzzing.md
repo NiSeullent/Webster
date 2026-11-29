@@ -32,3 +32,18 @@ valid fixtures) found on main:
 
 - Pathological input is classified `diagnostics` (user error) rather than `internal`.
 - No new dependency (fast-check is not in the workspace; a 10-line PRNG suffices).
+
+## Addendum (A10 S3, second round): diagnostic floods and prototype names
+
+5. **At most 1 000 diagnostics per compilation** (language.md §13/§14.1, new code `WV5013`, conformance case
+   `limits/wv5013-too-many-diagnostics`). Further diagnostics are summarised by one `WV5013` that is an error when a
+   dropped diagnostic was an error and a warning otherwise, so `ok` never changes. Per-file parse bags merge into the
+   project bag under the same cap. Diagnostics are converted to positions in source order and `LineMap.position`
+   resumes its column scan on the same line, removing the O(n × line length) step: 20 000 chained `<` on one line
+   took 6–11 s (JIT) and hit the sandbox's CPU limit at 7 500 (30 KB); now ~100 ms, ~0.3 s CPU in the sandbox.
+   Fuzz cases cover chained `<`/`==`, bad-character and bad-escape floods and duplicate keys; the same floods run
+   through the real sandbox (`TestSandboxDiagnosticFloods`).
+6. **`Object.prototype` names are ordinary names.** Field maps keyed by user names (record types, record/map
+   literals, constant records) have no prototype (`fieldMap()`): before, `{ constructor: 1 }` was a false WV3023
+   duplicate, `r.constructor` an internal compiler error (WV0001) and a `"__proto__"` map key vanished silently.
+   The runtime writes such keys as own fields (`setField`), never as a prototype.

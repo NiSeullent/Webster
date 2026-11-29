@@ -9,22 +9,31 @@ that an input can exploit, or a tampered CLI. The sandbox assumes the compiler p
 | Layer | What it stops | Needs |
 |---|---|---|
 | empty environment, sources on stdin, empty read-only cwd | secrets in env, reading the project from disk | nothing |
-| `prlimit` / `ulimit` (CPU 8 s, AS 512 MiB, FSIZE 64 MiB, 256 fds, no core) + wall clock 10 s + 64 MiB stdout cap | CPU/memory bombs, output floods, sleeping forever | `prlimit` (`util-linux-misc` on Alpine) or `/bin/sh` |
-| node `--permission` (read only the CLI copy, write only the run's output directory; no child processes, workers, addons, WASI, inspector) + `--disallow-code-generation-from-strings` + `--jitless` | reading `/etc/passwd`, `/proc/<server>/environ`, server files; writing anywhere else; `eval` | Node ≥ 22 |
-| **seccomp filter** (installed by the server binary re-executed as a shim, then inherited by `prlimit` and `node`) | **all** `socket(2)` (TCP/UDP to the host and the internet, DNS, filesystem Unix sockets such as Postgres/Docker, netlink), io_uring, fork/vfork/non-thread clone (fork bombs), signals to any other process (the server), ptrace/process_vm_*, bpf, perf, keyctl, mount/unshare/setns, module loading | Linux x86_64 or arm64; **unprivileged** (works as non-root inside Docker's default seccomp profile) |
-| network namespace (`CLONE_NEWNET`), as root also uid/gid 65534 | network (second layer) | root, or user namespaces |
+| `prlimit` / `ulimit` (CPU 8 s, AS 1 GiB, FSIZE 3 MiB, 256 fds, no core) + V8 heap 384 MiB (`--max-old-space-size`, the real memory cap) + `--v8-pool-size=2` + wall clock 10 s + 64 MiB stdout cap | CPU/memory bombs, output floods, sleeping forever | `prlimit` (`util-linux-misc` on Alpine) or `/bin/sh` (`ulimit -t -v -f -c -n`) |
+| node `--permission` (read only the CLI copy, write **only the bundle file** `<run dir>/bundle.wvb` — not its directory; no child processes, workers, addons, WASI, inspector) + `--disallow-code-generation-from-strings` + `--jitless` | reading `/etc/passwd`, `/proc/<server>/environ`, server files; writing anything else (with FSIZE: at most 3 MiB of disk per compile); `eval` | Node ≥ 22 |
+| **seccomp filter** (installed by the server binary re-executed as a shim, then inherited by `prlimit` and `node`) | **all** `socket(2)` (TCP/UDP to the host and the internet, DNS, filesystem Unix sockets such as Postgres/Docker, netlink), io_uring, fork/vfork/non-thread clone (fork bombs), signals to any other process (the server), changing other processes without a signal (`setpriority`/`ioprio_set` only for itself, `prlimit64`/`sched_set*`/`migrate_pages`/`move_pages` only with its own pid), ptrace/process_vm_*, bpf, perf, keyctl, mount/unshare/setns, module loading | Linux x86_64 or arm64; **unprivileged** (works as non-root inside Docker's default seccomp profile) |
+| uid/gid 65534 (nobody) **whenever the server runs as root, in every network mode** (verified by the probe; `require` refuses a sandbox whose compiler would run as uid 0) | renicing / re-limiting / signalling root processes, raising its own priority, root-only files | `CAP_SETUID`/`CAP_SETGID` (root) |
+| network namespace (`CLONE_NEWNET`) | network (second layer) | root, or user namespaces |
+| bounded diagnostics (≤ 1 000 + one `WV5013`, codes `WVnnnn`, known severities, re-encoded ranges, ≤ 1 KiB texts) | a compiler storing megabytes or arbitrary JSON in `site_builds.diagnostics` | nothing |
 
 The probe at startup verifies each layer by running it (an isolation script must see `EACCES` for a TCP connect
-under the filter and only `lo` inside a namespace) and logs the result:
+under the filter, only `lo` inside a namespace, and a uid other than 0) and logs the result:
 
 ```
-compile sandbox ready network=netns+nobody seccomp=true limiter=prlimit permission=true …
+compile sandbox ready network=netns+nobody seccomp=true limiter=prlimit uid=65534 permission=true …
 ```
+
+Memory: RLIMIT_AS is a backstop, not the memory budget. node's resident memory for a compile is small (~160 MiB
+for a project at the language limits), but its virtual size is not: every thread that allocates gets a 64 MiB glibc
+malloc arena reservation, plus V8's heap reservations. With 512 MiB of AS (before) a valid 40-page project failed as
+"internal compiler error: memory" at ~80 MiB RSS; with V8's default 4 worker threads a near-limit project peaks at
+~620 MiB of address space, with `--v8-pool-size=2` lower. Budget real memory as `WEBSTER_COMPILE_WORKERS ×
+(384 MiB heap + ~150 MiB)` in the worst case.
 
 ## Policy: `WEBSTER_COMPILE_ISOLATION`
 
 - `require` (default): the sandbox refuses to compile unless **the seccomp filter and the permission model** are
-  active. In production (`WEBSTER_ENV=production`) the server **does not start** in that case (the compile module
+  active and the compiler does not run as uid 0. In production (`WEBSTER_ENV=production`) the server **does not start** in that case (the compile module
   probes during startup), so a misconfigured host fails loudly instead of compiling untrusted code unisolated.
 - `best-effort`: the explicit override. The server compiles with whatever is available and logs
   `compile sandbox: running WITHOUT …` at ERROR. Use it only where the compile worker is isolated by other means
@@ -55,6 +64,8 @@ grant a seccomp profile that allows user namespaces so the namespace layer comes
 | `… sandbox shim: exec …` / `permission denied` in the probe error | `$TMPDIR` is mounted `noexec` (the shim copy lives there) | point `TMPDIR` at a writable, exec-able directory |
 | `refusing to compile without node --permission` | node older than 22 | use the image's Node 22 (`WEBSTER_NODE_BIN`) |
 | `seccomp filter not effective (tcp connect: …)` | the shim ran but sockets still worked (should not happen) | report a bug; do not override |
+| `refusing to compile without an unprivileged uid` | a root server could not switch the compiler to uid 65534 (`CAP_SETUID`/`CAP_SETGID` dropped from the container) | keep those capabilities, or run the server as a non-root user |
+| `internal compiler error: the compiler exceeded its memory limit (384 MiB heap)` | the project really needs more than the V8 heap (or a native allocation hit the 1 GiB AS backstop) | report the project; the language limits should keep compiles far below it |
 | `network namespace not isolated` | a namespace was created but sees host interfaces | report a bug |
 
 The shim is the server binary itself (`webster __webster_compile_sandbox_shim__ <limiter> …`), hard-linked or copied
@@ -66,4 +77,8 @@ once into the sandbox's private `0711` temp directory so the sandbox user can ex
 (`internal/compile/testdata/hostile.mjs`) under every mode, including "no namespaces" and "no permission model":
 reads of `/etc/passwd` and `/proc/<server>/environ`, TCP to the host's Postgres and the internet, DNS, a filesystem
 Unix socket, signals to the server and to pid 1, `child_process`, `process.binding('spawn_sync')`, workers, a fork
-bomb, a memory bomb, an output flood, a busy loop and sleeping forever.
+bomb, a memory bomb, an output flood, a busy loop and sleeping forever; renicing the server and an unrelated process,
+raising its own priority (as root), filling the disk next to the bundle, and a flood of malformed diagnostics.
+`TestSeccompFilterConfinesProcessSyscalls` runs `renice`/`prlimit`/`taskset`/`chrt`/`ionice` under the bare filter;
+`TestSandboxCompilesNearLimitProject` and `TestSandboxDiagnosticFloods` compile a project at the language limits and
+per-token error floods with the real CLI under the production limits.

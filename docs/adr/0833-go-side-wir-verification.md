@@ -44,3 +44,14 @@ project also found a real compiler-output bug: the official `gallery` template p
 - Adding a component, prop, event, builtin or platform action requires regenerating `wirsets.json` (the sync test
   says so). Stored bundles are not re-verified on read; they were produced before this check and the runtime
   re-validates them.
+
+## Addendum (A10 S3, second round): constant URLs inside expressions
+
+The URL policy used to apply only to a bare `lit` in a url position. It now applies to every URL fixed by constants
+(`wirurl.go`): `str` parts are folded (also across nested constant `str`/`lit` parts), both branches of `cond`,
+`url(…)` and `if_none(…)` are followed, a constant scheme prefix before a variable part is checked (`"javascript:" +
+x`, `"https://a@" + x`), and list/record literals are walked along the registry type of the prop
+(`SocialLinks.links: list<{ kind: string, url: url, … }>`), for url-typed props as well as `open` and `share url`.
+URLs whose scheme is only known at run time stay the runtime's check (`checkUrl`/`checkShareUrl`), which remains
+authoritative. Record keys named like `Object.prototype` members (`__proto__`, `constructor`) are legitimate data
+(the compiler emits them since A10 S3-19), so the verifier accepts them; the runtime stores them as own fields.

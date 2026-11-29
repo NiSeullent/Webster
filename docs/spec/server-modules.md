@@ -312,7 +312,7 @@ type Moderation interface {
 - **Tables**: `site_builds`.
 - **Routes**: `compileSite`, `listBuilds`, `getBuild`, `downloadPreviewBundle`.
 - **Events P**: `compile.requested`, `compile.completed`. **C**: `compile.requested` (`compile-worker`).
-- **Sandbox**: spawns `wv compile --json --out <tmp>` (packages/cli) with: wall time 10 s, CPU 8 s (`RLIMIT_CPU`), address space 512 MiB,
+- **Sandbox**: spawns `wv compile --json --out <tmp>` (packages/cli) with: wall time 10 s, CPU 8 s (`RLIMIT_CPU`), V8 heap 384 MiB and address space 1 GiB (A10 ADR-0832 addendum; 512 MiB failed valid projects),
   no network (a separate network namespace where available, plus an empty env and `HTTP(S)_PROXY` unset), a read-only input dir, a tmpfs
   output, a 64 MiB output cap, and at most `WEBSTER_COMPILE_WORKERS` (default 2 × CPU) concurrent processes per instance.
   The server validates the produced bundle with the Go WIR validator port, or by re-running `wv bundle verify` in the same
