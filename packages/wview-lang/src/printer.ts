@@ -294,7 +294,7 @@ export class Printer {
       d.name.name,
       d.extends ? [' extends ', d.extends.name] : '',
       ' ',
-      braced(d.body, (n) => (n.kind === 'Mode' ? this.mode(n as A.ModeBlock) : this.category(n as A.CategoryBlock)), d.dangling),
+      braced(d.body, (n) => ((n as A.ModeBlock | A.CategoryBlock).kind === 'Mode' ? this.mode(n as A.ModeBlock) : this.category(n as A.CategoryBlock)), d.dangling),
     ];
   }
 

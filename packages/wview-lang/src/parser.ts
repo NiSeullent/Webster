@@ -909,7 +909,7 @@ export class Parser {
 
   private tokenDef(): A.TokenDef | undefined {
     const start = this.tok.start;
-    if (!this.atId() || HARD_KEYWORDS.has(this.tok.value)) {
+    if (!this.atId()) {
       this.unexpected('a token name');
       return undefined;
     }
