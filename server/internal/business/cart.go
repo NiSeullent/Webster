@@ -86,7 +86,17 @@ type priced struct {
 	available bool
 }
 
-func (m *Module) price(ctx context.Context, q db.Querier, lines []cartLine) ([]priced, error) {
+// price re-prices cart lines for viewer v buying from business b. A line is unavailable when its product (or variant)
+// is not active, out of stock, or — the moderation gate, as for getProduct — when the product or the business is
+// removed or hidden (policy.CanViewContent/HiddenContent; the seller is exempt). Every cart and checkout path prices
+// through here, so a flagged item can neither be ordered nor shown as purchasable (ADR-0822).
+func (m *Module) price(ctx context.Context, q db.Querier, v types.Viewer, b Business, lines []cartLine) ([]priced, error) {
+	bizFlagged := false
+	if err := m.flagGate(ctx, v, "business", b.ID, b.OwnerID); notFound(err) {
+		bizFlagged = true
+	} else if err != nil {
+		return nil, err
+	}
 	var pids []string
 	prods := map[string]Product{}
 	for _, l := range lines {
@@ -104,12 +114,16 @@ func (m *Module) price(ctx context.Context, q db.Querier, lines []cartLine) ([]p
 	if err != nil {
 		return nil, err
 	}
+	flagged, err := m.dropFlagged(ctx, v, "product", b.OwnerID, pids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]priced, 0, len(lines))
 	for _, l := range lines {
 		p := prods[l.ProductID]
 		x := priced{line: l, product: p, unitPrice: p.PriceAmount}
 		stock := p.Stock
-		x.available = p.Status == "active"
+		x.available = p.Status == "active" && p.BusinessID == b.ID && !flagged[p.ID] && !bizFlagged
 		if l.VariantID != nil {
 			for _, vr := range vars[p.ID] {
 				if vr.ID == *l.VariantID {
@@ -149,7 +163,7 @@ func (m *Module) cartDTO(ctx context.Context, v types.Viewer, c cartRow) (cartJS
 	if err != nil {
 		return cartJSON{}, err
 	}
-	ps, err := m.price(ctx, nil, lines)
+	ps, err := m.price(ctx, nil, v, b, lines)
 	if err != nil {
 		return cartJSON{}, err
 	}
@@ -164,7 +178,11 @@ func (m *Module) cartDTO(ctx context.Context, v types.Viewer, c cartRow) (cartJS
 	out := cartJSON{ID: c.ID, Business: businessSummary(b, owners), Items: []cartItemJSON{}, Status: c.Status,
 		UpdatedAt: c.UpdatedAt, Subtotal: Money{Currency: b.Currency}}
 	for _, x := range ps {
-		it := cartItemJSON{ID: strconv.FormatInt(x.line.ID, 10), Product: sums[x.product.ID], VariantID: x.line.VariantID,
+		sum := sums[x.product.ID]
+		if !x.available {
+			sum.InStock = false
+		}
+		it := cartItemJSON{ID: strconv.FormatInt(x.line.ID, 10), Product: sum, VariantID: x.line.VariantID,
 			Quantity: x.line.Quantity, UnitPrice: Money{Amount: x.unitPrice, Currency: x.product.Currency},
 			LineTotal: Money{Amount: x.unitPrice * int64(x.line.Quantity), Currency: x.product.Currency}, Available: x.available}
 		if x.variant != nil {
@@ -252,7 +270,7 @@ func (m *Module) addCartItem(w http.ResponseWriter, r *http.Request) {
 			lineQty = min(99, existing.Quantity+qty)
 		}
 		probe := []cartLine{{ProductID: p.ID, VariantID: in.VariantID, Quantity: lineQty}}
-		ps, err := m.price(ctx, tx, probe)
+		ps, err := m.price(ctx, tx, v, b, probe)
 		if err != nil {
 			return err
 		}
@@ -420,7 +438,15 @@ func (m *Module) updateCartItem(w http.ResponseWriter, r *http.Request) {
 	}
 	m.editLine(w, r, func(ctx context.Context, tx pgx.Tx, l cartLine) error {
 		l.Quantity = in.Quantity
-		ps, err := m.price(ctx, tx, []cartLine{l})
+		c, err := m.ownCart(ctx, tx, httpx.ViewerFrom(r), httpx.PathParam(r, "cartId"), false)
+		if err != nil {
+			return err
+		}
+		b, err := m.getBusinessRow(ctx, tx, c.BusinessID, false)
+		if err != nil {
+			return err
+		}
+		ps, err := m.price(ctx, tx, httpx.ViewerFrom(r), b, []cartLine{l})
 		if err != nil {
 			return err
 		}

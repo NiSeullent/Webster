@@ -223,6 +223,11 @@ func (m *Module) onEvent(ctx context.Context, ev bus.Event) error {
 			err = m.reindexUser(ctx, in.TargetID)
 		case "story":
 			err = m.reindexStory(ctx, in.TargetID)
+		default:
+			// Module-provided documents (business, product, service, …): Document applies the flags (ADR-0822).
+			if m.source(in.TargetType) != nil {
+				err = m.reindex(ctx, in.TargetType, in.TargetID)
+			}
 		}
 	}
 	if err != nil {

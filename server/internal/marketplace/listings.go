@@ -369,12 +369,13 @@ func (m *Module) browseListings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Listings of sellers the viewer cannot see (blocks, inactive accounts) are skipped (policy.CanViewProfile), and so
-	// are listings flagged by moderation (policy.HiddenContent).
+	// are listings flagged by moderation — browse is the marketplace's Explore surface, so `limited_reach` applies too
+	// (policy.UnlistedContent, D-5.6, ADR-0822).
 	sellers := make(map[string]string, len(all))
 	for _, l := range all {
 		sellers[l.ID] = l.SellerID
 	}
-	flagged, err := m.d.Policy.HiddenContent(ctx, v, "listing", sellers)
+	flagged, err := m.d.Policy.UnlistedContent(ctx, v, "listing", sellers, policy.SurfaceExplore)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

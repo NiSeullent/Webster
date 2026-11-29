@@ -158,6 +158,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if s, ok := kernel.Lookup[policy.MessageAssetSource](d.Registry); ok {
 		d.Policy.SetMessageAssetSource(s)
 	}
+	if s, ok := kernel.Lookup[policy.StorySource](d.Registry); ok {
+		d.Policy.SetStorySource(s)
+	}
 	for _, m := range a.Modules {
 		if w, ok := m.(kernel.Wirer); ok {
 			if err := w.Wire(d); err != nil {

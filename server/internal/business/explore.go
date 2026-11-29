@@ -8,6 +8,7 @@ import (
 	"webster/server/internal/platform/httpx"
 	"webster/server/internal/platform/search"
 	"webster/server/internal/platform/types"
+	"webster/server/internal/policy"
 )
 
 // Search documents for Explore's Businesses / Products / Services tabs (A10): business registers one explore.DocSource
@@ -91,15 +92,32 @@ func (s docSource) listedBusiness(ctx context.Context, id string) (Business, boo
 	} else if err != nil {
 		return b, false, err
 	}
+	// A business removed or hidden by moderation takes its catalogue off Explore (visibleBusiness on read).
+	if err := s.m.flagGate(ctx, types.Viewer{}, "business", b.ID, b.OwnerID); notFound(err) {
+		return b, false, nil
+	} else if err != nil {
+		return b, false, err
+	}
 	return b, true, nil
 }
 
-// Document implements explore.DocSource.
+// unlisted applies the Explore listing gate of the item itself (policy.UnlistedContent: removed/hidden, and
+// limited_reach, D-5.6) for the anonymous index viewer.
+func (s docSource) unlisted(ctx context.Context, targetType, id, ownerID string) (bool, error) {
+	hidden, err := s.m.d.Policy.UnlistedContent(ctx, types.Viewer{}, targetType, map[string]string{id: ownerID}, policy.SurfaceExplore)
+	return hidden[id], err
+}
+
+// Document implements explore.DocSource. Flagged items are not indexed; the explore-indexer re-reads the document on
+// every moderation action and reversal on a business, product or service (explore.onEvent).
 func (s docSource) Document(ctx context.Context, id string) (search.Document, bool, error) {
 	switch s.docType {
 	case "business":
 		b, ok, err := s.listedBusiness(ctx, id)
 		if err != nil || !ok {
+			return nil, false, err
+		}
+		if hide, err := s.unlisted(ctx, "business", b.ID, b.OwnerID); err != nil || hide {
 			return nil, false, err
 		}
 		doc := search.Document{"name": b.Name, "category": b.Category, "description": b.Description, "owner_id": b.OwnerID}
@@ -121,6 +139,9 @@ func (s docSource) Document(ctx context.Context, id string) (search.Document, bo
 		if err != nil || !ok {
 			return nil, false, err
 		}
+		if hide, err := s.unlisted(ctx, "product", p.ID, b.OwnerID); err != nil || hide {
+			return nil, false, err
+		}
 		return search.Document{"title": p.Title, "description": p.Description, "business_id": b.ID,
 			"business_name": b.Name, "owner_id": b.OwnerID}, true, nil
 	case "service":
@@ -135,6 +156,9 @@ func (s docSource) Document(ctx context.Context, id string) (search.Document, bo
 		}
 		b, ok, err := s.listedBusiness(ctx, sv.BusinessID)
 		if err != nil || !ok {
+			return nil, false, err
+		}
+		if hide, err := s.unlisted(ctx, "service", sv.ID, b.OwnerID); err != nil || hide {
 			return nil, false, err
 		}
 		return search.Document{"title": sv.Title, "description": sv.Description, "business_id": b.ID,
@@ -165,10 +189,16 @@ func (s docSource) Render(ctx context.Context, v types.Viewer, ids []string) (ma
 		visible[id] = &b
 		return &b, nil
 	}
+	// unlisted: the item's own Explore listing gate (removed/hidden except for the owner, limited_reach for everyone;
+	// policy.UnlistedContent, D-5.6), batched for the page.
+	unlisted := func(owners map[string]string) (map[string]bool, error) {
+		return s.m.d.Policy.UnlistedContent(ctx, v, s.docType, owners, policy.SurfaceExplore)
+	}
 	switch s.docType {
 	case "business":
 		var list []Business
 		owners := []string{}
+		byID := map[string]string{}
 		for _, id := range ids {
 			b, err := vis(id)
 			if err != nil {
@@ -177,17 +207,25 @@ func (s docSource) Render(ctx context.Context, v types.Viewer, ids []string) (ma
 			if b != nil {
 				list = append(list, *b)
 				owners = append(owners, b.OwnerID)
+				byID[b.ID] = b.OwnerID
 			}
+		}
+		hidden, err := unlisted(byID)
+		if err != nil {
+			return nil, err
 		}
 		sm, err := s.m.summaries(ctx, v, owners...)
 		if err != nil {
 			return nil, err
 		}
 		for _, b := range list {
-			out[b.ID] = businessSummary(b, sm)
+			if !hidden[b.ID] {
+				out[b.ID] = businessSummary(b, sm)
+			}
 		}
 	case "product":
 		var list []Product
+		byID := map[string]string{}
 		for _, id := range ids {
 			p, err := s.m.GetProduct(ctx, id)
 			if notFound(err) {
@@ -202,16 +240,25 @@ func (s docSource) Render(ctx context.Context, v types.Viewer, ids []string) (ma
 				return nil, err
 			} else if b != nil {
 				list = append(list, p)
+				byID[p.ID] = b.OwnerID
 			}
+		}
+		hidden, err := unlisted(byID)
+		if err != nil {
+			return nil, err
 		}
 		sums, err := s.m.productSummaries(ctx, v, list)
 		if err != nil {
 			return nil, err
 		}
 		for id, x := range sums {
-			out[id] = x
+			if !hidden[id] {
+				out[id] = x
+			}
 		}
 	case "service":
+		var list []Service
+		byID := map[string]string{}
 		for _, id := range ids {
 			sv, err := s.m.GetService(ctx, id)
 			if notFound(err) {
@@ -225,7 +272,17 @@ func (s docSource) Render(ctx context.Context, v types.Viewer, ids []string) (ma
 			if b, err := vis(sv.BusinessID); err != nil {
 				return nil, err
 			} else if b != nil {
-				out[id] = serviceSummary(sv)
+				list = append(list, sv)
+				byID[sv.ID] = b.OwnerID
+			}
+		}
+		hidden, err := unlisted(byID)
+		if err != nil {
+			return nil, err
+		}
+		for _, sv := range list {
+			if !hidden[sv.ID] {
+				out[sv.ID] = serviceSummary(sv)
 			}
 		}
 	}

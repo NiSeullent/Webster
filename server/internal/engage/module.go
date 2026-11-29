@@ -87,6 +87,9 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 		reg.AddTargetResolver("comment", commentResolver{m})
 		reg.AddTargetResolver("collection", collectionResolver{m})
 	}
+	if reg, ok := kernel.Lookup[share.TargetRegistry](d.Registry); ok {
+		reg.AddShareTarget("collection", collectionTarget{m}) // sharetarget.go
+	}
 	return nil
 }
 

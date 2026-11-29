@@ -7,6 +7,7 @@ package policy
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"webster/server/internal/platform/httpx"
 )
@@ -199,6 +200,20 @@ type MessageAssetSource interface {
 	AssetVisibleTo(ctx context.Context, assetID, viewerID string) (bool, error)
 }
 
+// StoryState is the story posted from a story-kind site (stories module, A05).
+type StoryState struct {
+	ID        string
+	ExpiresAt time.Time // the effective expiry (never later than an early expiry by job or moderation)
+	Deleted   bool
+}
+
+// StorySource resolves story-kind sites to their story, so that every SiteRef of such a site — however the caller
+// built it (site, page or comment targets, forms, feed signals, notifications) — gets the story's expiry, deletion
+// and moderation flags (ADR-0822). Sites without a story are absent from the map.
+type StorySource interface {
+	StoriesBySite(ctx context.Context, siteIDs []string) (map[string]StoryState, error)
+}
+
 // Inputs are plain structs, so callers that already loaded the row do not pay a second lookup.
 type SiteRef struct {
 	ID               string
@@ -212,7 +227,8 @@ type SiteRef struct {
 	Deleted          bool
 	StoryExpired     bool // set for story-backed sites past expires_at
 	// StoryID is set for story-backed sites (kind story) by readers that know the story: the story's own moderation
-	// flags (`content_flags` target_type story) then gate the site as well (P-3.1, ADR-0821).
+	// flags (`content_flags` target_type story) then gate the site as well (P-3.1, ADR-0821). When a reader leaves it
+	// empty, the engine resolves it (with StoryExpired and deletion) through the StorySource (ADR-0822).
 	StoryID string
 }
 

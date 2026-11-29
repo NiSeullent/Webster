@@ -65,7 +65,8 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Reader](d.Registry, "stories", m)
 	kernel.Provide[users.StoryLookup](d.Registry, "stories", m)
 	kernel.Provide[feed.RingSource](d.Registry, "stories", m)
-	kernel.Provide[share.StorySource](d.Registry, "stories", m) // share.go
+	kernel.Provide[share.StorySource](d.Registry, "stories", m)  // share.go
+	kernel.Provide[policy.StorySource](d.Registry, "stories", m) // share.go (ADR-0822)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "stories", F: m.exportUser})
 	return m, nil
 }

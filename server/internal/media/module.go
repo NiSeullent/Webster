@@ -746,13 +746,27 @@ func (m *Module) getContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.Scope == "public" {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		w.Header().Set("Location", u)
-		w.WriteHeader(http.StatusFound)
-		return
+		// ADR-0821 §3 / ADR-0822: shared-cacheable only when an anonymous viewer gets the same redirect (an owner
+		// still sees a removed or hidden public asset; a CDN must not), and bounded like bundles so a takedown
+		// reaches shared caches within PublicRedirectMaxAge.
+		anon, err := m.canView(ctx, types.Viewer{}, a)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		if anon {
+			w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int(PublicRedirectMaxAge.Seconds())))
+			w.Header().Set("Location", u)
+			w.WriteHeader(http.StatusFound)
+			return
+		}
 	}
 	httpx.Redirect(w, u)
 }
+
+// PublicRedirectMaxAge bounds how long a shared cache may keep the redirect of a public asset (ADR-0822; the same
+// five minutes as public bundles, share.PublicBundleMaxAge).
+const PublicRedirectMaxAge = 5 * time.Minute
 
 // ---------------------------------------------------------------------------------------------------------------
 // Consumer and jobs

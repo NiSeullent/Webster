@@ -234,7 +234,15 @@ func (m *Module) checkout(w http.ResponseWriter, r *http.Request) {
 		if err := m.viaSiteGate(ctx, in.ViaSiteID, b.OwnerID); err != nil {
 			return err
 		}
-		if b.Status != "active" || !b.AcceptsOrders {
+		// Moderation gate: a business removed or hidden by moderation takes no orders (ADR-0822); flagged products
+		// are unavailable lines (price) and fail below as out_of_stock.
+		flagged := false
+		if err := m.flagGate(ctx, v, "business", b.ID, b.OwnerID); notFound(err) {
+			flagged = true
+		} else if err != nil {
+			return err
+		}
+		if b.Status != "active" || !b.AcceptsOrders || flagged {
 			return httpx.ErrUnprocessable("not_supported", "This shop is not taking orders right now.")
 		}
 		lines, err := m.cartLines(ctx, tx, c.ID)
@@ -244,7 +252,7 @@ func (m *Module) checkout(w http.ResponseWriter, r *http.Request) {
 		if len(lines) == 0 {
 			return httpx.ErrUnprocessable("not_supported", "Your cart is empty.")
 		}
-		ps, err := m.price(ctx, tx, lines)
+		ps, err := m.price(ctx, tx, v, b, lines)
 		if err != nil {
 			return err
 		}

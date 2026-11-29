@@ -329,8 +329,13 @@ func testModerationPaths(t *testing.T, w *World) {
 		}
 		w.Owner.Post("/v1/share/links", map[string]any{"target_type": "collection", "target_id": w.CollectionPublic}).
 			Expect(http.StatusCreated)
-		w.Stranger.NoValidate().Post("/v1/share/links", map[string]any{"target_type": "collection", "target_id": w.CollectionPriv}).
-			ExpectError(http.StatusNotFound, "not_found")
+		// Links to invisible targets are refused exactly like links to unknown ones (createShareLink: 403 forbidden).
+		lp := w.Stranger.NoValidate().Post("/v1/share/links", map[string]any{"target_type": "collection", "target_id": w.CollectionPriv})
+		lm := w.Stranger.NoValidate().Post("/v1/share/links", map[string]any{"target_type": "collection",
+			"target_id": "col_01J000000000000000000000ZZ"})
+		if lp.Status < 400 || lp.Status != lm.Status || lp.Code() != lm.Code() {
+			t.Errorf("share link of a private collection %s vs unknown %s", fmtStatus(lp), fmtStatus(lm))
+		}
 	})
 
 	t.Run("public_asset_redirect_cache", func(t *testing.T) {
