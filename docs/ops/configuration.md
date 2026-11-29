@@ -44,6 +44,13 @@ with a message naming the variable. `deploy/.env.example` lists the same variabl
 | `WEBSTER_WV_BIN` | `wv` | Legacy name; a value ending in `.mjs`/`.js` is used as `WEBSTER_WV_CLI` (A07). |
 | `WEBSTER_WV_CLI` | auto | Self-contained compiler `packages/cli/dist/wv.mjs`, run as `node <file>` in the sandbox (ADR-0651). Auto: found upwards from the working directory, else `/opt/wv/wv.mjs`. |
 | `WEBSTER_NODE_BIN` | `node` | Node ≥ 22 used by the compile sandbox (A07). `prlimit` (util-linux) should be on `PATH`. |
+| `WEBSTER_AI_PROVIDER` | `local` | Studio AI Mode provider (A07b, ADR-0653): `local` = built-in deterministic, rule-based generator (not an LLM); `anthropic` = Claude via the Messages API. |
+| `WEBSTER_AI_API_KEY` | — | Anthropic API key (secret; required for `anthropic`, never logged). |
+| `WEBSTER_AI_MODEL` | `claude-opus-5-5` | Claude model id for `anthropic`. |
+| `WEBSTER_AI_BASE_URL` | — | Provider endpoint override (tests point it at an HTTP stub). |
+| `WEBSTER_AI_DAILY_QUOTA` | `50` | AI suggestions per user per UTC day (rejected ones count; provider outages do not). |
+| `WEBSTER_AI_MAX_ATTEMPTS` | `3` | Generation + repair rounds per suggestion (diagnostics are fed back). |
+| `WEBSTER_AI_TIMEOUT` | `120s` | Upper bound of one suggestion (all rounds). |
 | `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
 
 Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,
