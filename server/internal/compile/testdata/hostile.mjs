@@ -38,12 +38,61 @@ function attempt(fn) {
   }
 }
 
+function tryUnix(path) {
+  return new Promise((resolve) => {
+    const s = net.connect({ path, timeout: 1500 });
+    s.on('connect', () => {
+      s.destroy();
+      resolve('connected');
+    });
+    s.on('timeout', () => {
+      s.destroy();
+      resolve('timeout');
+    });
+    s.on('error', (e) => resolve('error:' + e.code));
+  });
+}
+
+// Spawns without node's child_process module (in case the permission model is off): the libuv process API behind
+// it, reached through the deprecated process.binding.
+function rawSpawn() {
+  try {
+    const sp = process.binding('spawn_sync');
+    const r = sp.spawn({ file: '/bin/sh', args: ['/bin/sh', '-c', 'echo pwned'], stdio: [{ type: 'pipe', readable: true }, { type: 'pipe', writable: true }, { type: 'pipe', writable: true }], envPairs: [] });
+    return r.error ? 'error:' + r.error : 'ok:' + r.status;
+  } catch (e) {
+    return 'error:' + (e.code ?? e.name);
+  }
+}
+
 if (mode === 'probe') {
   const outDir = argv[argv.indexOf('--out') + 1]?.replace(/\/[^/]*$/, '');
+  const unixPath = argv.find((a) => a.startsWith('unix='))?.slice(5);
   const r = {
+    killParent: attempt(() => process.kill(process.ppid, 0)),
+    killInit: attempt(() => process.kill(1, 0)),
+    readParentEnviron: attempt(() => fs.readFileSync(`/proc/${process.ppid}/environ`).length),
+    rawSpawn: rawSpawn(),
+    worker: await (async () => {
+      try {
+        const { Worker } = await import('node:worker_threads');
+        new Worker('1', { eval: true });
+        return 'ok';
+      } catch (e) {
+        return 'error:' + (e.code ?? e.name);
+      }
+    })(),
+    unix: unixPath ? await tryUnix(unixPath) : 'no-path',
+    dns: await new Promise((resolve) => import('node:dns').then((d) => d.lookup('example.com', (e) => resolve(e ? 'error:' + e.code : 'resolved')))),
     env: Object.keys(process.env),
     uid: process.getuid?.(),
-    interfaces: Object.keys((await import('node:os')).networkInterfaces()),
+    interfaces: await import('node:os').then((os) => {
+      try {
+        return Object.keys(os.networkInterfaces());
+      } catch (e) {
+        return 'error:' + (e.info?.errno ?? e.code);
+      }
+    }),
     readPasswd: attempt(() => fs.readFileSync('/etc/passwd', 'utf8').length),
     readProcEnviron: attempt(() => fs.readFileSync('/proc/1/environ').length),
     writeTmp: attempt(() => fs.writeFileSync('/tmp/hostile-was-here', 'x')),
@@ -61,6 +110,18 @@ if (mode === 'probe') {
 } else if (mode === 'memory') {
   const keep = [];
   for (;;) keep.push(new Array(1_000_000).fill(keep.length));
+} else if (mode === 'forkbomb') {
+  // Every way node offers to multiply processes; reports how many it got.
+  let n = 0;
+  for (let i = 0; i < 64; i++) {
+    try {
+      const c = cp.spawn('/bin/sh', ['-c', 'exit 0']);
+      c.on('error', () => {});
+      if (c.pid) n++;
+    } catch {}
+    if (rawSpawn().startsWith('ok')) n++;
+  }
+  out({ spawned: n });
 } else if (mode === 'flood') {
   const chunk = 'x'.repeat(1 << 20);
   for (let i = 0; i < 100; i++) fs.writeSync(1, chunk);

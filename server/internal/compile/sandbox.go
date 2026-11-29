@@ -44,8 +44,21 @@ type SandboxConfig struct {
 	AddressSpace int64         // RLIMIT_AS, default 512 MiB
 	OutputCap    int64         // stdout and RLIMIT_FSIZE cap, default 64 MiB
 	HeapMB       int           // --max-old-space-size, default 384
-	Log          *slog.Logger
+	noSeccomp    bool          // tests: behave like a host without seccomp support
+	noNamespaces bool          // tests: behave like a non-root server in Docker (no network namespaces)
+	// Isolation is IsolationRequire (default) or IsolationBestEffort (WEBSTER_COMPILE_ISOLATION, ADR-0832).
+	Isolation string
+	Log       *slog.Logger
 }
+
+// Isolation policies (ADR-0832).
+const (
+	// IsolationRequire refuses to compile unless the network is isolated (network namespace or the seccomp
+	// filter, verified by the probe), node's permission model is active and resource limits can be applied.
+	IsolationRequire = "require"
+	// IsolationBestEffort runs with whatever isolation is available and logs each missing layer at ERROR.
+	IsolationBestEffort = "best-effort"
+)
 
 // Sandbox runs `wv compile` processes.
 type Sandbox struct {
@@ -62,6 +75,8 @@ type Sandbox struct {
 	prlimit    string
 	netMode    string // "netns+nobody" | "userns+netns" | "none"
 	permission bool   // node --permission supported
+	seccomp    bool   // processes start through the seccomp shim (seccomp_linux.go)
+	shim       string // private copy of this executable (the shim)
 	compiler   CompilerInfo
 }
 
@@ -78,6 +93,7 @@ type SandboxInfo struct {
 	Network    string // netns+nobody | userns+netns | none
 	Limiter    string // prlimit | sh
 	Permission bool
+	Seccomp    bool
 	Workers    int
 }
 
@@ -115,7 +131,7 @@ func (s *Sandbox) Info() (SandboxInfo, error) {
 	if err := s.init(); err != nil {
 		return SandboxInfo{}, err
 	}
-	return SandboxInfo{Compiler: s.compiler, Network: s.netMode, Limiter: s.limiter, Permission: s.permission, Workers: s.cfg.Workers}, nil
+	return SandboxInfo{Compiler: s.compiler, Network: s.netMode, Limiter: s.limiter, Permission: s.permission, Seccomp: s.seccomp, Workers: s.cfg.Workers}, nil
 }
 
 // Close removes the private directory.
@@ -170,72 +186,177 @@ func (s *Sandbox) doInit() error {
 	} else {
 		return errors.New("compile sandbox: neither prlimit nor /bin/sh is available to apply resource limits")
 	}
-	// Probe the strongest configuration that works, then weaker ones (logged).
-	s.permission = true
+	s.prepareShim()
+	// Probe the strongest configuration that works, then weaker ones. Every layer is verified by the probe itself,
+	// never assumed: a network namespace must show only `lo`, the seccomp filter must make a TCP connect fail with
+	// EACCES (ADR-0832).
 	modes := []string{"userns+netns"}
 	if os.Geteuid() == 0 {
 		modes = []string{"netns+nobody", "userns+netns"}
 	}
+	if s.cfg.noNamespaces {
+		modes = nil
+	}
 	modes = append(modes, "none")
+	seccompModes := []bool{false}
+	if s.shim != "" {
+		seccompModes = []bool{true, false}
+	}
 	var lastErr error
 	for _, perm := range []bool{true, false} {
-		s.permission = perm
-		for _, m := range modes {
-			s.netMode = m
-			info, ifaces, err := s.probe()
-			if err != nil {
-				lastErr = err
-				continue
+		for _, sc := range seccompModes {
+			for _, m := range modes {
+				s.permission, s.seccomp, s.netMode = perm, sc, m
+				info, pr, err := s.probe()
+				if err != nil {
+					lastErr = err
+					continue
+				}
+				if m != "none" && !pr.onlyLoopback() {
+					lastErr = fmt.Errorf("network namespace not isolated (interfaces %v)", pr.Interfaces)
+					continue
+				}
+				if sc && pr.TCP != "EACCES" {
+					lastErr = fmt.Errorf("seccomp filter not effective (tcp connect: %s)", pr.TCP)
+					continue
+				}
+				s.compiler = info
+				return s.accept(lastErr)
 			}
-			if m != "none" && strings.Trim(ifaces, ", ") != "lo" && strings.Trim(ifaces, ", ") != "" {
-				lastErr = fmt.Errorf("network namespace not isolated (interfaces %q)", ifaces)
-				continue
-			}
-			s.compiler = info
-			if m == "none" {
-				s.log.Warn("compile sandbox: network namespaces unavailable; compiles run WITHOUT network isolation (ADR-0651)",
-					"err", lastErr)
-			}
-			if !perm {
-				s.log.Warn("compile sandbox: node --permission unsupported; file-system permission model disabled", "err", lastErr)
-			}
-			s.log.Info("compile sandbox ready", "network", m, "limiter", s.limiter, "permission", perm,
-				"compiler", info.Name+"@"+info.Version, "workers", s.cfg.Workers)
-			return nil
 		}
 	}
 	return fmt.Errorf("compile sandbox: probe failed: %w", lastErr)
 }
 
-// probe runs `wv version --json` and a network-interface listing under the sandbox.
-func (s *Sandbox) probe() (CompilerInfo, string, error) {
+// accept applies the isolation policy to the configuration the probe selected (ADR-0832).
+func (s *Sandbox) accept(lastErr error) error {
+	var missing []string
+	if !s.seccomp {
+		missing = append(missing, "the seccomp filter (sockets, processes, signals)")
+		if s.netMode == "none" {
+			missing = append(missing, "network isolation")
+		}
+	}
+	if !s.permission {
+		missing = append(missing, "node --permission (file-system isolation)")
+	}
+	if len(missing) > 0 {
+		if s.cfg.Isolation != IsolationBestEffort {
+			return fmt.Errorf("compile sandbox: refusing to compile without %s (WEBSTER_COMPILE_ISOLATION=%s; set it to %q "+
+				"only on a host whose compile workers are isolated otherwise, see docs/ops/compile-sandbox.md): last probe error: %v",
+				strings.Join(missing, ", "), IsolationRequire, IsolationBestEffort, lastErr)
+		}
+		s.log.Error("compile sandbox: running WITHOUT "+strings.Join(missing, ", ")+" (WEBSTER_COMPILE_ISOLATION=best-effort, ADR-0832)",
+			"err", lastErr)
+	}
+	if s.netMode == "none" && s.seccomp {
+		s.log.Warn("compile sandbox: network namespaces unavailable; the network is isolated by the seccomp filter (ADR-0832)",
+			"err", lastErr)
+	}
+	s.log.Info("compile sandbox ready", "network", s.netMode, "seccomp", s.seccomp, "limiter", s.limiter,
+		"permission", s.permission, "compiler", s.compiler.Name+"@"+s.compiler.Version, "workers", s.cfg.Workers)
+	return nil
+}
+
+// prepareShim places a hard link (or a copy) of this executable next to the CLI copy, readable and executable by
+// the sandbox user, to be re-executed as the seccomp shim. Without it the sandbox has no filter, and the isolation
+// policy decides whether that is acceptable.
+func (s *Sandbox) prepareShim() {
+	if sandboxArch.auditArch == 0 || s.cfg.noSeccomp {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		s.log.Warn("compile sandbox: cannot locate the server executable for the seccomp shim", "err", err)
+		return
+	}
+	dst := filepath.Join(s.dir, "shim")
+	linked := os.Link(exe, dst) == nil
+	if linked {
+		if st, err := os.Stat(dst); err != nil || st.Mode().Perm()&0o005 != 0o005 {
+			_ = os.Remove(dst) // a hard link shares the original's mode; the sandbox user needs r-x
+			linked = false
+		}
+	}
+	if !linked {
+		if err := copyFile(exe, dst, 0o555); err != nil {
+			s.log.Warn("compile sandbox: cannot copy the server executable for the seccomp shim", "err", err)
+			return
+		}
+	}
+	s.shim = dst
+}
+
+func copyFile(src, dst string, mode os.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// probeResult is what the isolation probe script reports.
+type probeResult struct {
+	Interfaces []string `json:"ifs"` // null when listing them failed (no netlink socket under the seccomp filter)
+	TCP        string   `json:"tcp"` // error code of a TCP connect to 127.0.0.1:9, or "connected"
+}
+
+func (p probeResult) onlyLoopback() bool {
+	for _, i := range p.Interfaces {
+		if i != "lo" {
+			return false
+		}
+	}
+	return true
+}
+
+const isolationProbe = `const r={ifs:null,tcp:''};try{r.ifs=Object.keys(require('os').networkInterfaces())}catch{}
+const s=require('net').connect({host:'127.0.0.1',port:9,timeout:3000});
+const done=(c)=>{if(r.tcp)return;r.tcp=c;s.destroy();process.stdout.write(JSON.stringify(r))};
+s.on('connect',()=>done('connected'));s.on('timeout',()=>done('timeout'));s.on('error',(e)=>done(e.code||'error'))`
+
+// probe runs `wv version --json` and the isolation probe under the sandbox's current settings.
+func (s *Sandbox) probe() (CompilerInfo, probeResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var info CompilerInfo
+	var pr probeResult
 	r, err := s.exec(ctx, nil, "", []string{s.cli, "version", "--json"})
 	if err != nil {
-		return info, "", err
+		return info, pr, err
 	}
 	if r.exitCode != 0 {
-		return info, "", fmt.Errorf("wv version exited %d: %s", r.exitCode, tail(r.stderr, 500))
+		return info, pr, fmt.Errorf("wv version exited %d: %s", r.exitCode, tail(r.stderr, 500))
 	}
 	var v struct {
 		CLI      string       `json:"cli"`
 		Compiler CompilerInfo `json:"compiler"`
 	}
 	if err := json.Unmarshal(r.stdout, &v); err != nil || v.Compiler.Version == "" {
-		return info, "", fmt.Errorf("wv version: unexpected output %q", tail(r.stdout, 200))
+		return info, pr, fmt.Errorf("wv version: unexpected output %q", tail(r.stdout, 200))
 	}
 	info = v.Compiler
 	info.CLI = v.CLI
-	r, err = s.exec(ctx, nil, "", []string{"-e", "process.stdout.write(Object.keys(require('os').networkInterfaces()).join(','))"})
+	r, err = s.exec(ctx, nil, "", []string{"-e", isolationProbe})
 	if err != nil {
-		return info, "", err
+		return info, pr, err
 	}
 	if r.exitCode != 0 {
-		return info, "", fmt.Errorf("interface probe exited %d: %s", r.exitCode, tail(r.stderr, 500))
+		return info, pr, fmt.Errorf("isolation probe exited %d: %s", r.exitCode, tail(r.stderr, 500))
 	}
-	return info, string(r.stdout), nil
+	if err := json.Unmarshal(r.stdout, &pr); err != nil {
+		return info, pr, fmt.Errorf("isolation probe: unexpected output %q", tail(r.stdout, 200))
+	}
+	return info, pr, nil
 }
 
 type execResult struct {
@@ -334,6 +455,11 @@ func (s *Sandbox) exec(ctx context.Context, stdin []byte, writeDir string, nodeA
 			` && ulimit -c 0 && ulimit -n 256 && exec "$0" "$@"`, s.node}
 	}
 	argv = append(argv, args...)
+	if s.seccomp {
+		// The shim installs the seccomp filter, then execs the limiter, which execs node (ADR-0832).
+		argv = append([]string{ShimArg, name}, argv...)
+		name = s.shim
+	}
 
 	runCtx, cancel := context.WithTimeout(ctx, s.cfg.WallTimeout)
 	defer cancel()
