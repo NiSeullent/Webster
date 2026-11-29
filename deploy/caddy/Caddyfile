@@ -50,5 +50,13 @@
 # Object storage endpoint for signed URLs (WEBSTER_S3_PUBLIC_URL). The Host header is preserved, so SigV4
 # signatures computed for this host validate at the gateway. Buckets are private: unsigned requests are refused.
 {$WEBSTER_MEDIA_ADDRESS::8081} {
+	# User uploads are data, never documents (ADR-0830): no MIME sniffing, and anything opened as a page is
+	# sandboxed with every capability off. <img>/<video>/@font-face loads are unaffected.
+	header {
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Referrer-Policy no-referrer
+		-Server
+	}
 	reverse_proxy s3:8333
 }
