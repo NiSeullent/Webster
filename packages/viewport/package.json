@@ -1,0 +1,51 @@
+{
+  "name": "@webster/viewport",
+  "version": "1.0.0",
+  "description": "Webster viewport: headless paging engine (viewport.md), scroll restoration, preload planner, signals, a11y model, and React DOM / React Native bindings",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./web": { "types": "./dist/web/index.d.ts", "import": "./dist/web/index.js" },
+    "./native": { "types": "./dist/native/index.d.ts", "import": "./dist/native/index.js" }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.native.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.native.json --noEmit",
+    "demo:build": "vite build --config demo/vite.config.ts",
+    "demo:dev": "vite --config demo/vite.config.ts",
+    "e2e": "vite build --config demo/vite.config.ts && playwright test --config e2e/playwright.config.ts --trace off"
+  },
+  "dependencies": {
+    "@webster/wir": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-native": ">=0.76.0"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "react-native": { "optional": true }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "@vitejs/plugin-react": "5.2.0",
+    "@webster/design": "workspace:*",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "react-native": "0.81.6",
+    "react-test-renderer": "19.1.10",
+    "typescript": "^5.8.0",
+    "vite": "7.3.8",
+    "vitest": "^3.2.0"
+  }
+}

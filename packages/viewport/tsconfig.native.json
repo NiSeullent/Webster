@@ -1,0 +1,12 @@
+{
+  "//": "React Native binding + the platform-neutral core it imports, compiled WITHOUT the DOM lib: proves the engine uses no DOM APIs and avoids react-native/DOM global conflicts.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "jsx": "react-jsx",
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/native", "src/index.ts"]
+}
