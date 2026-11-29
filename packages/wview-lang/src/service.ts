@@ -344,21 +344,6 @@ export function getCompletions(a: Analysis, file: string, offset: number): Compl
     for (const n of AMBIENT_NAMES) push({ label: n, kind: 'value', detail: `$${n}` });
     return out;
   }
-  // member access on a value
-  mt = /([A-Za-z_][A-Za-z0-9_]*)\??\.([A-Za-z0-9_]*)$/.exec(lineBefore);
-  if (mt && !/\$[A-Za-z]+\.?[A-Za-z0-9_]*\.$/.test(lineBefore)) {
-    const scope = innermostScope(a, file, offset);
-    const v = scope?.names.find((n) => n.name === mt![1]);
-    if (v) {
-      const fields = /\{ (.*) \}/.exec(v.detail)?.[1];
-      if (fields) for (const f of fields.split(', ')) push({ label: f.split(':')[0]!, kind: 'property', detail: f });
-    }
-    // record types declared in the project
-    if (!out.length) {
-      for (const s of a.index.symbols) if (s.kind === 'type' && s.name === mt[1]) push({ label: s.name, kind: 'type' });
-    }
-    return out;
-  }
   // navigate / invoke / toast tone / share
   if (/\bnavigate\s+[A-Za-z0-9_]*$/.test(lineBefore)) {
     for (const p of a.wir?.pages ?? []) push({ label: p.id, kind: 'page', detail: p.title });
@@ -378,6 +363,21 @@ export function getCompletions(a: Analysis, file: string, offset: number): Compl
   }
   if (/\bshare\s+[A-Za-z]*$/.test(lineBefore)) {
     for (const t of ['site', 'page', 'story', 'url']) push({ label: t, kind: 'keyword' });
+    return out;
+  }
+  // member access on a value
+  mt = /([A-Za-z_][A-Za-z0-9_]*)\??\.([A-Za-z0-9_]*)$/.exec(lineBefore);
+  if (mt && !/\$[A-Za-z]+\.?[A-Za-z0-9_]*\.$/.test(lineBefore)) {
+    const scope = innermostScope(a, file, offset);
+    const v = scope?.names.find((n) => n.name === mt![1]);
+    if (v) {
+      const fields = /\{ (.*) \}/.exec(v.detail)?.[1];
+      if (fields) for (const f of fields.split(', ')) push({ label: f.split(':')[0]!, kind: 'property', detail: f });
+    }
+    // record types declared in the project
+    if (!out.length) {
+      for (const s of a.index.symbols) if (s.kind === 'type' && s.name === mt[1]) push({ label: s.name, kind: 'type' });
+    }
     return out;
   }
   const scope = innermostScope(a, file, offset);

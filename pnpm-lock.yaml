@@ -42,6 +42,9 @@ importers:
 
   packages/conformance:
     dependencies:
+      '@webster/components':
+        specifier: workspace:*
+        version: link:../components
       '@webster/wir':
         specifier: workspace:*
         version: link:../wir

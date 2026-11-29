@@ -201,6 +201,8 @@ export class Scope {
     readonly parent: Scope | undefined,
     readonly kind: 'module' | 'site' | 'page' | 'component' | 'template' | 'local' | 'action',
     readonly fallback?: (name: string) => ValueSym | undefined,
+    /** Names served by `fallback` (for completion). */
+    readonly enumerate?: () => ValueSym[],
   ) {}
 
   lookup(name: string): ValueSym | undefined {
@@ -231,6 +233,12 @@ export class Scope {
       for (const [n, v] of s.vars) {
         if (!seen.has(n)) {
           seen.add(n);
+          out.push(v);
+        }
+      }
+      for (const v of s.enumerate?.() ?? []) {
+        if (!seen.has(v.info.name)) {
+          seen.add(v.info.name);
           out.push(v);
         }
       }

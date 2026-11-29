@@ -22,6 +22,7 @@
     "update": "UPDATE_CONFORMANCE=1 vitest run test/conformance.test.ts"
   },
   "dependencies": {
+    "@webster/components": "workspace:*",
     "@webster/wir": "workspace:*",
     "@webster/wview-lang": "workspace:*"
   },

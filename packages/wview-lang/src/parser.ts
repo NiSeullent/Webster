@@ -271,9 +271,9 @@ export class Parser {
       const n = this.item(item);
       first = false;
       if (n) items.push(n);
-      else {
+      if (!n || this.i === before) {
         this.skip(true);
-        if (this.i === before) this.next();
+        if (this.i === before && !this.atP(close)) this.next();
       }
       lastWasSep = false;
       if (this.atP(',')) {

@@ -33,8 +33,12 @@ function withComments(n: A.NodeBase, d: Doc): Doc {
   if (lead.length && n.blankAfterLeading) parts.push(hardline);
   parts.push(d);
   for (const c of n.trailing ?? []) {
-    parts.push(lineSuffix(['  ', commentDoc(c)]));
-    if (c.kind === 'line') parts.push(breakParent);
+    if (c.kind === 'block' && !/[\r\n]/.test(c.text)) {
+      // single-line block comments stay inline, directly after the item (before any separator)
+      parts.push(' ', commentDoc(c));
+      continue;
+    }
+    parts.push(lineSuffix(['  ', commentDoc(c)]), breakParent);
   }
   return parts;
 }

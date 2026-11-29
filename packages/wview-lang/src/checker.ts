@@ -674,11 +674,16 @@ export class Checker {
   private moduleScope(m: Module): Scope {
     const ms = this.modScopes.get(m)!;
     if (ms.scope) return ms.scope;
-    ms.scope = new Scope(undefined, 'module', (name) => {
-      const cs = this.lookupConst(ms, name);
-      if (!cs) return undefined;
-      return cs.vsym;
-    });
+    ms.scope = new Scope(
+      undefined,
+      'module',
+      (name) => {
+        const cs = this.lookupConst(ms, name);
+        if (!cs) return undefined;
+        return cs.vsym;
+      },
+      () => [...[...ms.consts.values()].map((c) => c.vsym), ...[...ms.importedConsts.entries()].map(([local, i]) => ({ ...i.sym.vsym, info: { ...i.sym.vsym.info, name: local } }))],
+    );
     return ms.scope;
   }
 
@@ -1859,7 +1864,15 @@ export class Checker {
     const spec = getComponent(name);
     this.feature(name, c, e.name.span);
     if (e.args) {
-      const end = e.args.length ? e.args[e.args.length - 1]!.span.end + 1 : e.name.span.end + 2;
+      // the argument list ends at the closing `)` after the last argument
+      let end = e.args.length ? e.args[e.args.length - 1]!.span.end : e.name.span.end + 1;
+      const src = c.mod.source;
+      while (end < src.length && src[end] !== ')' && src[end] !== '{' && src[end] !== '\n') end++;
+      if (src[end] === '\n') {
+        const close = src.indexOf(')', end);
+        if (close >= 0) end = close;
+      }
+      end++;
       const present = e.args.map((a) => (a.kind === 'OnArg' ? `on ${a.event.name}` : a.kind === 'PosArg' ? '' : a.key.name)).filter(Boolean);
       this.index.args.push({ file, span: { start: e.name.span.end, end: Math.max(end, e.name.span.end + 1) }, component: name, user: !spec, present } as ArgContext);
     }
