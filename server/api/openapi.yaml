@@ -2078,6 +2078,48 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/revalidate:
+    post:
+      operationId: revalidateAiSuggestion
+      summary: Re-validate a stale suggestion against the current working copy
+      tags:
+      - studio
+      x-rate-limit-class: compile
+      description: |-
+        For a `ready` suggestion whose base no longer matches the working copy (decideAiSuggestion answered 409 `stale`): the suggestion's change (its base → its result) is merged line by line onto `files` (the client's current working copy; default the stored one), and the merged project goes through the same server validation as a new suggestion (output → parse → types → security → viewport → sandboxed compile). No provider call and no quota. Returns 201 with a NEW suggestion (`revalidated_from` = this one, base hashes = the current files; `ready` or `rejected`); this one becomes `discarded`. 409 `conflict` (details `paths`) when the user's edits overlap the AI's change — regenerate instead. It never writes project files. Module `ai` (ADR-0870).
+
+        Rate-limit class: `compile`.
+      parameters:
+      - $ref: '#/components/parameters/siteId'
+      - $ref: '#/components/parameters/suggestionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiRevalidate'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiSuggestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/decision:
     post:
       operationId: decideAiSuggestion
@@ -2086,7 +2128,7 @@ paths:
       - studio
       x-rate-limit-class: studio
       description: |-
-        Records that the user applied (clicked Apply) or discarded a `ready` suggestion; audited. The server does not change project files: the client applies the reviewed patch to its editor and saves it like any other edit. 409 `conflict` unless the suggestion is `ready`.
+        Records that the user applied (clicked Apply) or discarded a `ready` suggestion; audited. The server does not change project files: the client applies the reviewed patch to its editor and saves it like any other edit. 409 `conflict` unless the suggestion is `ready`. For `applied`, the working copy (`current_files`, default the stored one) must still match the suggestion's per-file `base_hash`: otherwise 409 `stale` (details `paths`) and nothing is recorded — re-validate (`revalidateAiSuggestion`) or regenerate (ADR-0870).
 
         Rate-limit class: `studio`.
       parameters:
@@ -8206,6 +8248,7 @@ components:
       - handle_taken
       - email_taken
       - revision_conflict
+      - stale
       - idempotency_conflict
       - confirmation_required
       - compile_failed
@@ -15840,10 +15883,16 @@ components:
           - added
           - modified
           - deleted
+        base_hash:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256Hex'
+          - type: 'null'
+          description: SHA-256 (hex, of the UTF-8 content) of this file in the working copy the change was computed against; null when the file did not exist there (or for suggestions stored before base hashes existed). Applying over a working copy whose file hash differs is stale (A5.7).
       required:
       - path
       - content
       - change
+      - base_hash
       additionalProperties: false
     AiAttempt:
       type: object
@@ -15925,6 +15974,11 @@ components:
           - integer
           - 'null'
           format: int64
+        revalidated_from:
+          anyOf:
+          - $ref: '#/components/schemas/AiSuggestionId'
+          - type: 'null'
+          description: Set on a suggestion produced by `revalidateAiSuggestion` to the stale suggestion whose change was merged onto the newer working copy and validated again (no provider call, no quota).
         created_at:
           $ref: '#/components/schemas/Timestamp'
         decided_at:
@@ -15944,6 +15998,7 @@ components:
       - diagnostics
       - attempts
       - base_revision
+      - revalidated_from
       - created_at
       - decided_at
       additionalProperties: false
@@ -15970,6 +16025,38 @@ components:
           enum:
           - applied
           - discarded
+        current_files:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AiFileHash'
+          description: For `applied`, the hashes of the suggestion's changed paths in the client's working copy right now (unsaved edits included); a path that is not listed counts as absent. Omitted = the stored working copy is compared. Any hash that differs from the suggestion's `base_hash` → 409 `stale`, nothing recorded.
       required:
       - decision
+      additionalProperties: false
+    AiFileHash:
+      type: object
+      properties:
+        path:
+          type: string
+          maxLength: 200
+          pattern: ^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,8}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\.(wview|wcomp|wdesign|wtemplate)$
+        hash:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256Hex'
+          - type: 'null'
+          description: SHA-256 (hex) of the UTF-8 content; null = the file does not exist.
+      required:
+      - path
+      - hash
+      additionalProperties: false
+    AiRevalidate:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiFileInput'
+          maxItems: 200
+          description: The client's current working copy (unsaved edits included). Omitted = the stored working copy.
       additionalProperties: false

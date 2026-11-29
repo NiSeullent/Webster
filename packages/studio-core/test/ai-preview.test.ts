@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRuntime, type WebsterRuntime } from '@webster/runtime';
-import type { PlatformHost, RenderNode } from '@webster/wir';
+import { sha256Hex, utf8Encode, type PlatformHost, type RenderNode } from '@webster/wir';
 import { parse } from '@webster/wview-lang';
 import {
   LanguageClient,
@@ -8,6 +8,7 @@ import {
   applySuggestion,
   buildFromTemplate,
   compilePreview,
+  currentFileHashes,
   diffFiles,
   diffLines,
   hunks,
@@ -16,6 +17,7 @@ import {
   resolveRenderKey,
   reviewSuggestion,
   spanLocation,
+  staleFiles,
   type AiSuggestionLike,
 } from '../src/index.js';
 
@@ -47,6 +49,36 @@ describe('AI patch application', () => {
     s.undo();
     expect(s.file('main.wview')!.source).toBe(SRC);
     expect(s.file('parts.wcomp')).toBeUndefined();
+  });
+
+  it('is stale over a working copy that changed since the suggestion was made, and does not overwrite it (A5.7)', () => {
+    const s = new Studio();
+    s.load([{ path: 'main.wview', content: SRC, revision: 3 }]);
+    const next = SRC.replace('page contact "Contact" {', 'page products "Products" {\n  Section {\n    Heading(level: 2) { "Products" }\n  }\n}\n\npage contact "Contact" {');
+    const sug = suggestion([
+      { path: 'main.wview', content: next, change: 'modified', base_hash: sha256Hex(utf8Encode(SRC)) },
+      { path: 'parts.wcomp', content: 'webster 1.0\n', change: 'added', base_hash: null },
+    ]);
+    expect(staleFiles(s, sug)).toEqual([]);
+    expect(currentFileHashes(s, sug)).toEqual([
+      { path: 'main.wview', hash: sha256Hex(utf8Encode(SRC)) },
+      { path: 'parts.wcomp', hash: null },
+    ]);
+    // the user edits the headline after the suggestion was made
+    const edited = SRC.replace('page contact "Contact" {', 'page contact "Contact us" {');
+    s.applyPatch([{ path: 'main.wview', content: edited }], 'edit', 'code');
+    const undoDepth = s.history().undo.length;
+    expect(staleFiles(s, sug)).toEqual(['main.wview']);
+    const r = applySuggestion(s, sug);
+    expect(r).toEqual({ ok: false, reason: 'stale', paths: ['main.wview'] });
+    expect(s.file('main.wview')!.source).toBe(edited);
+    expect(s.file('parts.wcomp')).toBeUndefined();
+    expect(s.history().undo.length).toBe(undoDepth);
+    // an added file that now exists is stale too
+    s.createFile('parts.wcomp', 'webster 1.0\n// mine\n');
+    expect(staleFiles(s, sug)).toEqual(['main.wview', 'parts.wcomp']);
+    // suggestions without base hashes (stored before A5.7) are not checked
+    expect(applySuggestion(s, suggestion([{ path: 'main.wview', content: next, change: 'modified' }]))).toEqual({ ok: true });
   });
 
   it('refuses rejected suggestions and invalid paths', () => {

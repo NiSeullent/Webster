@@ -99,6 +99,7 @@ func (m *Module) Routes(r *httpx.Router) {
 	r.Handle("listAiSuggestions", m.list)
 	r.Handle("getAiSuggestion", m.getOne)
 	r.Handle("decideAiSuggestion", m.decide)
+	r.Handle("revalidateAiSuggestion", m.revalidate, httpx.WithBodyLimit(8<<20))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -147,14 +148,59 @@ func (m *Module) getStatus(w http.ResponseWriter, r *http.Request) {
 		"label": m.provider.Label(), "max_attempts": m.maxAttempts, "quota": q})
 }
 
+type fileIn struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+}
+
 type createIn struct {
-	Prompt string `json:"prompt"`
-	Files  []struct {
-		Path    string `json:"path"`
-		Content string `json:"content"`
-	} `json:"files"`
-	FocusPage    string `json:"focus_page"`
-	BaseRevision *int64 `json:"base_revision"`
+	Prompt       string   `json:"prompt"`
+	Files        []fileIn `json:"files"`
+	FocusPage    string   `json:"focus_page"`
+	BaseRevision *int64   `json:"base_revision"`
+}
+
+// projectFiles is the working copy a request is about: the client's files (unsaved edits included) or, when the
+// request has none, the stored working copy.
+func projectFiles(in []fileIn, work compile.SourceSet) (map[string]string, error) {
+	out := map[string]string{}
+	if in == nil {
+		for _, f := range work.Files {
+			out[f.Path] = f.Content
+		}
+		return out, nil
+	}
+	total := 0
+	for i, f := range in {
+		if !sites.ValidFilePath(f.Path) {
+			return nil, httpx.ErrInvalidField(fmt.Sprintf("/files/%d/path", i), "pattern", "Invalid project file path.")
+		}
+		if _, dup := out[f.Path]; dup {
+			return nil, httpx.ErrInvalidField(fmt.Sprintf("/files/%d/path", i), "unique", "Duplicate file path.")
+		}
+		out[f.Path] = f.Content
+		total += len(f.Content)
+	}
+	if total > maxProjectBytes {
+		return nil, httpx.NewError(http.StatusRequestEntityTooLarge, "payload_too_large", "A project is limited to 5 MiB of sources.")
+	}
+	return out, nil
+}
+
+// stampBase records, for every changed path, its hash and content in the working copy the change was computed
+// against (ADR-0870): clients compare the hashes before Apply; revalidation merges from the content.
+func stampBase(s *Suggestion, base map[string]string) {
+	s.baseFiles = make([]baseFile, 0, len(s.Files))
+	for i := range s.Files {
+		f := &s.Files[i]
+		bf := baseFile{Path: f.Path}
+		f.BaseHash = nil
+		if c, ok := base[f.Path]; ok {
+			h, cc := hashContent(c), c
+			f.BaseHash, bf.Hash, bf.Content = &h, &h, &cc
+		}
+		s.baseFiles = append(s.baseFiles, bf)
+	}
 }
 
 func decodeLarge(r *http.Request, v any) error {
@@ -203,29 +249,10 @@ func (m *Module) create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	base := map[string]string{}
-	if in.Files != nil {
-		total := 0
-		for i, f := range in.Files {
-			if !sites.ValidFilePath(f.Path) {
-				httpx.WriteError(w, r, httpx.ErrInvalidField(fmt.Sprintf("/files/%d/path", i), "pattern", "Invalid project file path."))
-				return
-			}
-			if _, dup := base[f.Path]; dup {
-				httpx.WriteError(w, r, httpx.ErrInvalidField(fmt.Sprintf("/files/%d/path", i), "unique", "Duplicate file path."))
-				return
-			}
-			base[f.Path] = f.Content
-			total += len(f.Content)
-		}
-		if total > maxProjectBytes {
-			httpx.WriteError(w, r, httpx.NewError(http.StatusRequestEntityTooLarge, "payload_too_large", "A project is limited to 5 MiB of sources."))
-			return
-		}
-	} else {
-		for _, f := range work.Files {
-			base[f.Path] = f.Content
-		}
+	base, err := projectFiles(in.Files, work)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
 	}
 
 	gctx, cancel := context.WithTimeout(ctx, m.timeout)
@@ -246,6 +273,7 @@ func (m *Module) create(w http.ResponseWriter, r *http.Request) {
 	s.userID = v.UserID
 	s.Prompt = in.Prompt
 	s.BaseRevision = in.BaseRevision
+	stampBase(&s, base)
 	s.CreatedAt = m.now()
 	err = m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if err := m.insert(ctx, tx, s); err != nil {
@@ -427,11 +455,36 @@ func (m *Module) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Decision string `json:"decision"`
+		Decision     string `json:"decision"`
+		CurrentFiles []struct {
+			Path string  `json:"path"`
+			Hash *string `json:"hash"`
+		} `json:"current_files"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		httpx.WriteError(w, r, err)
 		return
+	}
+	// The working copy the user applies onto: the client's hashes, or the stored working copy.
+	var current map[string]string
+	if in.Decision == "applied" {
+		current = map[string]string{}
+		if in.CurrentFiles != nil {
+			for _, f := range in.CurrentFiles {
+				if f.Hash != nil {
+					current[f.Path] = *f.Hash
+				}
+			}
+		} else {
+			work, _, err := m.work.WorkingCopy(ctx, site.ID)
+			if err != nil {
+				httpx.WriteError(w, r, err)
+				return
+			}
+			for _, f := range work.Files {
+				current[f.Path] = hashContent(f.Content)
+			}
+		}
 	}
 	var out Suggestion
 	err = m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
@@ -444,6 +497,13 @@ func (m *Module) decide(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.Status != "ready" {
 			return httpx.ErrConflict("This suggestion was already " + s.Status + ".")
+		}
+		if current != nil {
+			if stale := staleFiles(s, current); len(stale) > 0 {
+				e := httpx.NewError(http.StatusConflict, "stale", "The project changed since this suggestion was made. Re-validate it on the current version or regenerate it.")
+				e.Details = map[string]any{"paths": stale}
+				return e
+			}
 		}
 		now := m.now()
 		if _, err := tx.Exec(ctx, `UPDATE ai_suggestions SET status = $2, decided_at = $3 WHERE id = $1`, s.ID, in.Decision, now); err != nil {
@@ -463,6 +523,172 @@ func (m *Module) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, out)
+}
+
+// staleFiles lists the changed paths whose current hash differs from the suggestion's base hash (absent ⇔ nil).
+// Rows stored before base hashes existed (a modified/deleted file without base_hash) cannot be checked.
+func staleFiles(s Suggestion, current map[string]string) []string {
+	var out []string
+	for _, f := range s.Files {
+		if f.BaseHash == nil && f.Change != "added" {
+			continue
+		}
+		got, ok := current[f.Path]
+		if (f.BaseHash == nil && ok) || (f.BaseHash != nil && (!ok || got != *f.BaseHash)) {
+			out = append(out, f.Path)
+		}
+	}
+	return out
+}
+
+// revalidate merges a stale suggestion's change (base → result) onto the current working copy and validates the
+// merged project again (no provider call, no quota). The stale suggestion is discarded; the result is a new one.
+func (m *Module) revalidate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := httpx.ViewerFrom(r)
+	site, err := m.ownSite(ctx, v, httpx.PathParam(r, "siteId"))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var in struct {
+		Files []fileIn `json:"files"`
+	}
+	if err := decodeLarge(r, &in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	work, _, err := m.work.WorkingCopy(ctx, site.ID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	current, err := projectFiles(in.Files, work)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	old, err := m.get(ctx, m.d.DB.Pool, site.ID, httpx.PathParam(r, "suggestionId"), false)
+	if db.IsNoRows(err) {
+		httpx.WriteError(w, r, httpx.ErrNotFound())
+		return
+	}
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if old.Status != "ready" {
+		httpx.WriteError(w, r, httpx.ErrConflict("This suggestion was already "+old.Status+"."))
+		return
+	}
+	if len(old.baseFiles) == 0 && len(old.Files) > 0 {
+		httpx.WriteError(w, r, httpx.ErrConflict("This suggestion was made before re-validation existed. Regenerate it."))
+		return
+	}
+	res, conflicts := rebase(old, current)
+	if len(conflicts) > 0 {
+		e := httpx.ErrConflict("Your edits overlap the AI's change. Regenerate the suggestion on the current version.")
+		e.Details = map[string]any{"paths": conflicts}
+		httpx.WriteError(w, r, e)
+		return
+	}
+	gctx, cancel := context.WithTimeout(ctx, m.timeout)
+	defer cancel()
+	var baseline []Diagnostic
+	if cr, err := m.checker.Check(gctx, current, work.Assets); err == nil {
+		baseline = cr.Diagnostics
+	} else if gctx.Err() != nil {
+		httpx.WriteError(w, r, gctx.Err())
+		return
+	}
+	val, err := Validate(gctx, m.checker, current, baseline, res, work.Assets)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	n := Suggestion{ID: ids.New(IDPrefix), SiteID: site.ID, userID: v.UserID, Status: "rejected", Prompt: old.Prompt,
+		Provider: old.Provider, Model: old.Model, IsLLM: old.IsLLM, Files: []SuggestionFile{}, Diagnostics: val.Diagnostics,
+		RevalidatedFrom: &old.ID, CreatedAt: m.now()}
+	att := Attempt{Number: 1, OK: val.OK, Stage: val.Stage, Codes: codesOf(val.Diagnostics)}
+	if val.OK {
+		n.Status, n.Files, n.Summary = "ready", val.Files, old.Summary
+		sort.Slice(n.Files, func(i, j int) bool { return n.Files[i].Path < n.Files[j].Path })
+	} else {
+		att.ErrorCount = len(val.Diagnostics)
+		n.Summary = clip(fmt.Sprintf("On the current version the change fails the %s check.", val.Stage), 500)
+	}
+	n.Attempts = []Attempt{att}
+	if n.Diagnostics == nil {
+		n.Diagnostics = []Diagnostic{}
+	}
+	stampBase(&n, current)
+	err = m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
+		cur, err := m.get(ctx, tx, site.ID, old.ID, true)
+		if err != nil {
+			return err
+		}
+		if cur.Status != "ready" {
+			return httpx.ErrConflict("This suggestion was already " + cur.Status + ".")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE ai_suggestions SET status = 'discarded', decided_at = $2 WHERE id = $1`, old.ID, n.CreatedAt); err != nil {
+			return err
+		}
+		if err := m.insert(ctx, tx, n); err != nil {
+			return err
+		}
+		return m.d.Audit.Record(ctx, tx, audit.Entry{ActorID: v.UserID, Action: "ai.revalidate", TargetType: "site", TargetID: site.ID,
+			Metadata: map[string]any{"suggestion_id": n.ID, "from": old.ID, "status": n.Status, "files": len(n.Files)}})
+	})
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusCreated, n)
+}
+
+// rebase turns a suggestion's change into a change of current: every changed path is three-way merged (the
+// suggestion's base → its result, onto the current content). Paths where the user's edits overlap are conflicts.
+func rebase(s Suggestion, current map[string]string) (GenerateResult, []string) {
+	bases := map[string]baseFile{}
+	for _, b := range s.baseFiles {
+		bases[b.Path] = b
+	}
+	res := GenerateResult{Summary: s.Summary, Files: map[string]*string{}}
+	var conflicts []string
+	for _, f := range s.Files {
+		b := bases[f.Path]
+		cur, exists := current[f.Path]
+		switch {
+		case f.Content == nil: // the AI deletes the file
+			if !exists {
+				continue
+			}
+			if b.Content == nil || cur != *b.Content {
+				conflicts = append(conflicts, f.Path)
+				continue
+			}
+			res.Files[f.Path] = nil
+		case b.Content == nil: // the AI adds the file
+			if exists && cur != *f.Content {
+				conflicts = append(conflicts, f.Path)
+				continue
+			}
+			c := *f.Content
+			res.Files[f.Path] = &c
+		default:
+			if !exists {
+				conflicts = append(conflicts, f.Path)
+				continue
+			}
+			merged, ok := merge3(*b.Content, cur, *f.Content)
+			if !ok {
+				conflicts = append(conflicts, f.Path)
+				continue
+			}
+			res.Files[f.Path] = &merged
+		}
+	}
+	return res, conflicts
 }
 
 // export writes the user's AI Mode history into the data export (prompts are personal data).
