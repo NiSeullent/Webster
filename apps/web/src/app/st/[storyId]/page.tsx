@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EmptyState } from '@/ui';
 import { shareMetadata } from '@/lib/og';
@@ -18,6 +19,14 @@ export default async function StoryPage({ params }: { params: Params }) {
   const { storyId } = await params;
   const story = await loadStory(storyId);
   if (story.status === 'not_found') notFound();
+  if (story.status === 'sign_in') {
+    return (
+      <PublicChrome>
+        <EmptyState icon="lock" title="Sign in to view this story" description="This story is only shown to signed-in viewers."
+          action={<Link href={`/login?next=${encodeURIComponent(`/st/${storyId}`)}`}>Sign in</Link>} />
+      </PublicChrome>
+    );
+  }
   if (story.status === 'unavailable') {
     return (
       <PublicChrome>

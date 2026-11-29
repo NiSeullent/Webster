@@ -223,6 +223,11 @@ func (m *Module) onEvent(ctx context.Context, ev bus.Event) error {
 			err = m.reindexUser(ctx, in.TargetID)
 		case "story":
 			err = m.reindexStory(ctx, in.TargetID)
+		default:
+			// Module-provided documents (business, product, service, …): Document applies the flags (ADR-0822).
+			if m.source(in.TargetType) != nil {
+				err = m.reindex(ctx, in.TargetType, in.TargetID)
+			}
 		}
 	}
 	if err != nil {
@@ -355,6 +360,7 @@ func (m *Module) reindexStory(ctx context.Context, id string) error {
 	}
 	ref := s.Ref()
 	ref.StoryExpired = st.Expired(m.d.Clock.Now())
+	ref.StoryID = st.ID
 	ok := st.DeletedAt == nil
 	if ok {
 		if ok, err = m.siteListable(ctx, ref); err != nil {

@@ -65,7 +65,8 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Reader](d.Registry, "stories", m)
 	kernel.Provide[users.StoryLookup](d.Registry, "stories", m)
 	kernel.Provide[feed.RingSource](d.Registry, "stories", m)
-	kernel.Provide[share.StorySource](d.Registry, "stories", m) // share.go
+	kernel.Provide[share.StorySource](d.Registry, "stories", m)  // share.go
+	kernel.Provide[policy.StorySource](d.Registry, "stories", m) // share.go (ADR-0822)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "stories", F: m.exportUser})
 	return m, nil
 }
@@ -223,6 +224,7 @@ func (m *Module) visible(ctx context.Context, v types.Viewer, list []Story, surf
 			}
 			ref := site.Ref()
 			ref.StoryExpired = s.Expired(now)
+			ref.StoryID = s.ID
 			d, err := m.d.Policy.CanViewSite(ctx, v, ref)
 			if err != nil {
 				return nil, nil, err
@@ -238,6 +240,7 @@ func (m *Module) visible(ctx context.Context, v types.Viewer, list []Story, surf
 		if site, ok := rows[s.SiteID]; ok && s.DeletedAt == nil {
 			ref := site.Ref()
 			ref.StoryExpired = s.Expired(now)
+			ref.StoryID = s.ID
 			refs = append(refs, ref)
 		}
 	}
@@ -651,6 +654,7 @@ func (m *Module) viewable(ctx context.Context, v types.Viewer, id string) (Story
 		return s, err
 	}
 	ref := site.Ref()
+	ref.StoryID = s.ID
 	if s.ExpiredAt != nil {
 		ref.StoryExpired = true
 	}

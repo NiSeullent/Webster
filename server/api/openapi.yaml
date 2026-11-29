@@ -2142,6 +2142,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicSite'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2177,6 +2179,8 @@ paths:
           headers:
             Location:
               $ref: '#/components/headers/Location'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2200,6 +2204,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SitePageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2241,6 +2247,8 @@ paths:
                 $ref: '#/components/schemas/SiteResolution'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2437,6 +2445,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Story'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':

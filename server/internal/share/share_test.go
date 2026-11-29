@@ -115,12 +115,12 @@ func TestPublicSiteAndBundle(t *testing.T) {
 		t.Fatalf("pages: %v", items)
 	}
 
-	// Bundle: verified bytes, immutable public caching, ETag/304.
+	// Bundle: verified bytes, bounded public caching (ADR-0821 §3; it was a year-long `immutable` before), ETag/304.
 	r := env.Client().Get(bundlePath(pub.SiteID, pub.BuildID)).Expect(http.StatusOK)
 	if r.Header.Get("Content-Type") != "application/vnd.webster.wvb" {
 		t.Fatalf("content type %q", r.Header.Get("Content-Type"))
 	}
-	if r.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" {
+	if r.Header.Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("cache-control %q", r.Header.Get("Cache-Control"))
 	}
 	if len(r.Body) < 100 {
@@ -402,10 +402,11 @@ func TestShareLinks(t *testing.T) {
 	}
 	// Profile target.
 	viewer.Post("/v1/share/links", map[string]any{"target_type": "profile", "target_id": owner.ID}).Expect(http.StatusCreated)
-	// Validation: mismatched prefix, unknown type, not visible, unsupported type.
+	// Validation: mismatched prefix, unknown type, not visible. Collections are a registered target since A10/S1
+	// (engage, ADR-0822): an unknown collection is refused like an unknown site.
 	owner.Post("/v1/share/links", map[string]any{"target_type": "site", "target_id": pageID}).ExpectError(http.StatusBadRequest, "validation_failed")
 	owner.Post("/v1/share/links", map[string]any{"target_type": "nope", "target_id": pub.SiteID}).ExpectError(http.StatusBadRequest, "validation_failed")
-	owner.Post("/v1/share/links", map[string]any{"target_type": "collection", "target_id": "col_01J9Z8Q4X3K7M2N5P6R8S9T0VW"}).ExpectError(http.StatusBadRequest, "validation_failed")
+	owner.Post("/v1/share/links", map[string]any{"target_type": "collection", "target_id": "col_01J9Z8Q4X3K7M2N5P6R8S9T0VW"}).ExpectError(http.StatusForbidden, "forbidden")
 	owner.Post("/v1/share/links", map[string]any{"target_type": "site", "target_id": "sit_01J9Z8Q4X3K7M2N5P6R8S9T0VW"}).ExpectError(http.StatusForbidden, "forbidden")
 
 	env.RelayOnce()

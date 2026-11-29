@@ -39,6 +39,16 @@ type Policy interface {
 	CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (Decision, error)
 	CanViewCollection(ctx context.Context, v types.Viewer, c CollectionRef) (Decision, error)
 
+	// CanViewContent is the moderation gate (P-3.1 "flags") of content types that have no Can* of their own
+	// (guestbook entries, messages, …): `removed`/`hidden` ⇒ not found for everyone but the content's owner.
+	CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error)
+	// HiddenContent is the batch form: the ids (of targetType, keyed id → owner) the viewer must not see.
+	HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error)
+	// UnlistedContent is the listing form of HiddenContent for content without a SiteRef (products, services,
+	// businesses, listings): HiddenContent plus, on Feed and Explore, `limited_reach` for everyone (D-5.6, as
+	// listable does for sites).
+	UnlistedContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string, surface Surface) (map[string]bool, error)
+
 	CanTransact(ctx context.Context, v types.Viewer, sellerID string) (Decision, error)
 	CanAdmin(ctx context.Context, v types.Viewer, role string) (Decision, error)
 
@@ -54,6 +64,7 @@ type Engine struct {
 	privacy       PrivacySource
 	flags         FlagSource
 	messageAssets MessageAssetSource
+	stories       StorySource
 	now           func() time.Time
 }
 
@@ -86,6 +97,15 @@ func (e *Engine) SetMessageAssetSource(s MessageAssetSource) {
 	e.mu.Unlock()
 }
 
+// SetStorySource installs the stories module's site → story resolution (ADR-0822).
+func (e *Engine) SetStorySource(s StorySource) { e.mu.Lock(); e.stories = s; e.mu.Unlock() }
+
+func (e *Engine) storySrc() StorySource {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.stories
+}
+
 func (e *Engine) src() (RelationSource, UserStateSource, PrivacySource, FlagSource, MessageAssetSource) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
@@ -104,12 +124,13 @@ type reqCache struct {
 	status  map[string]string
 	privacy map[string]PrivacySettings
 	flags   map[[2]string]FlagSet
+	stories map[string]*StoryState // site id → story (nil: the site has no story)
 }
 
 // WithRequestCache enables memoisation of relation/status/privacy/flag lookups for the lifetime of ctx.
 func WithRequestCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, cacheKey{}, &reqCache{rel: map[[2]string]Relation{}, status: map[string]string{},
-		privacy: map[string]PrivacySettings{}, flags: map[[2]string]FlagSet{}})
+		privacy: map[string]PrivacySettings{}, flags: map[[2]string]FlagSet{}, stories: map[string]*StoryState{}})
 }
 
 func cacheOf(ctx context.Context) *reqCache {
@@ -308,7 +329,37 @@ func (e *Engine) flagsMany(ctx context.Context, targetType string, ids []string)
 		return map[string]FlagSet{}, nil
 	}
 	if b, ok := fs.(FlagsBatchSource); ok {
-		return b.FlagsForMany(ctx, targetType, uniq(ids))
+		c := cacheOf(ctx)
+		out := map[string]FlagSet{}
+		var need []string
+		for _, id := range uniq(ids) {
+			if c != nil {
+				c.mu.Lock()
+				f, ok := c.flags[[2]string{targetType, id}]
+				c.mu.Unlock()
+				if ok {
+					out[id] = f
+					continue
+				}
+			}
+			need = append(need, id)
+		}
+		if len(need) == 0 {
+			return out, nil
+		}
+		m, err := b.FlagsForMany(ctx, targetType, need)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range need {
+			out[id] = m[id]
+			if c != nil { // absent ids are cached as "no flags" too: later single lookups in the request are free
+				c.mu.Lock()
+				c.flags[[2]string{targetType, id}] = m[id]
+				c.mu.Unlock()
+			}
+		}
+		return out, nil
 	}
 	out := map[string]FlagSet{}
 	for _, id := range uniq(ids) {
@@ -319,6 +370,126 @@ func (e *Engine) flagsMany(ctx context.Context, targetType string, ids []string)
 		out[id] = f
 	}
 	return out, nil
+}
+
+// storiesFor resolves story-kind sites to their story (request-cached, absent = no story).
+func (e *Engine) storiesFor(ctx context.Context, siteIDs []string) (map[string]StoryState, error) {
+	out := map[string]StoryState{}
+	src := e.storySrc()
+	if src == nil || len(siteIDs) == 0 {
+		return out, nil
+	}
+	c := cacheOf(ctx)
+	var need []string
+	for _, id := range uniq(siteIDs) {
+		if c != nil {
+			c.mu.Lock()
+			st, ok := c.stories[id]
+			c.mu.Unlock()
+			if ok {
+				if st != nil {
+					out[id] = *st
+				}
+				continue
+			}
+		}
+		need = append(need, id)
+	}
+	if len(need) == 0 {
+		return out, nil
+	}
+	m, err := src.StoriesBySite(ctx, need)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range need {
+		st, ok := m[id]
+		if ok {
+			out[id] = st
+		}
+		if c != nil {
+			c.mu.Lock()
+			if ok {
+				c.stories[id] = &st
+			} else {
+				c.stories[id] = nil
+			}
+			c.mu.Unlock()
+		}
+	}
+	return out, nil
+}
+
+// applyStory completes a story-kind SiteRef from its story: id (its own flags), expiry and deletion.
+func (e *Engine) applyStory(s SiteRef, st StoryState) SiteRef {
+	s.StoryID = st.ID
+	if !st.ExpiresAt.IsZero() && !e.now().Before(st.ExpiresAt) {
+		s.StoryExpired = true
+	}
+	if st.Deleted {
+		s.Deleted = true
+	}
+	return s
+}
+
+// withStory resolves the story of a story-kind SiteRef built without it (site, page and comment targets, forms,
+// feed signals, notifications): the story's expiry, deletion and flags then gate every path to its site
+// (ADR-0822). Refs that already carry StoryID are trusted as given.
+func (e *Engine) withStory(ctx context.Context, s SiteRef) (SiteRef, error) {
+	if s.Kind != "story" || s.StoryID != "" {
+		return s, nil
+	}
+	m, err := e.storiesFor(ctx, []string{s.ID})
+	if err != nil {
+		return s, err
+	}
+	if st, ok := m[s.ID]; ok {
+		return e.applyStory(s, st), nil
+	}
+	return s, nil
+}
+
+// withStories is the batch form of withStory (order preserved).
+func (e *Engine) withStories(ctx context.Context, sites []SiteRef) ([]SiteRef, error) {
+	var need []string
+	for _, s := range sites {
+		if s.Kind == "story" && s.StoryID == "" {
+			need = append(need, s.ID)
+		}
+	}
+	if len(need) == 0 {
+		return sites, nil
+	}
+	m, err := e.storiesFor(ctx, need)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SiteRef, len(sites))
+	for i, s := range sites {
+		if st, ok := m[s.ID]; ok && s.Kind == "story" && s.StoryID == "" {
+			s = e.applyStory(s, st)
+		}
+		out[i] = s
+	}
+	return out, nil
+}
+
+func mergeFlags(a, b FlagSet) FlagSet {
+	return FlagSet{Removed: a.Removed || b.Removed, Hidden: a.Hidden || b.Hidden,
+		LimitedReach: a.LimitedReach || b.LimitedReach, AgeRestricted: a.AgeRestricted || b.AgeRestricted}
+}
+
+// siteFlags returns the serving flags of a site merged with those of its story (story-backed sites, P-3.1).
+func (e *Engine) siteFlags(ctx context.Context, s SiteRef) (FlagSet, error) {
+	f, err := e.flagsOf(ctx, "site", s.ID)
+	if err != nil || s.StoryID == "" {
+		return f, err
+	}
+	sf, err := e.flagsOf(ctx, "story", s.StoryID)
+	if err != nil {
+		return FlagSet{}, err
+	}
+	return mergeFlags(f, sf), nil
 }
 
 func active(status string) bool { return status == "active" }
@@ -451,6 +622,10 @@ func (e *Engine) CanViewFollowLists(ctx context.Context, v types.Viewer, ownerID
 
 // CanViewSite implements §5.2 plus the gates of D-5.4.
 func (e *Engine) CanViewSite(ctx context.Context, v types.Viewer, s SiteRef) (Decision, error) {
+	s, err := e.withStory(ctx, s)
+	if err != nil {
+		return Decision{}, err
+	}
 	rel, err := e.Relation(ctx, v.UserID, s.OwnerID)
 	if err != nil {
 		return Decision{}, err
@@ -458,7 +633,8 @@ func (e *Engine) CanViewSite(ctx context.Context, v types.Viewer, s SiteRef) (De
 	return e.viewSite(ctx, v, s, rel, nil, nil)
 }
 
-// viewSite evaluates with preloaded status/flags when given (batch paths).
+// viewSite evaluates with preloaded status/flags when given (batch paths). Given flags must already include the
+// story's (siteFlags), and s must already be story-resolved (withStory): every caller does both.
 func (e *Engine) viewSite(ctx context.Context, v types.Viewer, s SiteRef, rel Relation, status *string, flags *FlagSet) (Decision, error) {
 	if rel.Blocked() {
 		return Deny(ReasonNotFound), nil
@@ -489,7 +665,7 @@ func (e *Engine) viewSite(ctx context.Context, v types.Viewer, s SiteRef, rel Re
 		f = *flags
 	} else {
 		var err error
-		if f, err = e.flagsOf(ctx, "site", s.ID); err != nil {
+		if f, err = e.siteFlags(ctx, s); err != nil {
 			return Decision{}, err
 		}
 	}
@@ -545,11 +721,15 @@ func listable(v types.Viewer, s SiteRef, rel Relation, f FlagSet, surface Surfac
 
 // CanListSite reports whether the site may appear on surface for the viewer.
 func (e *Engine) CanListSite(ctx context.Context, v types.Viewer, s SiteRef, surface Surface) (bool, error) {
+	s, err := e.withStory(ctx, s)
+	if err != nil {
+		return false, err
+	}
 	rel, err := e.Relation(ctx, v.UserID, s.OwnerID)
 	if err != nil {
 		return false, err
 	}
-	f, err := e.flagsOf(ctx, "site", s.ID)
+	f, err := e.siteFlags(ctx, s)
 	if err != nil {
 		return false, err
 	}
@@ -565,11 +745,19 @@ func (e *Engine) FilterListable(ctx context.Context, v types.Viewer, sites []Sit
 	if len(sites) == 0 {
 		return []SiteRef{}, nil
 	}
+	resolved, err := e.withStories(ctx, sites)
+	if err != nil {
+		return nil, err
+	}
 	owners := make([]string, 0, len(sites))
 	siteIDs := make([]string, 0, len(sites))
-	for _, s := range sites {
+	var storyIDs []string
+	for _, s := range resolved {
 		owners = append(owners, s.OwnerID)
 		siteIDs = append(siteIDs, s.ID)
+		if s.StoryID != "" {
+			storyIDs = append(storyIDs, s.StoryID)
+		}
 	}
 	rels, err := e.relations(ctx, v.UserID, owners)
 	if err != nil {
@@ -583,17 +771,24 @@ func (e *Engine) FilterListable(ctx context.Context, v types.Viewer, sites []Sit
 	if err != nil {
 		return nil, err
 	}
+	sfl, err := e.flagsMany(ctx, "story", storyIDs) // a story's own flags, limited_reach included (D-5.6)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]SiteRef, 0, len(sites))
-	for _, s := range sites {
+	for i, s := range resolved {
 		rel := rels[s.OwnerID]
 		st := sts[s.OwnerID]
 		f := fl[s.ID]
+		if s.StoryID != "" {
+			f = mergeFlags(f, sfl[s.StoryID])
+		}
 		d, err := e.viewSite(ctx, v, s, rel, &st, &f)
 		if err != nil {
 			return nil, err
 		}
 		if d.Allowed && listable(v, s, rel, f, surface) {
-			out = append(out, s)
+			out = append(out, sites[i]) // the caller's ref, as given
 		}
 	}
 	return out, nil
@@ -634,6 +829,11 @@ func (e *Engine) CanViewStoryViewers(_ context.Context, v types.Viewer, storyOwn
 // ---------------------------------------------------------------------------------------------------------------
 
 func (e *Engine) viewTarget(ctx context.Context, v types.Viewer, t TargetRef) (Decision, Relation, error) {
+	site, err := e.withStory(ctx, t.Site)
+	if err != nil {
+		return Decision{}, Relation{}, err
+	}
+	t.Site = site
 	rel, err := e.Relation(ctx, v.UserID, t.Site.OwnerID)
 	if err != nil {
 		return Decision{}, rel, err
@@ -842,7 +1042,11 @@ func (e *Engine) CanSignGuestbook(ctx context.Context, v types.Viewer, g Guestbo
 		return Deny(ReasonNotFound), nil
 	}
 	if g.Site != nil {
-		d, err := e.viewSite(ctx, v, *g.Site, rel, nil, nil)
+		site, err := e.withStory(ctx, *g.Site)
+		if err != nil {
+			return Decision{}, err
+		}
+		d, err := e.viewSite(ctx, v, site, rel, nil, nil)
 		if err != nil || !d.Allowed {
 			return d, err
 		}
@@ -933,10 +1137,13 @@ func (e *Engine) CanViewGuestbookEntry(ctx context.Context, v types.Viewer, g Gu
 
 // CanViewAsset implements data-model.md §5.6.
 func (e *Engine) CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (Decision, error) {
-	if a.Scope == "public" {
+	if v.UserID != "" && v.UserID == a.OwnerID {
 		return Allow(), nil
 	}
-	if v.UserID != "" && v.UserID == a.OwnerID {
+	if d, err := e.flagGate(ctx, "asset", a.ID); err != nil || !d.Allowed {
+		return d, err
+	}
+	if a.Scope == "public" {
 		return Allow(), nil
 	}
 	switch a.Scope {
@@ -988,7 +1195,78 @@ func (e *Engine) CanViewCollection(ctx context.Context, v types.Viewer, c Collec
 	if !active(st) || !audience(c.Visibility, rel.Kind(v.Anonymous())) {
 		return Deny(ReasonNotFound), nil
 	}
+	return e.flagGate(ctx, "collection", c.ID)
+}
+
+// flagGate denies (not found) a target carrying the `removed` or `hidden` moderation flag. Callers exempt the owner.
+func (e *Engine) flagGate(ctx context.Context, targetType, id string) (Decision, error) {
+	f, err := e.flagsOf(ctx, targetType, id)
+	if err != nil {
+		return Decision{}, err
+	}
+	if f.Removed || f.Hidden {
+		return Deny(ReasonNotFound), nil
+	}
 	return Allow(), nil
+}
+
+// CanViewContent: the owner always (removed content stays visible to its owner with a notice, P-3.1); everyone else
+// is denied while the target carries `removed` or `hidden`.
+func (e *Engine) CanViewContent(ctx context.Context, v types.Viewer, targetType, targetID, ownerID string) (Decision, error) {
+	if v.UserID != "" && v.UserID == ownerID {
+		return Allow(), nil
+	}
+	return e.flagGate(ctx, targetType, targetID)
+}
+
+// HiddenContent is the batch form of CanViewContent (one flag query for the page).
+func (e *Engine) HiddenContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string) (map[string]bool, error) {
+	out := map[string]bool{}
+	var idList []string
+	for id, owner := range owners {
+		if v.UserID == "" || v.UserID != owner {
+			idList = append(idList, id)
+		}
+	}
+	if len(idList) == 0 {
+		return out, nil
+	}
+	fl, err := e.flagsMany(ctx, targetType, idList)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range idList {
+		if f := fl[id]; f.Removed || f.Hidden {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+// UnlistedContent: the owner is exempt from removed/hidden (as in HiddenContent); `limited_reach` keeps the content
+// off Feed and Explore for everyone, the owner included, like a limited site (listable, §5.3).
+func (e *Engine) UnlistedContent(ctx context.Context, v types.Viewer, targetType string, owners map[string]string, surface Surface) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(owners) == 0 {
+		return out, nil
+	}
+	idList := make([]string, 0, len(owners))
+	for id := range owners {
+		idList = append(idList, id)
+	}
+	fl, err := e.flagsMany(ctx, targetType, idList)
+	if err != nil {
+		return nil, err
+	}
+	reach := surface == SurfaceFeed || surface == SurfaceExplore
+	for id, owner := range owners {
+		f := fl[id]
+		own := v.UserID != "" && v.UserID == owner
+		if ((f.Removed || f.Hidden) && !own) || (reach && f.LimitedReach) {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 // CanTransact: authenticated, no block, seller active. Business rules (accepts_orders, stock) are the business

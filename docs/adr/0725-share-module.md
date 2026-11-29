@@ -20,7 +20,8 @@ parallel (stories, engage, guestbook, marketplace).
 2. **Bundle access and caching.** `getSiteBundle` = `sites.Reader.Get` → `policy.CanViewSite` (every denial, including
    blocks either way, removal, unpublish, expiry and audience, is 404) → `build_id` must be the current publication or
    the site's story build → stream from storage (no redirect, so the cache headers stay ours). Public sites:
-   `Cache-Control: public, max-age=31536000, immutable`. Every other visibility: `private, no-cache` +
+   `Cache-Control: public, max-age=31536000, immutable` (**amended by ADR-0821 §3**: `public, max-age=300` and only when
+   an anonymous viewer may see the site, so takedowns and age restrictions reach CDNs). Every other visibility: `private, no-cache` +
    `Vary: Cookie, Authorization` + ETag (a `304` answers `If-None-Match`), so no shared cache ever stores them.
    `getPublicSite` / `listSitePages` are per-viewer JSON: `private, no-store`. Known limitation: a CDN that cached a
    public build keeps serving it if the owner later restricts the site *without* republishing (same build id);

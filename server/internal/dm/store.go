@@ -327,6 +327,17 @@ func (m *Module) render(ctx context.Context, viewer string, rows []msgRow, filte
 			return nil, err
 		}
 	}
+	// Moderation gate (`remove_content` / `hide_content` on a message): a tombstone for everyone but its sender.
+	senders := make(map[string]string, len(rows))
+	for _, r := range rows {
+		if r.SenderID != nil && r.DeletedAt == nil {
+			senders[r.ID] = *r.SenderID
+		}
+	}
+	flagged, err := m.d.Policy.HiddenContent(ctx, v, "message", senders)
+	if err != nil {
+		return nil, err
+	}
 	sums, err := m.users.SummaryDTOs(ctx, userIDs, v)
 	if err != nil {
 		return nil, err
@@ -341,14 +352,14 @@ func (m *Module) render(ctx context.Context, viewer string, rows []msgRow, filte
 			continue
 		}
 		dto := MessageDTO{ID: r.ID, ConversationID: r.ConvID, Kind: r.Kind, ReplyToID: r.ReplyTo, ClientID: r.ClientID,
-			CreatedAt: r.CreatedAt.UTC(), EditedAt: utcPtr(r.EditedAt), Deleted: r.DeletedAt != nil,
+			CreatedAt: r.CreatedAt.UTC(), EditedAt: utcPtr(r.EditedAt), Deleted: r.DeletedAt != nil || flagged[r.ID],
 			Attachments: []types.AssetRef{}}
 		if r.SenderID != nil {
 			if s, ok := sums[*r.SenderID]; ok {
 				dto.Sender = &s
 			}
 		}
-		if r.DeletedAt == nil {
+		if r.DeletedAt == nil && !flagged[r.ID] {
 			dto.Body = r.Body
 			for _, a := range r.Attachments {
 				if ref, ok := refs[a]; ok {

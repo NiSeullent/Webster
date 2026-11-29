@@ -24,6 +24,7 @@ export default async function EmbedPage({ params, searchParams }: { params: Para
   const loaded = await loadPublicSite(siteId);
   if (loaded.status === 'not_found') notFound();
   if (loaded.status === 'unavailable') return <EmptyState icon="alert" title="Unavailable" />;
+  if (loaded.status === 'sign_in') return <EmptyState icon="lock" title="Sign in on WEBSTER to view this site" />;
   return (
     <main id="main" style={{ position: 'fixed', inset: 0 }}>
       <SitePlayerSlot mode="embed" siteId={loaded.data.id} site={loaded.data} wheelPaging={wheel} />

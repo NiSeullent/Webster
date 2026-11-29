@@ -166,9 +166,15 @@ func utcPtr(t *time.Time) *time.Time {
 	return &u
 }
 
-// render fills actors and drops notifications whose actor is now blocked in either direction (D-5.2).
+// render fills actors and drops notifications whose actor is now blocked in either direction (D-5.2), and those
+// about a site the recipient may no longer view (made private, removed by moderation, deleted, owner suspended):
+// their data carries the site title (ADR-0821 §4).
 func (m *Module) render(ctx context.Context, viewer string, rows []ntfRow) ([]NotificationDTO, error) {
 	v := types.Viewer{UserID: viewer}
+	gone, err := m.invisibleSites(ctx, v, rows)
+	if err != nil {
+		return nil, err
+	}
 	var actors []string
 	for _, r := range rows {
 		if r.ActorID != nil {
@@ -185,6 +191,9 @@ func (m *Module) render(ctx context.Context, viewer string, rows []ntfRow) ([]No
 	}
 	out := make([]NotificationDTO, 0, len(rows))
 	for _, r := range rows {
+		if r.SiteID != nil && gone[*r.SiteID] {
+			continue
+		}
 		if r.ActorID != nil {
 			if !vis[*r.ActorID] {
 				continue
@@ -194,6 +203,37 @@ func (m *Module) render(ctx context.Context, viewer string, rows []ntfRow) ([]No
 			}
 		}
 		out = append(out, r.NotificationDTO)
+	}
+	return out, nil
+}
+
+// invisibleSites returns the site ids of rows the viewer can no longer view (policy.CanViewSite).
+func (m *Module) invisibleSites(ctx context.Context, v types.Viewer, rows []ntfRow) (map[string]bool, error) {
+	out := map[string]bool{}
+	if m.sites == nil {
+		return out, nil
+	}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if r.SiteID == nil || seen[*r.SiteID] {
+			continue
+		}
+		seen[*r.SiteID] = true
+		ref, ok, err := m.sites.SiteRef(ctx, *r.SiteID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out[*r.SiteID] = true
+			continue
+		}
+		d, err := m.d.Policy.CanViewSite(ctx, v, ref)
+		if err != nil {
+			return nil, err
+		}
+		if !d.Allowed {
+			out[*r.SiteID] = true
+		}
 	}
 	return out, nil
 }

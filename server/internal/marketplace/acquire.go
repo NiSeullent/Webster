@@ -98,6 +98,22 @@ func (m *Module) acquisitionDTOs(ctx context.Context, v types.Viewer, list []acq
 			}
 		}
 	}
+	// Listings removed or hidden by moderation render as `listing: null`, like deleted ones (ADR-0822).
+	sellers := make(map[string]string, len(listings))
+	for _, l := range listings {
+		sellers[l.ID] = l.SellerID
+	}
+	flagged, err := m.d.Policy.HiddenContent(ctx, v, "listing", sellers)
+	if err != nil {
+		return nil, err
+	}
+	kept := listings[:0:0]
+	for _, l := range listings {
+		if !flagged[l.ID] {
+			kept = append(kept, l)
+		}
+	}
+	listings = kept
 	sums, err := m.summaryDTOs(ctx, v, listings)
 	if err != nil {
 		return nil, err
@@ -327,6 +343,24 @@ func (m *Module) ownAcquisition(ctx context.Context, v types.Viewer, id string, 
 	}
 	if a.Status != "completed" {
 		return a, versionRow{}, httpx.ErrUnprocessable("payment_required", "Complete the payment before installing.")
+	}
+	// Moderation gate (ADR-0822): the files of a listing removed or hidden by moderation are never copied again —
+	// neither installs nor createSite.from_acquisition_id — for anyone but the seller. The acquisition stays the
+	// buyer's record (listMyAcquisitions renders it without the listing).
+	if a.ListingID != nil {
+		l, err := m.GetListing(ctx, *a.ListingID)
+		if err != nil && !httpx.IsCode(err, "not_found") {
+			return a, versionRow{}, err
+		}
+		if err == nil {
+			d, err := m.d.Policy.CanViewContent(ctx, v, "listing", l.ID, l.SellerID)
+			if err != nil {
+				return a, versionRow{}, err
+			}
+			if !d.Allowed {
+				return a, versionRow{}, httpx.ErrUnprocessable("not_supported", "This listing is no longer available.")
+			}
+		}
 	}
 	vid := versionID
 	if vid == nil && a.ListingID != nil {
