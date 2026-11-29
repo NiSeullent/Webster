@@ -1,6 +1,7 @@
 // Desktop Chromium (1280×800, column presentation): wheel, keyboard, focus, end card, feed, restoration, motion.
 import { expect, test } from '@playwright/test';
 import { CURRENT, CURRENT_SCROLLER, actions, current, expectCurrent, open, scrollerMetrics, setScrollTop, settled, signals } from './helpers.js';
+import { shot } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -23,7 +24,7 @@ test('column presentation: canvas 520 px centred on an ambient backdrop; landmar
   expect(box.x).toBe(380);
   await expect(page.locator(CURRENT)).toHaveAttribute('aria-label', 'Page 1 of 3 — Welcome');
   await expect(page.locator(CURRENT)).toHaveAttribute('role', 'region');
-  await page.screenshot({ path: 'e2e/screenshots/desktop-standalone.png' });
+  await page.screenshot({ path: shot('desktop-standalone.png') });
   // the next page is mounted (off-screen, inert, hidden from AT) once the scroll ratio reaches 0.5 (V-10.1)
   expect(await page.locator('[data-wv-surface][data-wv-role="offscreen"]').count()).toBe(0);
   await wheel(page, 120, 14, 30);
@@ -159,7 +160,7 @@ test('Standalone: the end card after the last page; Replay returns to page 1', a
   await expect(page.locator(CURRENT)).toContainText('Sunset Travel');
   await expect(page.locator(CURRENT).getByRole('button', { name: 'Open in WEBSTER feed' })).toBeVisible();
   await expect(page.locator('[role="status"][aria-live="polite"]')).toHaveText('End of site');
-  await page.screenshot({ path: 'e2e/screenshots/desktop-end-card.png' });
+  await page.screenshot({ path: shot('desktop-end-card.png') });
   // never auto-advances
   await page.waitForTimeout(1500);
   expect(await current(page)).toBe('endCard');

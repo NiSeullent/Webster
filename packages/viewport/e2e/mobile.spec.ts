@@ -2,6 +2,7 @@
 // which drives native scrolling exactly like a finger.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { CURRENT, current, expectCurrent, open, scrollerMetrics, setScrollTop, signals } from './helpers.js';
+import { shot } from './helpers.js';
 
 async function cdp(page: Page): Promise<CDPSession> {
   return page.context().newCDPSession(page);
@@ -29,7 +30,7 @@ test('compact presentation fills the screen; touch scroll inside a page never pa
   await page.waitForTimeout(800);
   expect((await scrollerMetrics(page)).top).toBeGreaterThan(200);
   expect(await current(page)).toBe('sit_ALPHA/home');
-  await page.screenshot({ path: 'e2e/screenshots/mobile-feed.png' });
+  await page.screenshot({ path: shot('mobile-feed.png') });
 });
 
 test('overscroll past the bottom by ≥ T pages; less than T springs back', async ({ page }) => {
@@ -90,7 +91,7 @@ test('Feed: pulling past the last page moves to the next site; the feed has no p
   await expectCurrent(page, 'sit_BRAVO/intro');
   const sig = await signals(page);
   expect(sig.some((x) => x.name === 'page_view' && x.siteId === 'sit_BRAVO')).toBe(true);
-  await page.screenshot({ path: 'e2e/screenshots/mobile-feed-next-site.png' });
+  await page.screenshot({ path: shot('mobile-feed-next-site.png') });
 });
 
 test('a focused input suppresses touch paging', async ({ page }) => {

@@ -1,4 +1,12 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Screenshot path: the committed evidence in e2e/screenshots/ is refreshed only with WV_SCREENSHOTS=1, otherwise
+ * screenshots go to the (git-ignored) test output directory so test runs leave the tree clean.
+ */
+export function shot(name: string): string {
+  return process.env.WV_SCREENSHOTS ? `e2e/screenshots/${name}` : test.info().outputPath(name);
+}
 
 export const CURRENT = '[data-wv-surface][data-wv-role="current"]';
 export const CURRENT_SCROLLER = `${CURRENT} [data-wv-scroller]`;
