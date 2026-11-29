@@ -57,7 +57,9 @@ func TestReactionRecipientsFromTheRealProducer(t *testing.T) {
 		t.Fatalf("jiwoo's reaction notifications: %v", n)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if c := env.QueryInt(`SELECT count(*) FROM notifications WHERE kind = 'reaction' AND subject_type = 'comment' AND recipient_id <> $1`, d.ID); c != 0 {
+	// (Scoped to this test's users: the package database is shared with tests that inject synthetic events.)
+	if c := env.QueryInt(`SELECT count(*) FROM notifications WHERE kind = 'reaction' AND subject_type = 'comment'
+		AND subject_id = $1 AND recipient_id <> $2`, comment, d.ID); c != 0 {
 		t.Fatalf("%d comment reaction notifications went to someone other than the comment author", c)
 	}
 	if c := env.QueryInt(`SELECT count(*) FROM notifications WHERE kind = 'reaction' AND actor_id = $1`, d.ID); c != 0 {
