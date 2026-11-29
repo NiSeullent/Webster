@@ -95,7 +95,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
         <EmptyState icon="block" title={`You blocked @${p.handle}`} description="You won’t see each other’s sites, stories, comments or search results." />
       ) : p?.restricted ? (
         <EmptyState icon="lock" title="This profile is private" description="Follow or befriend this person to see more." />
-      ) : (
+      ) : !p ? null : (
         <Tabs label="Profile sections" value={tab} onChange={setTab} items={tabs}>
           {tab === 'sites' && (
             <QueryState
