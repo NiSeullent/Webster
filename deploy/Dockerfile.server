@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1.7
+# WEBSTER API server image. Build context: the repository root.
+#
+#   docker build -f deploy/Dockerfile.server -t webster/server:dev .
+#
+# Behind a TLS-intercepting proxy, pass its CA as a BuildKit secret (never stored in a layer):
+#   docker build --secret id=extra_ca,src=/path/ca.crt --build-arg HTTPS_PROXY=… -f deploy/Dockerfile.server .
+#
+# The final image is Node 22 (Alpine) because the compile module (A07) spawns the `wv` compiler CLI in a sandboxed
+# subprocess; the Go server binary is static. Runs as an unprivileged user.
+
+ARG GO_VERSION=1.24
+ARG NODE_VERSION=22
+
+# ---------------------------------------------------------------------------------------------------------------
+FROM golang:${GO_VERSION}-alpine AS build
+WORKDIR /src/server
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath GOTOOLCHAIN=local
+COPY server/go.mod server/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; go mod download
+COPY server/ ./
+ARG VERSION=dev
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go build -ldflags "-s -w -X webster/server/internal/platform/config.Version=${VERSION}" -o /out/webster ./cmd/webster
+
+# ---------------------------------------------------------------------------------------------------------------
+# Optional: the `wv` CLI (packages/cli, A07). When the package exists, uncomment to bundle it:
+# FROM node:${NODE_VERSION}-alpine AS wv
+# WORKDIR /repo
+# RUN corepack enable
+# COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json turbo.json .npmrc ./
+# COPY packages/ packages/
+# RUN pnpm install --frozen-lockfile && pnpm --filter @webster/cli... build && pnpm --filter @webster/cli deploy --prod /out/wv
+
+# ---------------------------------------------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-alpine AS runtime
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    apk add --no-cache ca-certificates tini tzdata \
+ && addgroup -S webster && adduser -S -G webster -H -h /nonexistent webster
+COPY --from=build /out/webster /usr/local/bin/webster
+# COPY --from=wv /out/wv /opt/wv
+# ENV WEBSTER_WV_BIN=/opt/wv/bin/wv
+ENV WEBSTER_HTTP_ADDR=:8080 WEBSTER_ENV=production WEBSTER_LOG_FORMAT=json
+USER webster:webster
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/webster"]
+CMD ["serve"]

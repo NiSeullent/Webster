@@ -1,0 +1,54 @@
+# Configuration reference
+
+The server reads `WEBSTER_*` environment variables (`server/internal/platform/config`). Invalid values abort startup
+with a message naming the variable. `deploy/.env.example` lists the same variables with production examples.
+
+| Variable | Default | Description |
+|---|---|---|
+| `WEBSTER_ENV` | `development` | `development`, `test` or `production`. Production: secure cookies, JSON logs, no auto-migration, `WEBSTER_SECRET_KEY` required. |
+| `WEBSTER_NAMESPACE` | empty | Isolation prefix `[a-z][a-z0-9]{0,15}`: NATS subjects (`<ns>.webster.…`) and streams (`<NS>_WEBSTER_EVENTS`), durable consumers (`<ns>-…`), Valkey keys (`<ns>:…`), Meilisearch indexes (`<ns>_users`), default bucket (`webster-<ns>`). Empty in single-tenant production. |
+| `WEBSTER_HTTP_ADDR` | `:8080` | Listen address of `serve`. |
+| `WEBSTER_PUBLIC_URL` | `http://localhost:8080` | Public origin (links, public media URLs, default CORS/CSRF origin). |
+| `WEBSTER_ALLOWED_ORIGINS` | `http://localhost:3000,<public url>` | Comma-separated origins allowed for CORS and the cookie CSRF Origin check (ADR-0304). |
+| `WEBSTER_TRUSTED_PROXIES` | empty | CIDRs/IPs whose `X-Forwarded-For` is trusted for the client IP (rate limits, audit). |
+| `WEBSTER_COOKIE_SECURE` | `true` in production | `Secure` attribute of the `wst` cookie. |
+| `WEBSTER_COOKIE_DOMAIN` | empty | Cookie domain (host-only by default). |
+| `WEBSTER_SECRET_KEY` | dev placeholder | HMAC key (≥ 32 chars in production) for cursors and anonymous ids. Rotation invalidates outstanding cursors only. |
+| `WEBSTER_SHUTDOWN_TIMEOUT` | `20s` | Graceful HTTP shutdown budget. |
+| `WEBSTER_DATABASE_URL` | local dev URL | PostgreSQL URL. Use the DML-only app role for `serve`/`worker` and the owner role for `migrate`. |
+| `WEBSTER_DB_MAX_CONNS` | `20` | Pool size per process. |
+| `WEBSTER_AUTO_MIGRATE` | `true` except production | Apply pending migrations at startup. |
+| `WEBSTER_VALKEY_URL` | `redis://localhost:6379/0` | Valkey URL (`redis://:password@host:6379/<db>`). Optional at startup (readiness "degraded"). |
+| `WEBSTER_NATS_URL` | `nats://localhost:4222` | NATS URL (`nats://token@host:4222`). JetStream required. |
+| `WEBSTER_MEILI_URL` / `WEBSTER_MEILI_KEY` | `http://localhost:7700` / empty | Meilisearch; when down, search falls back to Postgres trigram queries. |
+| `WEBSTER_S3_ENDPOINT` | `localhost:8333` | S3 endpoint `host:port` used by the server. |
+| `WEBSTER_S3_PUBLIC_URL` | = endpoint | Origin used when signing URLs handed to clients (must reach the same store, Host preserved). |
+| `WEBSTER_S3_ACCESS_KEY` / `WEBSTER_S3_SECRET_KEY` | empty | S3 credentials. |
+| `WEBSTER_S3_REGION` | `us-east-1` | Signing region (set explicitly so signing needs no network call). |
+| `WEBSTER_S3_USE_SSL` | `false` | TLS to the S3 endpoint. |
+| `WEBSTER_S3_BUCKET` | `webster-<ns>` or `webster` | Bucket, created at startup when missing. Objects are private. |
+| `WEBSTER_MEDIA_CDN_URL` | empty | Optional CDN base for public-scope assets (`<cdn>/<storage key>`); without it public assets are served via `/v1/media/{id}/content`. |
+| `WEBSTER_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
+| `WEBSTER_LOG_FORMAT` | `json` in production, else `text` | Log encoding. |
+| `WEBSTER_RUN_WORKERS` | `true` | `serve` also runs the outbox relay and all consumers. |
+| `WEBSTER_RUN_SCHEDULER` | `true` | `serve` also runs the leader-elected scheduler. |
+| `WEBSTER_PUSH_PROVIDER` | `log` | `noop` or `log` (vendor adapters are added by later stages). |
+| `WEBSTER_PAYMENT_PROVIDER` | `noop` | `noop`, `log` (approves; development only) or `fake` (deterministic; tests/demos). |
+| `WEBSTER_PAYMENT_WEBHOOK_SECRET` | empty | Webhook verification secret of the payment provider. |
+| `WEBSTER_ARGON2_MEMORY_KIB` / `_TIME` / `_THREADS` | `65536` / `3` / `2` | Argon2id parameters; changed parameters re-hash at the next sign-in. |
+| `WEBSTER_RATE_LIMIT_SCALE` | `1` | Multiplier for every rate limit (server-modules.md §5); `0` disables limiting (tests only). |
+| `WEBSTER_USER_QUOTA_BYTES` | `2147483648` | Upload quota per user. |
+| `WEBSTER_EXPORT_TTL` | `168h` | Download window of data exports. |
+| `WEBSTER_DELETION_GRACE` | `336h` | Account deletion grace period. |
+| `WEBSTER_COMPILE_WORKERS` | `0` (= 2 × CPU) | Compile sandbox concurrency (A07). |
+| `WEBSTER_WV_BIN` | `wv` | Path of the `wv` compiler CLI (A07). |
+| `WEBSTER_SEED_PASSWORD` | `webster-demo-2026` | Password of seeded demo accounts. |
+
+Compose-only variables (`POSTGRES_*`, `VALKEY_PASSWORD`, `NATS_TOKEN`, `MEILI_MASTER_KEY`, `S3_*`, `WEBSTER_SITE_ADDRESS`,
+`WEBSTER_MEDIA_ADDRESS`, ports, images) are documented inline in `deploy/.env.example`.
+
+## Test kit variables
+
+`WEBSTER_TEST_PG_URL` (admin connection, default `postgres://webster:webster@localhost:5432/webster`),
+`WEBSTER_TEST_VALKEY_URL` / `_ADDR`, `WEBSTER_TEST_NATS_URL`, `WEBSTER_TEST_MEILI_URL` / `_KEY`, `WEBSTER_TEST_S3_*`,
+`WEBSTER_TEST_LOGS=1` (show server logs). See server/README.md.

@@ -1,0 +1,202 @@
+# WEBSTER — self-hosted, production-like installation (docs/ops/install.md).
+#
+#   cp deploy/.env.example deploy/.env    # then edit secrets and addresses
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# Only Caddy publishes ports. The web app (apps/web) is in the "web" profile until it exists:
+#   COMPOSE_PROFILES=web docker compose … up -d
+# Scale-out workers (relay + consumers + scheduler in their own containers) are in the "worker" profile; set
+# WEBSTER_RUN_WORKERS=false for the server service when you enable it.
+name: ${COMPOSE_PROJECT_NAME:-webster}
+
+x-webster-env: &webster-env
+  WEBSTER_ENV: production
+  WEBSTER_NAMESPACE: ${WEBSTER_NAMESPACE:-}
+  WEBSTER_PUBLIC_URL: ${WEBSTER_PUBLIC_URL:?set WEBSTER_PUBLIC_URL}
+  WEBSTER_ALLOWED_ORIGINS: ${WEBSTER_ALLOWED_ORIGINS:-${WEBSTER_PUBLIC_URL}}
+  WEBSTER_SECRET_KEY: ${WEBSTER_SECRET_KEY:?set WEBSTER_SECRET_KEY (openssl rand -hex 32)}
+  WEBSTER_COOKIE_SECURE: ${WEBSTER_COOKIE_SECURE:-true}
+  WEBSTER_TRUSTED_PROXIES: ${WEBSTER_DOCKER_SUBNET:-10.204.0.0/24}
+  WEBSTER_DATABASE_URL: postgres://${POSTGRES_APP_USER:-webster_app}:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-webster}?sslmode=disable
+  WEBSTER_AUTO_MIGRATE: "false"
+  WEBSTER_VALKEY_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD}@valkey:6379/0
+  WEBSTER_NATS_URL: nats://${NATS_TOKEN:?set NATS_TOKEN}@nats:4222
+  WEBSTER_MEILI_URL: http://meilisearch:7700
+  WEBSTER_MEILI_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
+  WEBSTER_S3_ENDPOINT: s3:8333
+  WEBSTER_S3_PUBLIC_URL: ${WEBSTER_S3_PUBLIC_URL:?set WEBSTER_S3_PUBLIC_URL}
+  WEBSTER_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  WEBSTER_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+  WEBSTER_S3_BUCKET: ${WEBSTER_S3_BUCKET:-webster}
+  WEBSTER_LOG_LEVEL: ${WEBSTER_LOG_LEVEL:-info}
+  WEBSTER_PUSH_PROVIDER: ${WEBSTER_PUSH_PROVIDER:-log}
+  WEBSTER_PAYMENT_PROVIDER: ${WEBSTER_PAYMENT_PROVIDER:-noop}
+  WEBSTER_PAYMENT_WEBHOOK_SECRET: ${WEBSTER_PAYMENT_WEBHOOK_SECRET:-}
+
+x-server-image: &server-image
+  image: ${WEBSTER_SERVER_IMAGE:-webster/server:latest}
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile.server
+    args:
+      VERSION: ${WEBSTER_VERSION:-dev}
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: ${WEBSTER_DOCKER_SUBNET:-10.204.0.0/24}
+
+volumes:
+  pgdata: {}
+  valkeydata: {}
+  natsdata: {}
+  meilidata: {}
+  s3data: {}
+  caddy_data: {}
+  caddy_config: {}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-webster}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-webster_owner}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-webster_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      retries: 40
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [valkeydata:/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$$VALKEY_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 3s
+      retries: 40
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222", "--auth", "${NATS_TOKEN}"]
+    volumes: [natsdata:/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 3s
+      retries: 40
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: "true"
+    volumes: [meilidata:/meili_data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7700/health >/dev/null || wget -q -O /dev/null http://127.0.0.1:7700/health"]
+      interval: 3s
+      retries: 40
+
+  s3:
+    image: ${SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:latest}
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/webster/entrypoint.sh"]
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - s3data:/data
+      - ./seaweedfs/entrypoint.sh:/opt/webster/entrypoint.sh:ro
+    networks: [internal]
+
+  migrate:
+    <<: *server-image
+    command: ["migrate", "up"]
+    restart: "no"
+    environment:
+      <<: *webster-env
+      # Migrations run as the schema owner; the server runs as the DML-only app role.
+      WEBSTER_DATABASE_URL: postgres://${POSTGRES_OWNER_USER:-webster_owner}:${POSTGRES_OWNER_PASSWORD}@postgres:5432/${POSTGRES_DB:-webster}?sslmode=disable
+    networks: [internal]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  server:
+    <<: *server-image
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      <<: *webster-env
+      WEBSTER_RUN_WORKERS: ${WEBSTER_RUN_WORKERS:-true}
+      WEBSTER_RUN_SCHEDULER: ${WEBSTER_RUN_SCHEDULER:-true}
+    networks: [internal]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      meilisearch: { condition: service_healthy }
+      s3: { condition: service_started }
+
+  worker:
+    <<: *server-image
+    profiles: [worker]
+    command: ["worker"]
+    restart: unless-stopped
+    environment:
+      <<: *webster-env
+    networks: [internal]
+    depends_on:
+      server: { condition: service_healthy }
+
+  web:
+    image: ${WEBSTER_WEB_IMAGE:-webster/web:latest}
+    profiles: [web]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        WEBSTER_PUBLIC_URL: ${WEBSTER_PUBLIC_URL}
+    restart: unless-stopped
+    environment:
+      WEBSTER_API_URL: http://server:8080
+      NEXT_PUBLIC_WEBSTER_ORIGIN: ${WEBSTER_PUBLIC_URL}
+    networks: [internal]
+    depends_on:
+      server: { condition: service_healthy }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      WEBSTER_SITE_ADDRESS: ${WEBSTER_SITE_ADDRESS:-:80}
+      WEBSTER_MEDIA_ADDRESS: ${WEBSTER_MEDIA_ADDRESS:-:8081}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    ports:
+      - "${WEBSTER_HTTP_PORT:-80}:80"
+      - "${WEBSTER_HTTPS_PORT:-443}:443"
+      - "${WEBSTER_MEDIA_PORT:-8081}:8081"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+    depends_on:
+      server: { condition: service_healthy }

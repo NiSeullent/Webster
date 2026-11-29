@@ -862,6 +862,7 @@ type Policy interface {
 | `rate_limited` | 429 | `Retry-After` and `details.retry_after_ms` |
 | `unavailable` | 503 | A dependency is down; safe to retry |
 | `internal` | 500 | Unexpected. The message is generic; `X-Request-Id` correlates with the logs |
+| `not_implemented` | 501 | The operation exists in the contract but its module is not built yet (development stages only; ADR-0500) |
 
 The runtime host maps these to `PlatformErrorCode` (host.ts): codes with the same name map 1:1. `privacy_restricted`, `csrf_failed`
 and `account_suspended` map to `forbidden`. `invalid_json` and `validation_failed` map to `invalid_args`. `already_exists`,

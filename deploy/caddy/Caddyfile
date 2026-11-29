@@ -1,0 +1,54 @@
+# WEBSTER reverse proxy (Caddy 2). HTTPS is automatic when WEBSTER_SITE_ADDRESS / WEBSTER_MEDIA_ADDRESS are public
+# host names (e.g. "webster.example.com", "media.webster.example.com"); use ":80" / ":8081" for plain HTTP on
+# localhost. See docs/ops/install.md.
+{
+	email {$ACME_EMAIL:admin@localhost}
+	servers {
+		# Only Caddy talks to the server; it sets X-Forwarded-For, which WEBSTER_TRUSTED_PROXIES trusts.
+		trusted_proxies static private_ranges
+	}
+}
+
+{$WEBSTER_SITE_ADDRESS::80} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	@upload path /v1/media
+	handle @upload {
+		request_body {
+			max_size 110MB
+		}
+		reverse_proxy server:8080
+	}
+
+	@api path /v1/* /healthz /readyz /.well-known/*
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy server:8080 {
+			# WebSocket upgrades (/v1/ws) pass through.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Object storage endpoint for signed URLs (WEBSTER_S3_PUBLIC_URL). The Host header is preserved, so SigV4
+# signatures computed for this host validate at the gateway. Buckets are private: unsigned requests are refused.
+{$WEBSTER_MEDIA_ADDRESS::8081} {
+	reverse_proxy s3:8333
+}
