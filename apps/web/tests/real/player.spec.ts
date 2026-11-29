@@ -199,7 +199,7 @@ test('standalone: SSR first paint, internal scroll, overscroll to the next page,
   await expectCurrent(page, `${id}/photos`);
 });
 
-test('share sheet: copy link creates a short link, /c/<code> resolves, QR decodes to it; DM share handles 501', async ({ page, context }) => {
+test('share sheet: copy link creates a short link, /c/<code> resolves, QR decodes to it; DM share', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const id = idOf(0);
   await page.goto(`/s/${id}`);
@@ -244,8 +244,7 @@ test('share sheet: copy link creates a short link, /c/<code> resolves, QR decode
   const links = await owner.api.call('resolveShareLink', { path: { code } });
   expect(links.site_id).toBe(id);
 
-  // Signed in: "Send in WEBSTER" sends a site_share through shareViaDm; on this branch the DM module answers 501 and
-  // the sheet says so instead of failing silently.
+  // Signed in: "Send in WEBSTER" sends a site_share through shareViaDm (the DM module is merged: the owner gets it).
   await signIn(context, other);
   await page.goto(`/s/${id}`);
   await expect(page.locator('[data-testid="site-player-slot"]')).toHaveAttribute('data-status', 'ready');
@@ -257,8 +256,10 @@ test('share sheet: copy link creates a short link, /c/<code> resolves, QR decode
   await dm.getByRole('button', { name: 'Add' }).click();
   await expect(dm.getByLabel('Recipients')).toContainText(`@${owner.handle}`);
   await dm.getByRole('button', { name: 'Send' }).click();
-  await expect(dm.getByRole('alert')).toContainText(/coming soon|Sent/i);
+  await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
   await shot(page, 'share-dm');
+  const inbox = await owner.api.call('listConversations');
+  expect(inbox.items.some((c) => c.last_message?.kind === 'site_share' && c.last_message.share?.target_id === id)).toBe(true);
   await context.clearCookies();
 });
 
@@ -331,8 +332,7 @@ test('feed: site 1 last page → site 2 (prefetched), signals batched in snake_c
   page.on('request', (r) => {
     if (r.url().includes('/bundle')) bundleRequests.push(r.url());
   });
-  // getFeed (A05) answers 501 on this branch: an injected source of the three published sites (public listing API
-  // order is checked below).
+  // An injected source of the three published sites (deterministic order; the public listing API is checked below).
   const listed = await owner.api.call('listUserSites', { path: { userId: owner.id } });
   expect(listed.items.map((x) => x.id).sort()).toEqual([a, b, c].sort());
   await page.goto(`/feed?sites=${a},${b},${c}`);
@@ -391,7 +391,7 @@ test('feed: site 1 last page → site 2 (prefetched), signals batched in snake_c
   }
 });
 
-test('feed: getFeed fallback, open-in-feed from the standalone end card, end of feed', async ({ page }) => {
+test('feed: open-in-feed from the standalone end card continues with getFeed recommendations', async ({ page }) => {
   const id = idOf(1);
   await page.goto(`/s/${id}/lineup`);
   await expect(page.locator('[data-testid="site-player-slot"]')).toHaveAttribute('data-status', 'ready');
@@ -402,17 +402,18 @@ test('feed: getFeed fallback, open-in-feed from the standalone end card, end of 
   await expect(page).toHaveURL(new RegExp(`/feed\\?start=${id}`));
   const player = page.getByTestId('feed-player');
   await expect(player).toHaveAttribute('data-site-id', id);
-  // getFeed answers 501 here (A05 not merged): the feed falls back to the start site, then "all caught up".
+  // getFeed (A05, merged): the start site first, then the recommendations continue after its last page.
   await settled(page);
   await overscrollNext(page);
   await expectCurrent(page, `${id}/lineup`);
   await overscrollNext(page);
-  await expectCurrent(page, 'endCard');
-  await expect(page.locator(`${CURRENT} [data-wv-card="feedEnd"]`)).toBeVisible();
-  // Without a source: an honest empty state.
+  await expect.poll(() => current(page), { timeout: 15_000 }).not.toBe(`${id}/lineup`);
+  await settled(page);
+  const after = await current(page);
+  expect([idOf(0), idOf(2)].some((o) => after.startsWith(`${o}/`)) || after === 'endCard', `after the start site: ${after}`).toBe(true);
+  // Without parameters: the real recommendation list.
   await page.goto('/feed');
-  await expect(page.getByTestId('feed-player')).toHaveAttribute('data-state', 'empty');
-  await expect(page.getByText('Recommendations are coming soon.')).toBeVisible();
+  await expect(page.getByTestId('feed-player')).toHaveAttribute('data-state', 'ready');
 });
 
 test('/@handle keeps working after a handle change via the id-based URL; embed mode', async ({ page }) => {
