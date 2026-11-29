@@ -1,36 +1,33 @@
 'use client';
-import Link from 'next/link';
-import { Avatar, ButtonLink, Section } from '@/ui';
+import { ButtonLink, Section } from '@/ui';
 import { useCursorList } from '@/lib/api/hooks';
 import { LoadMore, QueryState } from '@/lib/api/QueryState';
 import { PageHeader, Screen } from '@/shell/PageHeader';
 import { SiteCardItem, SiteGrid } from '../common/items';
-import s from './home.module.css';
+import { EngageBar, useBookmarkedSites } from '../engage/EngageBar';
+import { StoryRing } from '../stories/StoryRing';
 
-/** Home: story ring (getStoryRing) + relationship timeline (getHome). */
+const REASON: Record<string, string> = { following: 'Following', friend: 'Friend', own: 'You', suggested: 'Friend activity' };
+
+/**
+ * Home: the story ring (getStoryRing) and the relationship timeline (getHome): recent publications of people you
+ * follow, your friends and yourself, plus sites your friends reacted to. Cards open the site player at `/s/<siteId>`.
+ */
 export function HomeScreen() {
-  const ring = useCursorList('getStoryRing', undefined, { limit: 30 });
   const home = useCursorList('getHome');
+  const bookmarked = useBookmarkedSites();
+  const sites = home.items.filter((i) => i.type === 'site' && i.site);
   return (
     <Screen>
-      <PageHeader title="Home" subtitle="From people you follow and your friends" />
-      {!ring.error && ring.items.length > 0 && (
-        <nav aria-label="Stories" className={s.ring}>
-          {ring.items.map((e) => (
-            <Link key={e.user.id} href={`/st/${e.stories[0]!.id}`} className={s.ringItem}>
-              <Avatar name={e.user.display_name} src={e.user.avatar?.url} size={64} ring={e.has_unseen} />
-              <span className={s.ringName}>{e.user.display_name}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+      <PageHeader title="Home" subtitle="From people you follow and your friends" actions={<ButtonLink href="/stories/new" icon="plus" size="sm">Story</ButtonLink>} />
+      <StoryRing />
       <Section title="Latest">
         <QueryState
           loading={home.loading}
           error={home.error}
           onRetry={home.reload}
           feature="Home"
-          empty={home.items.length === 0}
+          empty={sites.length === 0}
           emptyState={{
             icon: 'home',
             title: 'Your home is quiet',
@@ -39,9 +36,11 @@ export function HomeScreen() {
           }}
         >
           <SiteGrid>
-            {home.items.map((item, i) =>
-              item.type === 'site' && item.site ? <SiteCardItem key={`${item.site.id}-${i}`} site={item.site} reason={item.reason === 'suggested' ? 'Suggested' : undefined} /> : null,
-            )}
+            {sites.map((item, i) => (
+              <SiteCardItem key={`${item.site!.id}-${i}`} site={item.site!} reason={REASON[item.reason]}>
+                <EngageBar site={item.site!} bookmarked={bookmarked.has(item.site!.id)} />
+              </SiteCardItem>
+            ))}
           </SiteGrid>
           <LoadMore hasMore={home.hasMore} loading={home.loadingMore} onClick={home.loadMore} />
         </QueryState>

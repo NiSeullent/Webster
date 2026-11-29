@@ -1,0 +1,65 @@
+.ring {
+  margin: 0 calc(-1 * var(--wui-space-xs));
+}
+.ringList {
+  display: flex;
+  gap: var(--wui-space-md);
+  margin: 0;
+  padding: 4px var(--wui-space-xs) var(--wui-space-xs);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.ringItem {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 72px;
+  flex: none;
+  color: var(--wui-color-text);
+  text-decoration: none;
+  font-size: 12px;
+  border-radius: var(--wui-radius-md);
+}
+.ringItem:focus-visible {
+  outline: 2px solid var(--wui-color-focus-ring);
+  outline-offset: 2px;
+}
+.ringName {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.addBubble {
+  position: relative;
+  display: inline-block;
+}
+.plus {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--wui-color-bg);
+  border-radius: var(--wui-radius-full);
+  background: var(--wui-color-accent);
+  color: var(--wui-color-on-accent);
+}
+.form {
+  display: grid;
+  gap: var(--wui-space-md);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wui-space-sm);
+  align-items: center;
+}
+.hint {
+  margin: 0;
+  color: var(--wui-color-text-secondary);
+  font-size: var(--wui-type-footnote-size);
+}

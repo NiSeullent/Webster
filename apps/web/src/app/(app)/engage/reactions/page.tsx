@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ReactionsScreen } from '@/features/library/LibraryScreens';
+import { ReactionsScreen } from '@/features/engage/EngageScreens';
 
 export const metadata: Metadata = { title: 'Reactions' };
 

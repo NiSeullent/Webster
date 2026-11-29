@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BookmarksScreen } from '@/features/library/LibraryScreens';
+import { BookmarksScreen } from '@/features/collections/CollectionScreens';
 
 export const metadata: Metadata = { title: 'Bookmarks' };
 

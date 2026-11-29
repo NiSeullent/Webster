@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CommentsScreen } from '@/features/library/LibraryScreens';
+import { CommentsScreen } from '@/features/engage/EngageScreens';
 
 export const metadata: Metadata = { title: 'Comments' };
 
