@@ -468,3 +468,19 @@ describe('two-way binding and default actions', () => {
     }
   });
 });
+
+describe('Button loading state while its handler awaits', () => {
+  it('sets loading during the invoke and clears it afterwards', async () => {
+    const host = new FakeHost();
+    let resolve!: (r: PlatformResult) => void;
+    host.invokeImpl = () => new Promise((r) => (resolve = r));
+    const { rt } = makeRuntime(siteDoc([btn('pay', [{ s: 'invoke', action: 'webster.checkout', args: {} }])]), { host });
+    const b = () => find(rt.render('home').root, (n) => n.type === 'Button')!;
+    tap(rt, host, b());
+    expect(b().props.loading).toBe(true);
+    expect(b().a11y?.state?.busy).toBe(true);
+    resolve({ ok: true, data: { status: 'pending' } });
+    await flushPromises();
+    expect(b().props.loading).toBe(false);
+  });
+});

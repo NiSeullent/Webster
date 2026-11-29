@@ -145,10 +145,21 @@ export class Executor {
       run.tx.rollback();
       run.effects = [];
       this.running.delete(run.entry.id);
+      if (!first && run.entry.type === 'Button') {
+        const tx = new Transaction(this.svc.store);
+        tx.write('ui', '', `${run.entry.pageId}|${run.entry.nodeKey}|busy`, null, run.entry.pageId);
+        if (tx.commit()) this.svc.committed(run.entry.pageId, false);
+      }
       if (err instanceof StmtFault || err instanceof EvalFault) this.report(err.code, run, err.message);
       else if (err instanceof PathError) this.report('WR2002', run, err.message);
       else this.report('WR1001', run, 'internal statement error');
       return;
+    }
+    // A Button whose handler awaits shows its loading state until the run ends (double-submit feedback).
+    if (run.entry.type === 'Button') {
+      const busyKey = `${run.entry.pageId}|${run.entry.nodeKey}|busy`;
+      if (!r.done) run.tx.write('ui', '', busyKey, true, run.entry.pageId);
+      else if (!first) run.tx.write('ui', '', busyKey, null, run.entry.pageId);
     }
     const changed = run.tx.commit();
     const effects = run.effects;
