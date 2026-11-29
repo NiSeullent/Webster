@@ -101,4 +101,3 @@ func probeImage(mime string, r io.Reader) (w, h int, ok bool) {
 	}
 	return cfg.Width, cfg.Height, true
 }
-
