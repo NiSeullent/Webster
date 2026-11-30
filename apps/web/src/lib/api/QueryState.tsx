@@ -1,11 +1,11 @@
 'use client';
 /**
- * Standard loading / error / empty / not-implemented rendering for API-backed screens.
+ * Standard loading / error / empty rendering for API-backed screens.
  *
  * - loading → skeleton
- * - 501 (server module not built yet) → "Coming soon" (never an error)
  * - 401 → sign-in prompt
- * - other errors → error state with retry
+ * - 404 → not found
+ * - other errors (501 included: every module is built, G8.10) → error state with retry
  * - empty → the screen's empty state
  */
 import type { ReactNode } from 'react';
@@ -19,7 +19,7 @@ export interface QueryStateProps {
   empty?: boolean;
   emptyState?: EmptyStateProps;
   onRetry?: () => void;
-  /** Human name of the feature for the not-implemented state ("Notifications"). */
+  /** Human name of the feature ("Notifications"), used in the error state's title. */
   feature?: string;
   skeletonRows?: number;
   children?: ReactNode;
@@ -34,16 +34,6 @@ export function errorMessage(error: unknown): string {
 export function QueryState({ loading, error, empty, emptyState, onRetry, feature, skeletonRows = 5, children }: QueryStateProps) {
   if (loading && !error) return <SkeletonList rows={skeletonRows} />;
   if (error) {
-    if (isApiError(error) && error.status === 501) {
-      return (
-        <EmptyState
-          icon="info"
-          tone="info"
-          title="Coming soon"
-          description={`${feature ?? 'This feature'} isn’t available on this server yet.`}
-        />
-      );
-    }
     if (isApiError(error) && error.status === 401) {
       return <EmptyState icon="lock" title="Sign in to continue" action={<ButtonLink href="/login" variant="primary">Sign in</ButtonLink>} />;
     }
@@ -54,7 +44,7 @@ export function QueryState({ loading, error, empty, emptyState, onRetry, feature
       <EmptyState
         icon="alert"
         tone="danger"
-        title="Couldn’t load"
+        title={feature ? `Couldn’t load ${feature.toLowerCase()}` : 'Couldn’t load'}
         description={errorMessage(error)}
         action={onRetry ? <Button onClick={onRetry}>Try again</Button> : undefined}
       />

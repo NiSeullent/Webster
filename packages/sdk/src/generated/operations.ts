@@ -216,6 +216,7 @@ export const OPERATIONS = {
   resolveSite: {"operationId":"resolveSite","method":"get","path":"/v1/resolve","tag":"sites","auth":"optional","idempotency":"none","body":"none","platformAction":null},
   restoreSite: {"operationId":"restoreSite","method":"post","path":"/v1/studio/sites/{siteId}/restore","tag":"studio","auth":"required","idempotency":"none","body":"none","platformAction":null},
   restoreVersion: {"operationId":"restoreVersion","method":"post","path":"/v1/studio/sites/{siteId}/versions/{versionId}/restore","tag":"studio","auth":"required","idempotency":"none","body":"none","platformAction":null},
+  revalidateAiSuggestion: {"operationId":"revalidateAiSuggestion","method":"post","path":"/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/revalidate","tag":"studio","auth":"required","idempotency":"none","body":"json","platformAction":null},
   reverseModerationAction: {"operationId":"reverseModerationAction","method":"post","path":"/v1/admin/actions/{actionId}/reverse","tag":"moderation","auth":"required","idempotency":"none","body":"json","platformAction":null},
   revokeOtherSessions: {"operationId":"revokeOtherSessions","method":"post","path":"/v1/auth/sessions/revoke-others","tag":"auth","auth":"required","idempotency":"none","body":"none","platformAction":null},
   revokeRole: {"operationId":"revokeRole","method":"delete","path":"/v1/admin/users/{userId}/roles/{role}","tag":"moderation","auth":"required","idempotency":"none","body":"none","platformAction":null},
@@ -261,4 +262,4 @@ export const OPERATIONS = {
 } as const satisfies Record<string, OperationInfo>;
 
 export type OperationId = keyof typeof OPERATIONS;
-export const OPERATION_COUNT = 238;
+export const OPERATION_COUNT = 239;

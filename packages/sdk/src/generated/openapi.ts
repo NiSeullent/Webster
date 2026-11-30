@@ -1101,6 +1101,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/revalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-validate a stale suggestion against the current working copy
+         * @description For a `ready` suggestion whose base no longer matches the working copy (decideAiSuggestion answered 409 `stale`): the suggestion's change (its base → its result) is merged line by line onto `files` (the client's current working copy; default the stored one), and the merged project goes through the same server validation as a new suggestion (output → parse → types → security → viewport → sandboxed compile). No provider call and no quota. Returns 201 with a NEW suggestion (`revalidated_from` = this one, base hashes = the current files; `ready` or `rejected`); this one becomes `discarded`. 409 `conflict` (details `paths`) when the user's edits overlap the AI's change — regenerate instead. It never writes project files. Module `ai` (ADR-0870).
+         *
+         *     Rate-limit class: `compile`.
+         */
+        post: operations["revalidateAiSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/sites/{siteId}/ai/suggestions/{suggestionId}/decision": {
         parameters: {
             query?: never;
@@ -1112,7 +1134,7 @@ export interface paths {
         put?: never;
         /**
          * Record the user's decision on a suggestion (applied / discarded)
-         * @description Records that the user applied (clicked Apply) or discarded a `ready` suggestion; audited. The server does not change project files: the client applies the reviewed patch to its editor and saves it like any other edit. 409 `conflict` unless the suggestion is `ready`.
+         * @description Records that the user applied (clicked Apply) or discarded a `ready` suggestion; audited. The server does not change project files: the client applies the reviewed patch to its editor and saves it like any other edit. 409 `conflict` unless the suggestion is `ready`. For `applied`, the working copy (`current_files`, default the stored one) must still match the suggestion's per-file `base_hash`: otherwise 409 `stale` (details `paths`) and nothing is recorded — re-validate (`revalidateAiSuggestion`) or regenerate (ADR-0870).
          *
          *     Rate-limit class: `studio`.
          */
@@ -3807,7 +3829,7 @@ export interface components {
          * @description Canonical error codes (docs/spec/server-modules.md §4). Clients MUST treat unknown codes as the generic error of the HTTP status class.
          * @enum {string}
          */
-        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "account_pending_deletion" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal" | "not_implemented";
+        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "stale" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "account_pending_deletion" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal" | "not_implemented";
         ValidationIssue: {
             /** @description JSON Pointer (RFC 6901) into the request, or `query.<name>` / `path.<name>`. */
             path: string;
@@ -6279,6 +6301,8 @@ export interface components {
             content: string | null;
             /** @enum {string} */
             change: "added" | "modified" | "deleted";
+            /** @description SHA-256 (hex, of the UTF-8 content) of this file in the working copy the change was computed against; null when the file did not exist there (or for suggestions stored before base hashes existed). Applying over a working copy whose file hash differs is stale (A5.7). */
+            base_hash: components["schemas"]["Sha256Hex"] | null;
         };
         AiAttempt: {
             number: number;
@@ -6307,6 +6331,8 @@ export interface components {
             attempts: components["schemas"]["AiAttempt"][];
             /** Format: int64 */
             base_revision: number | null;
+            /** @description Set on a suggestion produced by `revalidateAiSuggestion` to the stale suggestion whose change was merged onto the newer working copy and validated again (no provider call, no quota). */
+            revalidated_from: components["schemas"]["AiSuggestionId"] | null;
             created_at: components["schemas"]["Timestamp"];
             decided_at: components["schemas"]["Timestamp"] | null;
         };
@@ -6318,6 +6344,17 @@ export interface components {
         AiDecision: {
             /** @enum {string} */
             decision: "applied" | "discarded";
+            /** @description For `applied`, the hashes of the suggestion's changed paths in the client's working copy right now (unsaved edits included); a path that is not listed counts as absent. Omitted = the stored working copy is compared. Any hash that differs from the suggestion's `base_hash` → 409 `stale`, nothing recorded. */
+            current_files?: components["schemas"]["AiFileHash"][];
+        };
+        AiFileHash: {
+            path: string;
+            /** @description SHA-256 (hex) of the UTF-8 content; null = the file does not exist. */
+            hash: components["schemas"]["Sha256Hex"] | null;
+        };
+        AiRevalidate: {
+            /** @description The client's current working copy (unsaved edits included). Omitted = the stored working copy. */
+            files?: components["schemas"]["AiFileInput"][];
         };
     };
     responses: {
@@ -8329,6 +8366,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revalidateAiSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["siteId"];
+                suggestionId: components["parameters"]["suggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiRevalidate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
             429: components["responses"]["TooManyRequests"];
         };
     };

@@ -20,6 +20,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // The on-screen keyboard resizes only the visual viewport (viewport.md V-7.6): the canvas keeps its height and
+  // the page does not re-page while typing. Pinch zoom stays allowed (no maximum-scale / user-scalable=no).
+  interactiveWidget: 'resizes-visual',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: colors.light.bg },
     { media: '(prefers-color-scheme: dark)', color: colors.dark.bg },

@@ -71,7 +71,8 @@ function DmPicker({ target, onSent }: { target: ShareTarget; onSent: () => void 
   if (!viewer) {
     return <p className={s.shareNote}>Sign in to send this in a message.</p>;
   }
-  const unavailable = isApiError(convs.error) && convs.error.status === 501;
+  // Conversations failed to load (any status): sharing by handle still works.
+  const unavailable = Boolean(convs.error);
   const addPerson = async () => {
     const h = handle.trim().replace(/^@/, '').toLowerCase();
     if (!h) return;
@@ -96,7 +97,7 @@ function DmPicker({ target, onSent }: { target: ShareTarget; onSent: () => void 
       toast({ message: 'Sent', tone: 'success' });
       onSent();
     } catch (e) {
-      setError(isApiError(e) && e.status === 501 ? 'Messaging is coming soon — this couldn’t be sent yet.' : isApiError(e) ? e.message : 'Couldn’t send. Try again.');
+      setError(isApiError(e) ? e.message || 'Couldn’t send. Try again.' : 'Couldn’t send. Try again.');
     } finally {
       setBusy(false);
     }
@@ -104,7 +105,7 @@ function DmPicker({ target, onSent }: { target: ShareTarget; onSent: () => void 
   return (
     <div className={s.shareDm} data-testid="share-dm">
       {unavailable ? (
-        <p className={s.shareNote}>Messaging is coming soon. You can still add people by handle.</p>
+        <p className={s.shareNote} role="alert">Couldn’t load your conversations. You can still add people by handle.</p>
       ) : convs.loading ? (
         <p className={s.shareNote}>Loading conversations…</p>
       ) : convs.items.length > 0 ? (

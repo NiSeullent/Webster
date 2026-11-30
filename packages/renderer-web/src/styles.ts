@@ -158,6 +158,18 @@ export function rootVars(theme: Theme): Record<string, string> {
   };
 }
 
+/**
+ * Canvas root rules (A8.1): the canvas paints its own font, colour, link colour, focus ring and selection, so the
+ * host page's global `a`, `:focus-visible` and `::selection` rules (service UI) never reach site content. Values
+ * come from the current page's tokens (`--wv-*` on the page root) or the canvas root (`--wv-canvas-*`).
+ */
+export const CANVAS_STYLES = `
+.wv-canvas{font-family:var(--wv-canvas-font,system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif);color:var(--wv-canvas-color,inherit);font-size:16px;line-height:1.4;font-weight:400;font-style:normal;letter-spacing:normal;text-align:start;text-transform:none}
+.wv-canvas :where(a){color:inherit}
+.wv-canvas :where(:focus-visible){outline:var(--wv-focus-w,2px) solid var(--wv-focus,currentColor);outline-offset:2px}
+.wv-canvas ::selection{background:color-mix(in srgb,var(--wv-primary,currentColor) 30%,transparent);color:inherit}
+`.trim();
+
 /** The single scoped stylesheet (hoisted once by React 19 `<style href precedence>`). */
 export const STYLESHEET = `
 .wv-root{position:relative;color:var(--wv-on-surface);-webkit-text-size-adjust:100%;text-size-adjust:100%;forced-color-adjust:auto;box-sizing:border-box;min-width:0}

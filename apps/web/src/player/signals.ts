@@ -14,10 +14,21 @@ type WireSignal = Schema<'SignalBatch'>['signals'][number];
 export const FLUSH_INTERVAL_MS = 10_000;
 export const MAX_BATCH = 200;
 
+/**
+ * The viewport engine's clock is monotonic (`performance.now()`, ms since the document started); the wire format is
+ * host epoch ms (OpenAPI ViewportSignal.at), which the server checks against its own clock (± 7 days / 5 min). A
+ * monotonic reading is shifted by the time origin; a value that already is epoch ms is kept.
+ */
+export function epochMs(at: number, timeOrigin: number | undefined = typeof performance !== 'undefined' ? performance.timeOrigin : undefined): number {
+  if (at > 1e12) return Math.round(at);
+  const origin = timeOrigin && timeOrigin > 1e12 ? timeOrigin : Date.now() - (typeof performance !== 'undefined' ? performance.now() : 0);
+  return Math.max(0, Math.round(origin + at));
+}
+
 /** host.ts signal → OpenAPI ViewportSignal (snake_case, only the declared fields). */
 export function toWire(s: ViewportSignal, feedRequestId?: string | null): WireSignal | null {
   if (s.mode === 'preview') return null;
-  const base = { site_id: s.siteId, build_id: s.buildId, mode: s.mode, visit_id: s.visitId, at: Math.max(0, Math.round(s.at)) };
+  const base = { site_id: s.siteId, build_id: s.buildId, mode: s.mode, visit_id: s.visitId, at: epochMs(s.at) };
   switch (s.name) {
     case 'page_view': {
       const v: Record<string, unknown> = { ...base, name: 'page_view', page_id: s.pageId, page_index: s.pageIndex, page_count: s.pageCount, entry: s.entry };

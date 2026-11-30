@@ -30,7 +30,7 @@ export default async function StoryPage({ params }: { params: Params }) {
   if (story.status === 'unavailable') {
     return (
       <PublicChrome>
-        <EmptyState icon="alert" title={story.notImplemented ? 'Coming soon' : 'Can’t load this story right now'} />
+        <EmptyState icon="alert" tone="danger" title="Can’t load this story right now" description="Please try again in a moment." />
       </PublicChrome>
     );
   }

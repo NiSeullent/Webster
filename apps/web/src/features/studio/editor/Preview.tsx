@@ -4,9 +4,14 @@
  * the real <ViewportHost> in **preview** mode (no real side effects: the PlatformHost simulates platform actions,
  * runtime.md §7.4). Device frames (phone / tablet / desktop), page navigation, an error overlay with diagnostics,
  * and — in Visual Mode — click-to-select through the RenderNode identity paths (`data-wv-key`).
+ *
+ * Preview tools (A3.15, viewport.md V-6.12): a debug overlay with the engine state, arm progress, the touch
+ * threshold T, the wheel sum and the last transition; appearance switches (colour scheme, text scale, high
+ * contrast) that reach the runtime as viewer changes; and a reduced-motion toggle for the viewport. Gesture capture
+ * (`data-wv-gesture="xy"`, e.g. Slider) and scroll anchors (`data-wv-key`) are passed exactly like the player.
  */
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Diagnostic, PlatformActionName } from '@webster/wir';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import type { Diagnostic, HostChange, PlatformActionName, Viewer, ViewerAppearance } from '@webster/wir';
 import { createRuntime, type WebsterRuntime } from '@webster/runtime';
 import { STYLESHEET, WebsterCanvas, WebsterPage, webSupportsComponent } from '@webster/renderer-web';
 import { ViewportHost, type EngineSite, type PageKeyRef, type ViewportHandle } from '@webster/viewport/web';
@@ -42,10 +47,39 @@ export interface PreviewProps {
   /** Fit the frame into this box (CSS px). */
   maxWidth?: number;
   maxHeight?: number;
+  /** Preview tools state (debug overlay, appearance, reduced motion); default: all off. */
+  toolState?: PreviewTools;
 }
 
-function usePreviewHost(siteId: string, ownerId: string, site: EngineSite | null, pageRef: { current: string }, handle: { current: ViewportHandle | null }, assetUrls: Record<string, string> | undefined, onSimulated: (a: PlatformActionName, args: unknown) => void): ApiPlatformHost {
+export interface PreviewTools {
+  overlay: boolean;
+  colorScheme: 'light' | 'dark';
+  textScale: number;
+  highContrast: boolean;
+  reducedMotion: boolean;
+}
+
+export const DEFAULT_TOOLS: PreviewTools = { overlay: false, colorScheme: 'light', textScale: 1, highContrast: false, reducedMotion: false };
+
+function appearanceOf(t: PreviewTools): ViewerAppearance {
+  return { colorScheme: t.colorScheme, highContrast: t.highContrast, forcedColors: false, reducedMotion: t.reducedMotion, reducedTransparency: false, textScale: t.textScale };
+}
+
+function usePreviewHost(siteId: string, ownerId: string, site: EngineSite | null, pageRef: { current: string }, handle: { current: ViewportHandle | null }, assetUrls: Record<string, string> | undefined, onSimulated: (a: PlatformActionName, args: unknown) => void, appearance: ViewerAppearance): ApiPlatformHost {
   const toast = useToast();
+  const appearanceRef = useRef(appearance);
+  const listeners = useRef(new Set<(c: HostChange) => void>());
+  const viewer = useCallback(
+    (): Viewer => ({ authenticated: true, userId: ownerId, handle: null, displayName: null, isOwner: true, relation: null, locale: navigator.language || 'en', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, appearance: appearanceRef.current, dataSaver: false, singleKeyShortcuts: false }),
+    [ownerId],
+  );
+  // Appearance switches reach the runtime as a viewer change (theme mode keys, text scale).
+  useEffect(() => {
+    if (appearanceRef.current === appearance) return;
+    appearanceRef.current = appearance;
+    const v = viewer();
+    for (const l of listeners.current) l({ kind: 'viewer', viewer: v });
+  }, [appearance, viewer]);
   const assets = useRef(assetUrls);
   assets.current = assetUrls;
   const siteRef = useRef(site);
@@ -63,7 +97,11 @@ function usePreviewHost(siteId: string, ownerId: string, site: EngineSite | null
           const idx = Math.max(0, pages.findIndex((p) => p.id === pageRef.current));
           return { siteId, pageId: pageRef.current, buildId: 'preview', ownerId, kind: 'page', mode: 'preview', visibility: 'private', pageIndex: idx, pageCount: pages.length, storyId: null, shareUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${siteId}` };
         },
-        getViewer: () => ({ authenticated: true, userId: ownerId, handle: null, displayName: null, isOwner: true, relation: null, locale: navigator.language || 'en', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, appearance: { colorScheme: 'light', highContrast: false, forcedColors: false, reducedMotion: false, reducedTransparency: false, textScale: 1 } as never, dataSaver: false, singleKeyShortcuts: false }),
+        getViewer: viewer,
+        subscribe: (l) => {
+          listeners.current.add(l);
+          return () => listeners.current.delete(l);
+        },
         getPublicSite: () => null,
         navigatePage: async (target) => handle.current?.navigate(target, 'programmatic') ?? { ok: false, code: 'unavailable', message: 'not ready' },
         previewAssetUrl: (ref) => assets.current?.[ref.replace(/^preview:/, '')] ?? '',
@@ -93,8 +131,92 @@ function usePreviewHost(siteId: string, ownerId: string, site: EngineSite | null
   );
 }
 
+/** Engine state shown by the debug overlay. */
+interface DebugInfo {
+  state: string;
+  progress: number;
+  threshold: number;
+  wheel: number;
+  page: string;
+  transition: string;
+}
+
+function useEngineDebug(handle: { current: ViewportHandle | null }, on: boolean, deps: unknown): DebugInfo | null {
+  const [info, setInfo] = useState<DebugInfo | null>(null);
+  const lastTransition = useRef('none');
+  useEffect(() => {
+    if (!on) {
+      setInfo(null);
+      return;
+    }
+    let unsub: (() => void) | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const attach = () => {
+      const c = handle.current?.controller;
+      if (!c) {
+        timer = setTimeout(attach, 50);
+        return;
+      }
+      const read = () => {
+        const snap = c.getSnapshot();
+        const st = snap.state;
+        if (snap.transition) lastTransition.current = `${snap.transition.style} ${Math.round(snap.transition.durationMs)}ms`;
+        const T = Math.max(st.thresholds.touchOverscrollMinPx, st.thresholds.touchOverscrollViewportRatio * st.viewportHeight);
+        const next: DebugInfo = {
+          state: st.name,
+          progress: Math.round(st.progress * 100) / 100,
+          threshold: Math.round(T),
+          wheel: Math.round(st.wheel.samples.reduce((a, x) => a + x.d, 0)),
+          page: `${st.pageIndex + 1}/${st.pageCount}`,
+          transition: lastTransition.current,
+        };
+        setInfo((cur) => (cur && JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+      };
+      read();
+      unsub = c.subscribe(read);
+    };
+    attach();
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
+  }, [handle, on, deps]);
+  return info;
+}
+
+/** Preview tools bar (A3.15): debug overlay, colour scheme, text size, high contrast, reduced motion. */
+export function PreviewToolbar({ tools, onChange }: { tools: PreviewTools; onChange: (t: PreviewTools) => void }): ReactNode {
+  const set = (p: Partial<PreviewTools>) => onChange({ ...tools, ...p });
+  return (
+    <div className={s.previewTools} role="group" aria-label="Preview tools" data-testid="preview-tools">
+      <label className={s.fieldInline}>
+        <input type="checkbox" checked={tools.overlay} onChange={(e) => set({ overlay: e.target.checked })} data-testid="preview-tool-overlay" /> Debug
+      </label>
+      <select value={tools.colorScheme} onChange={(e) => set({ colorScheme: e.target.value === 'dark' ? 'dark' : 'light' })} data-testid="preview-tool-scheme" aria-label="Colour scheme">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <select value={String(tools.textScale)} onChange={(e) => set({ textScale: Number(e.target.value) || 1 })} data-testid="preview-tool-text-scale" aria-label="Text size">
+        <option value="0.85">Text 85%</option>
+        <option value="1">Text 100%</option>
+        <option value="1.25">Text 125%</option>
+        <option value="1.5">Text 150%</option>
+        <option value="2">Text 200%</option>
+      </select>
+      <label className={s.fieldInline}>
+        <input type="checkbox" checked={tools.highContrast} onChange={(e) => set({ highContrast: e.target.checked })} data-testid="preview-tool-contrast" /> High contrast
+      </label>
+      <label className={s.fieldInline}>
+        <input type="checkbox" checked={tools.reducedMotion} onChange={(e) => set({ reducedMotion: e.target.checked })} data-testid="preview-tool-motion" /> Reduce motion
+      </label>
+    </div>
+  );
+}
+
 export function Preview(props: PreviewProps): ReactNode {
   const { result, device, selectMode } = props;
+  const tools = props.toolState ?? DEFAULT_TOOLS;
+  const appearance = useMemo(() => appearanceOf(tools), [tools]);
   const [lastGood, setLastGood] = useState<PreviewResult | null>(null);
   useEffect(() => {
     if (result?.ok && result.wir) setLastGood(result);
@@ -104,7 +226,7 @@ export function Preview(props: PreviewProps): ReactNode {
   const pageRef = useRef<string>(props.page ?? site?.pages[0]?.id ?? 'home');
   const handle = useRef<ViewportHandle | null>(null);
   const [simulated, setSimulated] = useState<string | null>(null);
-  const host = usePreviewHost(props.siteId, props.ownerId, site, pageRef, handle, props.assetUrls, (a, args) => setSimulated(`Simulated: ${a} ${JSON.stringify(args ?? {})}`));
+  const host = usePreviewHost(props.siteId, props.ownerId, site, pageRef, handle, props.assetUrls, (a, args) => setSimulated(`Simulated: ${a} ${JSON.stringify(args ?? {})}`), appearance);
   const runtime = useMemo<WebsterRuntime | null>(() => {
     if (!shown?.wir) return null;
     return createRuntime({ wir: shown.wir, host, mode: 'preview', supportsComponent: webSupportsComponent, scheduleFrame: (cb) => requestAnimationFrame(() => cb()) });
@@ -162,6 +284,7 @@ export function Preview(props: PreviewProps): ReactNode {
   }
 
   const errors = result && !result.ok ? result.diagnostics.filter((d) => d.severity === 'error') : [];
+  const debug = useEngineDebug(handle, tools.overlay, runtime);
 
   return (
     <div className={s.previewWrap}>
@@ -171,6 +294,10 @@ export function Preview(props: PreviewProps): ReactNode {
         data-testid="studio-preview"
         data-device={device}
         data-select-mode={selectMode ? 'on' : 'off'}
+        data-color-scheme={tools.colorScheme}
+        data-text-scale={tools.textScale}
+        data-high-contrast={tools.highContrast ? 'on' : 'off'}
+        data-reduced-motion={tools.reducedMotion ? 'on' : 'off'}
         style={{ width: frame.w * scale, height: frame.h * scale }}
       >
         <div ref={rootRef} onClickCapture={onClickCapture} className={s.deviceScreen} style={{ width: frame.w, height: frame.h, transform: `scale(${scale})` }}>
@@ -183,6 +310,10 @@ export function Preview(props: PreviewProps): ReactNode {
                 initialPageId={pageRef.current && site.pages.some((p) => p.id === pageRef.current) ? pageRef.current : site.pages[0]!.id}
                 handleRef={handle}
                 ariaLabel={`Preview of ${site.title}`}
+                // Same gesture capture and scroll anchors as the player (src/player): a Slider (`xy`) never pages.
+                captureSelector='[data-wv-gesture="xy"],[data-wv-gesture="both"]'
+                anchorAttribute="data-wv-key"
+                {...(tools.reducedMotion ? { reducedMotion: true } : {})}
                 onPageChange={(info) => {
                   if (info.pageId) {
                     pageRef.current = info.pageId;
@@ -218,6 +349,34 @@ export function Preview(props: PreviewProps): ReactNode {
           <div className={s.simulated} role="status">
             {simulated}
           </div>
+        )}
+        {debug && (
+          <dl className={s.debugOverlay} data-testid="preview-debug" data-state={debug.state} data-progress={debug.progress} data-page={debug.page} data-transition={debug.transition} aria-label="Viewport debug">
+            <div>
+              <dt>state</dt>
+              <dd>{debug.state}</dd>
+            </div>
+            <div>
+              <dt>progress</dt>
+              <dd>{debug.progress.toFixed(2)}</dd>
+            </div>
+            <div>
+              <dt>T</dt>
+              <dd>{debug.threshold}px</dd>
+            </div>
+            <div>
+              <dt>wheel Σ</dt>
+              <dd>{debug.wheel}px</dd>
+            </div>
+            <div>
+              <dt>page</dt>
+              <dd>{debug.page}</dd>
+            </div>
+            <div>
+              <dt>transition</dt>
+              <dd>{debug.transition}</dd>
+            </div>
+          </dl>
         )}
       </div>
     </div>

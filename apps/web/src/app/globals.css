@@ -18,7 +18,9 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-a {
+/* Service UI rules never cascade into a site canvas (A8.1): the canvas root sets its own link colour, focus ring and
+   selection (renderer-web CANVAS_STYLES). :where() keeps the original specificity. */
+a:where(:not(.wv-canvas a)) {
   color: var(--wui-color-accent);
 }
 img,
@@ -35,11 +37,11 @@ h2,
 h3 {
   letter-spacing: -0.01em;
 }
-:focus-visible {
+:focus-visible:where(:not(.wv-canvas *)) {
   outline: 2px solid var(--wui-color-focus-ring);
   outline-offset: 2px;
 }
-::selection {
+:where(:not(.wv-canvas *))::selection {
   background: var(--wui-color-accent-soft);
 }
 .sr-only {

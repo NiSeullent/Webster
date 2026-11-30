@@ -6,7 +6,8 @@
  * (including the CSRF header on cookie-authenticated writes) and every response below is validated against the
  * documented schema. Implemented: auth (register / login / logout / me / sessions), users (profile by id / handle,
  * profile update), the unread count, one demo public site + Open Graph, and a minimal /v1/ws hello. Every other
- * operation answers 501 not_implemented, exactly like a server module that is not built yet.
+ * operation answers 501 not_implemented; the web app renders that as its regular error state (G8.10 — there is no
+ * "coming soon" state: every module of the real server is built).
  *
  *   node tests/stub-api.mjs            # port 19080 (agent 08: 19000 + 8·10 + 0)
  *   STUB_PORT=19081 node tests/stub-api.mjs

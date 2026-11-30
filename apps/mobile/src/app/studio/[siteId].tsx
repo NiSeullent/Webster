@@ -1,9 +1,9 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, View } from 'react-native';
 import type { Schema } from '@webster/sdk';
 import { Autosaver, SIMPLE_GROUPS, Studio, sdkConflict, setSimpleField, simpleFields, type AutosaveState, type StudioBackend } from '@webster/studio-core';
-import { Button, QueryState, Screen, Text, TextField } from '@/ui';
+import { Button, List, ListRow, QueryState, Screen, Text, TextField } from '@/ui';
 import { api } from '@/lib/api';
 import { errorText } from '@/features/studio/errors';
 import { NativePreview, usePreviewBuild } from '@/features/studio/NativePreview';
@@ -33,9 +33,18 @@ function backend(siteId: string): StudioBackend {
   };
 }
 
+async function loadFiles(siteId: string) {
+  const list = await api.call('listSiteFiles', { path: { siteId } });
+  const files = await Promise.all(list.items.map(async (m) => api.call('getSiteFile', { path: { siteId, filePath: m.path } })));
+  return files.map((f) => ({ path: f.path, content: f.content, revision: f.revision }));
+}
+
 /**
  * Mobile Studio project: the Simple editor (intro / composition / component texts) on the shared studio-core state
  * with autosave, a server-compiled preview rendered natively, and publishing behind an explicit confirmation.
+ * Like the web Studio: versions (listVersions / saveVersion / restoreVersion), conflict resolution after a 409
+ * ("Reload theirs" / "Keep mine (overwrite)" through the autosaver), and Unpublish / Delete (unpublishSite /
+ * deleteSite, typed confirmation) — A5.mobile, G8.7.
  */
 export default function StudioProjectScreen() {
   const { siteId } = useLocalSearchParams<{ siteId: string }>();
@@ -51,7 +60,86 @@ export default function StudioProjectScreen() {
   const [showPreview, setShowPreview] = useState(false);
   const [audience, setAudience] = useState<Visibility>('public');
   const [busy, setBusy] = useState(false);
+  const [versions, setVersions] = useState<Schema<'SiteVersionSummary'>[] | null>(null);
+  const [versionMessage, setVersionMessage] = useState('');
+  const [deleteText, setDeleteText] = useState('');
   const preview = usePreviewBuild(siteId, showPreview ? previewNonce : -1);
+
+  async function loadVersions() {
+    try {
+      setVersions((await api.call('listVersions', { path: { siteId }, query: { limit: 20 } })).items);
+    } catch (e) {
+      Alert.alert('Versions', errorText(e));
+    }
+  }
+
+  async function saveVersion() {
+    setBusy(true);
+    try {
+      await autosaver.current?.flush();
+      await api.call('saveVersion', { path: { siteId }, body: { message: versionMessage.trim() } });
+      setVersionMessage('');
+      await loadVersions();
+    } catch (e) {
+      Alert.alert('Not saved', errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doRestore(v: Schema<'SiteVersionSummary'>) {
+    setBusy(true);
+    try {
+      await autosaver.current?.flush();
+      await api.call('restoreVersion', { path: { siteId, versionId: v.id } });
+      const files = await loadFiles(siteId);
+      const cur = studio.sources();
+      // one undoable transaction, like the web editor; then the restored revisions are the saved state
+      studio.applyPatch([...files.map((f) => ({ path: f.path, content: f.content })), ...Object.keys(cur).filter((p) => !files.some((f) => f.path === p)).map((p) => ({ path: p, content: null }))], `Restore version ${v.number}`, 'system');
+      for (const f of files) studio.markSaved(f.path, f.revision, f.content);
+      for (const p of Object.keys(studio.getState().saved)) if (!files.some((f) => f.path === p)) studio.markDeleted(p);
+      await loadVersions();
+      Alert.alert('Restored', `Version ${v.number} is your working copy again.`);
+    } catch (e) {
+      Alert.alert('Not restored', errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmRestore(v: Schema<'SiteVersionSummary'>) {
+    Alert.alert(`Restore version ${v.number}?`, 'Your working copy is replaced (you can undo it; saved versions never change).', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Restore', style: 'destructive', onPress: () => void doRestore(v) },
+    ]);
+  }
+
+  function confirmUnpublish() {
+    if (!site) return;
+    Alert.alert('Unpublish site?', `“${site.title}” stops being available to others until you publish again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Unpublish',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setSite(await api.call('unpublishSite', { path: { siteId }, body: { confirm: true } }));
+          } catch (e) {
+            Alert.alert('Not unpublished', errorText(e));
+          }
+        },
+      },
+    ]);
+  }
+
+  async function doDelete() {
+    try {
+      await api.call('deleteSite', { path: { siteId } });
+      router.replace('/(tabs)/studio');
+    } catch (e) {
+      Alert.alert('Not deleted', errorText(e));
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +153,7 @@ export default function StudioProjectScreen() {
         studio.load(files.map((f) => ({ path: f.path, content: f.content, revision: f.revision })));
         autosaver.current = new Autosaver(studio, backend(siteId), { onChange: setSave, isConflict: sdkConflict });
         setLoaded(true);
+        void loadVersions();
       } catch (e) {
         if (alive) setError(e);
       }
@@ -115,13 +204,22 @@ export default function StudioProjectScreen() {
     ]);
   }
 
-  const status = save ? (save.status === 'saving' ? 'Saving…' : save.status === 'conflict' ? 'Changed elsewhere — reload' : save.status === 'error' ? 'Save failed' : state.dirty.length ? 'Unsaved changes' : 'All changes saved') : '';
+  const status = save ? (save.status === 'saving' ? 'Saving…' : save.status === 'conflict' ? 'Changed elsewhere' : save.status === 'error' ? 'Save failed' : state.dirty.length ? 'Unsaved changes' : 'All changes saved') : '';
   const errs = preview.build?.diagnostics.filter((d) => d.severity === 'error') ?? [];
 
   return (
     <Screen title={site?.title ?? 'Studio'} subtitle={site ? `${site.kind} · ${site.state} · ${status}` : undefined}>
       <Stack.Screen options={{ title: site?.title ?? '' }} />
       <QueryState loading={!loaded && !error} error={error} feature="Studio">
+        {save?.conflicts.map((c) => (
+          <View key={c.path} accessibilityRole="alert" style={{ gap: 8 }}>
+            <Text>{`${c.path} was changed on another device (revision ${c.serverRevision ?? 'deleted'}).`}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button title="Reload theirs" onPress={() => void autosaver.current?.resolve(c.path, 'theirs')} />
+              <Button title="Keep mine (overwrite)" variant="primary" onPress={() => void autosaver.current?.resolve(c.path, 'mine')} />
+            </View>
+          </View>
+        ))}
         {fields.length === 0 ? <Text secondary>This site has no Simple fields: edit it in Studio on the web (Visual, Code or AI Mode).</Text> : null}
         {SIMPLE_GROUPS.map((g) => {
           const fs = fields.filter((f) => f.group === g.id);
@@ -176,6 +274,40 @@ export default function StudioProjectScreen() {
           ))}
         </View>
         <Button title="Publish…" variant="primary" loading={busy} disabled={!site} onPress={confirmPublish} />
+        <Text variant="title3">Versions</Text>
+        <TextField label="Version message" value={versionMessage} onChangeText={setVersionMessage} maxLength={500} placeholder="What changed?" />
+        <Button title="Save version" loading={busy} onPress={saveVersion} />
+        {versions === null ? (
+          <Text secondary>Loading versions…</Text>
+        ) : versions.length === 0 ? (
+          <Text secondary>No versions yet.</Text>
+        ) : (
+          <List>
+            {versions.map((v) => (
+              <ListRow
+                key={v.id}
+                title={`v${v.number}${v.published ? ' · published' : ''}${v.message ? ` — ${v.message}` : ''}`}
+                subtitle={`${new Date(v.created_at).toLocaleString()}${v.restored_from_version_id ? ' · restored' : ''} · tap to restore`}
+                icon="activity"
+                onPress={() => confirmRestore(v)}
+              />
+            ))}
+          </List>
+        )}
+        <Text variant="title3">Danger zone</Text>
+        {site?.state === 'published' ? <Button title="Unpublish" onPress={confirmUnpublish} /> : null}
+        <TextField label={`Type “${site?.title ?? ''}” to delete this site`} value={deleteText} onChangeText={setDeleteText} autoCapitalize="none" autoCorrect={false} />
+        <Button
+          title="Delete site"
+          variant="danger"
+          disabled={!site || deleteText.trim() !== site.title.trim()}
+          onPress={() =>
+            Alert.alert('Delete site?', 'It is unpublished now and can be restored from Studio on the web for 30 days.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete', style: 'destructive', onPress: () => void doDelete() },
+            ])
+          }
+        />
       </QueryState>
     </Screen>
   );

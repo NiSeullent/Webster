@@ -855,6 +855,7 @@ type Policy interface {
 | `already_exists` | 409 | Unique resource already present (collection item, open report) |
 | `handle_taken` / `email_taken` | 409 | Registration or handle change |
 | `revision_conflict` | 409 | `base_revision` mismatch (Studio files) |
+| `stale` | 409 | A reviewed change no longer matches its base (AI suggestion applied over a changed working copy, ADR-0870) |
 | `idempotency_conflict` | 409 | Same Idempotency-Key, different request |
 | `payload_too_large` | 413 | Body or upload too large |
 | `quota_exceeded` | 413 / 422 | Storage or project quota, collection size |

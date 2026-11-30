@@ -41,7 +41,7 @@ export default async function SitePage({ params, searchParams }: { params: Param
   if (loaded.status === 'unavailable') {
     return (
       <PublicChrome>
-        <EmptyState icon="alert" title={loaded.notImplemented ? 'Coming soon' : 'Can’t load this site right now'} description="Please try again in a moment." />
+        <EmptyState icon="alert" tone="danger" title="Can’t load this site right now" description="Please try again in a moment." />
       </PublicChrome>
     );
   }

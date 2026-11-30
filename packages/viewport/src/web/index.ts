@@ -8,5 +8,6 @@ export {
   safeSessionStorage,
 } from './dom.js';
 export { VIEWPORT_CSS } from './styles.js';
+export { browserAppearance, textScaleFromRootFontSize, type AppearanceWindow } from './appearance.js';
 export type { PageChangeInfo, NextSiteResult, PrevSiteResult } from '../controller.js';
 export type { EngineSite, EnginePage, EndCardAction, EndCardFollow } from '../engine/types.js';

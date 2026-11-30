@@ -902,3 +902,98 @@
     justify-content: center;
   }
 }
+
+/* Preview tools (A3.15): debug overlay over the device frame, appearance / motion switches under the preview bar. */
+.previewTools {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--wui-color-border);
+  font-size: 13px;
+}
+
+.previewTools select {
+  font: inherit;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--wui-color-border);
+  background: var(--wui-color-surface);
+  color: var(--wui-color-text);
+}
+
+.debugOverlay {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 30;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(17, 24, 39, 0.88);
+  color: #fff;
+  font: 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  pointer-events: none;
+}
+
+.debugOverlay div {
+  display: contents;
+}
+
+.debugOverlay dt {
+  opacity: 0.7;
+}
+
+.debugOverlay dd {
+  margin: 0;
+}
+
+/* Site management (Manage sheet): submissions, stats, history. */
+.manageList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.manageRow {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: 10px;
+}
+
+.manageRow[data-unread='true'] {
+  border-color: var(--wui-color-accent);
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  padding: 10px 12px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: 10px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 20px;
+}
+
+.danger {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--wui-color-danger);
+  border-radius: 10px;
+}

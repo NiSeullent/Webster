@@ -11,13 +11,14 @@ import (
 )
 
 const suggestionCols = `id, site_id, user_id, status, prompt, summary, provider, model, is_llm, files, diagnostics, attempts,
-	base_revision, input_tokens, output_tokens, created_at, decided_at`
+	base_revision, input_tokens, output_tokens, created_at, decided_at, base_files, revalidated_from`
 
 func scanSuggestion(row pgx.Row) (Suggestion, error) {
 	var s Suggestion
-	var files, diags, attempts []byte
+	var files, diags, attempts, bases []byte
 	err := row.Scan(&s.ID, &s.SiteID, &s.userID, &s.Status, &s.Prompt, &s.Summary, &s.Provider, &s.Model, &s.IsLLM,
-		&files, &diags, &attempts, &s.BaseRevision, &s.inputTokens, &s.outputTokens, &s.CreatedAt, &s.DecidedAt)
+		&files, &diags, &attempts, &s.BaseRevision, &s.inputTokens, &s.outputTokens, &s.CreatedAt, &s.DecidedAt, &bases,
+		&s.RevalidatedFrom)
 	if err != nil {
 		return s, err
 	}
@@ -33,6 +34,9 @@ func scanSuggestion(row pgx.Row) (Suggestion, error) {
 		return s, err
 	}
 	if err := json.Unmarshal(attempts, &s.Attempts); err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal(bases, &s.baseFiles); err != nil {
 		return s, err
 	}
 	if s.Files == nil {
@@ -51,11 +55,16 @@ func (m *Module) insert(ctx context.Context, q db.Querier, s Suggestion) error {
 	files, _ := json.Marshal(s.Files)
 	diags, _ := json.Marshal(s.Diagnostics)
 	attempts, _ := json.Marshal(s.Attempts)
+	bases := s.baseFiles
+	if bases == nil {
+		bases = []baseFile{}
+	}
+	baseJSON, _ := json.Marshal(bases)
 	_, err := q.Exec(ctx, `INSERT INTO ai_suggestions (id, site_id, user_id, status, prompt, summary, provider, model, is_llm,
-		files, diagnostics, attempts, base_revision, input_tokens, output_tokens, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+		files, diagnostics, attempts, base_revision, input_tokens, output_tokens, created_at, base_files, revalidated_from)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
 		s.ID, s.SiteID, s.userID, s.Status, s.Prompt, s.Summary, s.Provider, s.Model, s.IsLLM, files, diags, attempts,
-		s.BaseRevision, s.inputTokens, s.outputTokens, s.CreatedAt)
+		s.BaseRevision, s.inputTokens, s.outputTokens, s.CreatedAt, baseJSON, s.RevalidatedFrom)
 	return err
 }
 
@@ -71,6 +80,8 @@ func (m *Module) get(ctx context.Context, q db.Querier, siteID, id string, lock 
 func (m *Module) usedToday(ctx context.Context, userID string, now time.Time) (int, time.Time, error) {
 	day := now.UTC().Truncate(24 * time.Hour)
 	var n int
-	err := m.d.DB.Pool.QueryRow(ctx, `SELECT count(*) FROM ai_suggestions WHERE user_id = $1 AND created_at >= $2`, userID, day).Scan(&n)
+	// Re-validations (revalidated_from set) call no provider and are not counted (ADR-0870).
+	err := m.d.DB.Pool.QueryRow(ctx, `SELECT count(*) FROM ai_suggestions WHERE user_id = $1 AND created_at >= $2
+		AND revalidated_from IS NULL`, userID, day).Scan(&n)
 	return n, day.Add(24 * time.Hour), err
 }

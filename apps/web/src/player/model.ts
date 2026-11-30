@@ -41,7 +41,9 @@ export function viewerOf(me: Me | null, site: PublicSite | null, env: RenderEnv,
     timeZone: env.timeZone || 'UTC',
     appearance,
     dataSaver: false,
-    singleKeyShortcuts: true,
+    // The viewer's "Single-key shortcuts" preference (Settings → Appearance, src/player/preferences.tsx) arrives in
+    // `extras` once known on the client; on by default (WCAG 2.1.4 lets the user turn j/k off, A3.12).
+    singleKeyShortcuts: extras.singleKeyShortcuts ?? true,
     ...extras,
   };
 }

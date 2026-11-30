@@ -1,5 +1,7 @@
 /**
  * Static CSS of the web binding (service UI chrome only; site content is never styled here, design.md D-2.4).
+ * The next-page hint is drawn over site content and inherits the canvas root's (site body) font, not the service font
+ * (A8.1); the end card, toasts and buttons are service UI.
  * Service tokens come from `--wui-*` custom properties (`@webster/design/service`) with fallbacks.
  */
 export const VIEWPORT_CSS = `
@@ -21,7 +23,7 @@ export const VIEWPORT_CSS = `
 .wv-btn[data-primary]{background:var(--wui-color-primary,#2F45C6);border-color:transparent;color:var(--wui-color-on-primary,#FFF)}
 .wv-btn:focus-visible{outline:3px solid var(--wui-color-focus,#2F45C6);outline-offset:2px}
 .wv-skeleton{width:70%;max-width:320px;height:14px;border-radius:7px;background:var(--wui-color-outline,#8A8C95);opacity:.25}
-.wv-indicator{position:absolute;left:50%;z-index:10;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--wui-color-surface-raised,#FFF);color:var(--wui-color-text,#111114);box-shadow:0 4px 16px #0000002E;font:600 13px/1.2 var(--wui-font-ui,system-ui,sans-serif);transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity 120ms linear}
+.wv-indicator{position:absolute;left:50%;z-index:10;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--wui-color-surface-raised,#FFF);color:var(--wui-color-text,#111114);box-shadow:0 4px 16px #0000002E;font-family:inherit;font-weight:600;font-size:13px;line-height:1.2;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity 120ms linear}
 .wv-indicator[data-dir="next"]{bottom:calc(16px + var(--wv-inset-bottom,0px))}
 .wv-indicator[data-dir="prev"]{top:calc(16px + var(--wv-inset-top,0px))}
 .wv-indicator[data-armed="1"]{background:var(--wui-color-primary,#2F45C6);color:var(--wui-color-on-primary,#FFF)}

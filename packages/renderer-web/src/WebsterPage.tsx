@@ -8,10 +8,10 @@
  */
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { AssetUrlOptions, AssetValue, RenderNode, RenderValue } from '@webster/wir';
-import { cssFamilyName, t, type WebsterRuntime } from '@webster/runtime';
+import { cssFamilyName, cssFontFamily, t, type WebsterRuntime } from '@webster/runtime';
 import { hashPath, type WebRenderCtx } from './context.js';
 import { NodeBoundary, NodeView } from './render.js';
-import { STYLESHEET, rootVars } from './styles.js';
+import { CANVAS_STYLES, STYLESHEET, rootVars } from './styles.js';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -39,6 +39,17 @@ function useCommit(instance: WebsterRuntime, pageKey: string) {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+/**
+ * The viewer appearance, re-read on every host change: a text-scale (or reduced-motion) change alone leaves the
+ * render tree equal, so no commit is published, yet every text size changes (A3.13). The runtime's own host
+ * listener runs first (it subscribed at creation), so the snapshot is already updated.
+ */
+function useViewerAppearance(instance: WebsterRuntime) {
+  const subscribe = useCallback((cb: () => void) => instance.host.subscribe?.(() => cb()) ?? (() => {}), [instance]);
+  const get = useCallback(() => instance.viewerAppearance, [instance]);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
 function hasLevel1(n: RenderNode): boolean {
   if (n.type === 'Heading' && n.a11y?.level === 1) return true;
   return n.children.some(hasLevel1);
@@ -54,7 +65,7 @@ export function WebsterPage({ instance, pageKey, inert = false, insets, dpr, lan
   const right = insets?.right ?? 0;
   const bottom = insets?.bottom ?? 0;
   const left = insets?.left ?? 0;
-  const appearance = instance.viewerAppearance;
+  const appearance = useViewerAppearance(instance);
   const hasH1 = useMemo(() => hasLevel1(commit.root), [commit.root]);
   const buildId = instance.buildId;
   const ctx = useMemo<WebRenderCtx | null>(() => {
@@ -184,11 +195,42 @@ export interface WebsterCanvasProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-/** Canvas root: `container-type: size` (canvas units), clipping and overlay containment. Size it to the canvas W×H. */
+/** The site's body font stack for a page (what `Text` uses), asset fonts under their build-scoped names. */
+export function siteBodyFont(instance: WebsterRuntime, pageKey: string): string | undefined {
+  if (instance.status === 'failed') return undefined;
+  try {
+    const fonts = new Set((instance.doc?.design.fonts ?? []).filter((f) => f.source === 'asset').map((f) => f.family));
+    return cssFontFamily(instance.theme(pageKey).typography('body').family, (f) => (fonts.has(f) ? `wv-${instance.buildId}-${f}` : f));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Canvas root: `container-type: size` (canvas units), clipping and overlay containment. Size it to the canvas W×H.
+ * With `instance` + `pageKey` it also sets the site's own body font and text colour, and CANVAS_STYLES give the
+ * canvas its own link colour, focus ring and selection, so the service UI's global rules never cascade into a site
+ * (A8.1, design.md D-2.4).
+ */
 export function WebsterCanvas({ instance, pageKey, children, style, ref }: WebsterCanvasProps): ReactNode {
-  const bg = instance && pageKey && instance.status !== 'failed' ? instance.theme(pageKey).color('surface') : undefined;
+  const live = instance && pageKey && instance.status !== 'failed' ? instance : null;
+  let bg: string | undefined;
+  let font: string | undefined;
+  let color: string | undefined;
+  if (live && pageKey) {
+    try {
+      const th = live.theme(pageKey);
+      bg = th.color('surface');
+      color = th.color('onSurface');
+      font = siteBodyFont(live, pageKey);
+    } catch {
+      bg = undefined;
+    }
+  }
+  const vars = { ...(font ? { '--wv-canvas-font': font } : {}), ...(color ? { '--wv-canvas-color': color } : {}) } as CSSProperties;
   return (
-    <div ref={ref} className="wv-canvas" data-wv-canvas="" style={{ position: 'relative', overflow: 'hidden', containerType: 'size', contain: 'paint', overscrollBehaviorY: 'none', background: bg, ...style }}>
+    <div ref={ref} className="wv-canvas" data-wv-canvas="" style={{ position: 'relative', overflow: 'hidden', containerType: 'size', contain: 'paint', overscrollBehaviorY: 'none', background: bg, ...vars, ...style }}>
+      <style data-wv-canvas-styles="">{CANVAS_STYLES}</style>
       {children}
     </div>
   );

@@ -74,12 +74,23 @@ type Suggestion struct {
 	Diagnostics  []Diagnostic     `json:"diagnostics"`
 	Attempts     []Attempt        `json:"attempts"`
 	BaseRevision *int64           `json:"base_revision"`
-	CreatedAt    time.Time        `json:"created_at"`
-	DecidedAt    *time.Time       `json:"decided_at"`
+	// RevalidatedFrom is the stale suggestion this one re-validated (ADR-0870); nil for provider results.
+	RevalidatedFrom *string    `json:"revalidated_from"`
+	CreatedAt       time.Time  `json:"created_at"`
+	DecidedAt       *time.Time `json:"decided_at"`
 
 	userID       string
 	inputTokens  int
 	outputTokens int
+	// baseFiles keeps the base content of every changed path (revalidation merges from it; never served).
+	baseFiles []baseFile
+}
+
+// baseFile is one changed path in the working copy a suggestion was computed against (column base_files).
+type baseFile struct {
+	Path    string  `json:"path"`
+	Hash    *string `json:"hash"`
+	Content *string `json:"content"`
 }
 
 // SuggestionFile is one changed file of a proposal.
@@ -87,6 +98,8 @@ type SuggestionFile struct {
 	Path    string  `json:"path"`
 	Content *string `json:"content"`
 	Change  string  `json:"change"` // added | modified | deleted
+	// BaseHash is the SHA-256 of this path in the base working copy (nil: it did not exist, or a legacy row).
+	BaseHash *string `json:"base_hash"`
 }
 
 // Attempt records one validation round.

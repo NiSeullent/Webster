@@ -6,7 +6,7 @@
 import { createRuntime, type WebsterRuntime } from '@webster/runtime';
 import { webSupportsComponent } from '@webster/renderer-web';
 import type { ApiPlatformHost } from '@webster/sdk/platform-host';
-import type { EngineSite } from '@webster/viewport/web';
+import { browserAppearance, type EngineSite } from '@webster/viewport/web';
 import type { HostChange, PageTarget, PlatformResult, SiteContext, Viewer, ViewerAppearance, ViewportMode } from '@webster/wir';
 import { engineSiteOf, initialPageKey, siteContextOf, viewerOf, type Me, type PublicSite, type RenderEnv, type Story } from './model';
 import type { PlatformHostFactory } from './useWebPlatformHost';
@@ -30,7 +30,7 @@ export interface SiteSession {
   /** Current page (kept in the SiteContext). */
   setPage(pageKey: string): void;
   /** Real viewer data after mount (appearance, time zone, data saver). */
-  setViewer(patch: { appearance?: ViewerAppearance; timeZone?: string; me?: Me | null; dataSaver?: boolean }): void;
+  setViewer(patch: { appearance?: ViewerAppearance; timeZone?: string; me?: Me | null; dataSaver?: boolean; singleKeyShortcuts?: boolean }): void;
   context(): SiteContext;
   /** The viewport handle's navigate, wired once the host is mounted. */
   bindNavigate(fn: ((t: PageTarget) => PlatformResult<{ pageId: string; pageIndex: number }>) | null): void;
@@ -53,6 +53,8 @@ export interface SessionInit {
   reportDiagnostic?: (d: unknown) => void;
   /** A previous `rt.snapshot()` of the same build (Feed bundle cache, viewport.md V-10.5). */
   snapshot?: string | null;
+  /** The viewer's single-key shortcut preference (`Viewer.singleKeyShortcuts`, A3.12). Default true. */
+  singleKeyShortcuts?: boolean;
 }
 
 const raf: ((cb: () => void) => void) | undefined =
@@ -64,7 +66,7 @@ export function createSiteSession(init: SessionInit): SiteSession {
   const build = story?.build ?? site.build;
   let ctx = siteContextOf(site, mode, initialPageKey(site, init.initialPageSlug), story);
   let me = init.me;
-  let extras: Partial<Viewer> = {};
+  let extras: Partial<Viewer> = init.singleKeyShortcuts === false ? { singleKeyShortcuts: false } : {};
   let appearance = init.appearance;
   let viewer = viewerOf(me, site, env, appearance, extras);
   const listeners = new Set<(c: HostChange) => void>();
@@ -135,6 +137,7 @@ export function createSiteSession(init: SessionInit): SiteSession {
       if (patch.appearance) appearance = patch.appearance;
       if (patch.timeZone) extras = { ...extras, timeZone: patch.timeZone };
       if (patch.dataSaver !== undefined) extras = { ...extras, dataSaver: patch.dataSaver };
+      if (patch.singleKeyShortcuts !== undefined) extras = { ...extras, singleKeyShortcuts: patch.singleKeyShortcuts };
       viewer = viewerOf(me, site, env, appearance, extras);
       emit({ kind: 'viewer', viewer });
     },
@@ -166,19 +169,11 @@ export function createSiteSession(init: SessionInit): SiteSession {
   };
 }
 
-/** The viewer's actual appearance (media queries), applied after hydration. */
-export function browserAppearance(): ViewerAppearance {
-  const mq = (q: string) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(q).matches;
-  const forced = document.documentElement.dataset.theme;
-  return {
-    colorScheme: forced === 'dark' || forced === 'light' ? forced : mq('(prefers-color-scheme: dark)') ? 'dark' : 'light',
-    highContrast: mq('(prefers-contrast: more)'),
-    forcedColors: mq('(forced-colors: active)'),
-    reducedMotion: mq('(prefers-reduced-motion: reduce)'),
-    reducedTransparency: mq('(prefers-reduced-transparency: reduce)'),
-    textScale: 1,
-  };
-}
+/**
+ * The viewer's actual appearance (media queries, service theme, and the text scale from the browser's default font
+ * size — A3.13), applied after hydration. Lives in @webster/viewport/web (unit-tested there).
+ */
+export { browserAppearance };
 
 export function browserTimeZone(): string {
   try {
