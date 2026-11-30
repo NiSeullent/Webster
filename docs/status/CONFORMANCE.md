@@ -17,7 +17,7 @@ G6 links/infra/process/deliverables, G7 security, G8 reality sweep), updated wit
 documents, present and checked). **partial** — implemented with a named remainder (see the Gap column and
 [Unfinished / unverifiable](#unfinished--unverifiable-in-this-container)). **unverifiable** — implemented as far as
 this container allows, but the requirement can only be confirmed on hardware or services that are not available here
-(iOS/Android devices, real push/payment providers, GitHub Actions, editor hosts).
+(iOS/Android devices, real push/payment providers, editor hosts).
 
 Abbreviations: `srv/` = `server/internal/`, `web/` = `apps/web/`, `mob/` = `apps/mobile/`, `pkg/` = `packages/`.
 "suite X" = `apps/web/tests/ci/e2e-suite.sh X` (real Go API, sandboxed compiler, Postgres/Valkey/NATS/Meilisearch/S3,
@@ -79,7 +79,7 @@ are kept so the audit reports and `docs/status/A10.md` can be cross-referenced.
 | A3.13 | 강제 축소 / 무조건 채우기 금지 | met (web, native code) | web: no scaling, pinch zoom allowed, `browserAppearance` derives textScale from the root font size (W3); native (W5): `mob/src/player/appearance.ts` reads `PixelRatio.getFontScale()` live, renderer-native scales text (incl. NextHint) with the D-6.4 caps | `tests/real/w3.spec.ts` (A3.13), viewport `appearance.test.ts`, `mob/tests/player.test.ts`, renderer-native text-scale/parity tests; Dynamic Type on device U1 |
 | A3.14 | Native viewport parity | met (code) | W5: same engine; next-site preload, anchors, persisted restore, haptics (expo-haptics), modal, low memory, data saver, visible Next site button | viewport native conformance, renderer-native, mobile tests; device U1 |
 | A3.15 | Studio preview tooling (V-6.12) | met (W3) | debug overlay (state/progress/T/wheel sum), appearance switch, reduced-motion toggle; preview passes `captureSelector`/`anchorAttribute` | `apps/web/tests/studio/w3.spec.ts` A3.15 (fails with `captureSelector` removed) |
-| A3.16 | Viewport performance benchmark in CI | met (W1) | renderer-web / renderer-native benches (76 pages), CI job `viewport-perf` running `pnpm --filter @webster/viewport e2e` | benches + viewport e2e locally; GitHub Actions U6 |
+| A3.16 | Viewport performance benchmark in CI | met (W1) | renderer-web / renderer-native benches (76 pages), CI job `viewport-perf` running `pnpm --filter @webster/viewport e2e` | benches + viewport e2e locally; GitHub Actions [run 46343316630](https://github.com/NiSeullent/Webster/actions/runs/46343316630) (`viewport-perf` green) |
 
 ## 제4조. SNS 기능 (audits G3, G4)
 
@@ -245,7 +245,7 @@ are kept so the audit reports and `docs/status/A10.md` can be cross-referenced.
 | A12.openapi | OpenAPI 문서 | met | `docs/api/openapi.yaml` (239 operations; additive changes: `exclude_kind`, `account_pending_deletion`, `SitePage.moderated`, AI base hashes / `revalidateAiSuggestion`), SDK regenerated | sdk generated-file checks, testkit response validation |
 | A12.specs | 언어 및 디자인 공식 명세 | met | docs/spec/language.md, design.md, wir.md, components.md, viewport.md, runtime.md | conformance pinned to them |
 | A12.samples | 개인, 기업, 창작자, 스토리 샘플 | met | `samples/personal`, `company`, `creator`, `story` (+ `restaurant`, `shop`) | seed publishes all six; templates tests |
-| A12.ci | 자동화 테스트 및 CI 파이프라인 | met (Actions unverifiable) | `.github/workflows/ci.yml` (go, node incl. `wv fmt --check` and `check-op-coverage --strict`, conformance, docker incl. manifest check, viewport-perf, e2e-stub, e2e-real matrix) | each step's command run locally; GitHub Actions U6 |
+| A12.ci | 자동화 테스트 및 CI 파이프라인 | met | `.github/workflows/ci.yml` (go, node incl. `wv fmt --check` and `check-op-coverage --strict`, conformance, docker incl. manifest check, viewport-perf, e2e-stub, e2e-real matrix) | GitHub Actions [run 46343316630](https://github.com/NiSeullent/Webster/actions/runs/46343316630) on `main` (74887b8): **14/14 jobs green** — go, node, conformance, docker, viewport-perf, e2e-stub and the e2e-real matrix (full, real, a05, a06, studio, a09, security, a11y); see U6 |
 | A12.ops | 운영, 백업, 복구, 장애 대응 문서 | met (W1) | docs/ops/ (install, configuration, backup owner-only, restore with `webster admin reindex`, incident-response, monitoring) | Go `cmd/webster/reindex_test.go`; backup.sh file modes 0600/0700 |
 | G1.doc | Traceability document referenced by master-order.md | met | this file | — |
 
@@ -296,7 +296,7 @@ Recorded instead of hidden (Master Order 최종 명령). "U" items cannot be ver
 | U3 | E-mail through a real relay | SMTP adapter tested against an in-process server only; there is no e-mail verification flow, so only operator-verified addresses get notification mail. |
 | U4 | Screen readers, dark / high-contrast audits | axe and keyboard checks run in Chromium; no NVDA/VoiceOver/TalkBack here. |
 | U5 / D-1 | Native hardware-keyboard paging (A3.12 native) | Not implemented: React Native core has no global hardware-key event API; it needs a native module + config plugin and a device to test. Web keyboard paging and the single-key toggle are done. |
-| U6 | GitHub Actions | The workflow is linted (`yaml.safe_load`) and each step's command was run locally; the hosted workflow itself cannot run here. Docker image builds need `--network host` and the proxy CA secret in this sandbox. |
+| U6 | GitHub Actions — **now verified** | After the repository was pushed to GitHub, [run 46343316630](https://github.com/NiSeullent/Webster/actions/runs/46343316630) on `main` passed all 14 jobs. The first runs exposed four CI-only problems, each fixed and re-run: (1) wview-lang fuzz timeout and compile-perf median on the 2-vCPU runner → vitest timeouts 30 s, perf asserts best-of-15 < 50 ms, `turbo --concurrency=2` (44048b9); (2) the TypeScript job had no Chromium for the `wv preview` browser test → install step (d209409) and (3) Turborepo strict env mode dropped `PW_CHROMIUM` → `passThroughEnv` (53b110b); (4) Meilisearch indexing waits and a CDP-timed fling were machine-speed dependent → `testkit.Scaled` with `WEBSTER_TEST_TIME_SCALE=4` in CI (5b31afb) and a queued fling gesture, reproduced with `WV_CPU_THROTTLE` (74887b8). Commit 44048b9 is authored `webster-dev@localhost` and shows as Unverified on GitHub (rewriting pushed `main` was not done). |
 | U7 | Already handed-out signed URLs | A presigned S3 URL for a public asset or a DM attachment stays fetchable until it expires (≤ 10 min, `PublicSignedTTL`) after a takedown, block or message deletion (ADR-0821/0822). |
 | U8 / D-2 | Real payment service provider | Only noop, log and the signed `fake` provider exist; with the production default, checkout answers `not_supported`. No PSP sandbox or credentials here (제7조 "필요한 경우"). |
 | U9 | Real LLM in AI Mode | The `anthropic` provider was exercised against a local stub of the Messages API (audit G5); there is no API key here, so generation quality of a real model is unverified. The default `local` provider is rule-based and labelled "Not an LLM". |

@@ -6,7 +6,7 @@ works through them; each item is marked done in `docs/status/A10.md` when fixed 
 **Status (final integration, A10 W1–W5 merged):** every item 1–24 is done. Items 1–19 and 23 were closed in Stage C
 step 1, items 20–22 in Stage C step 2 (details and tests in `docs/status/A10.md`). Item 24 was closed by the final
 integration: the W2 add/add conflict kept the W1 script, `PENDING` is empty and CI runs `check-op-coverage --strict`.
-Item 19's workflow is written and every step runs locally, but GitHub Actions cannot run in this container.
+Item 19's workflow is written, every step runs locally, and on GitHub [run 46343316630](https://github.com/NiSeullent/Webster/actions/runs/46343316630) passed all 14 jobs (see CONFORMANCE.md U6).
 Requirement-level status of the whole Master Order, the final regression and everything still unverifiable is in
 [`CONFORMANCE.md`](CONFORMANCE.md).
 
