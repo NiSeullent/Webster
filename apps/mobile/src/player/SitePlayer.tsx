@@ -30,7 +30,8 @@ import { useSession } from '@/lib/session';
 import { Button, EmptyState, Icon, Text, useTokens } from '@/ui';
 import { actionBarReducer, initialActionBar, labelOf, valueOf, type ActionKey } from './actionBar';
 import { createSiteSession, fetchBundle, type PublicSite, type SiteSession, type Story } from './host';
-import { PlayerMenu, type ReportTarget } from './PlayerMenu';
+import { PlayerMenu } from './PlayerMenu';
+import { reportTargets as reportTargetsOf, type ReportTarget } from './report';
 import { playHaptic, playerStorage, useAppearanceVersion, useDataSaver, useLowMemory, usePlayerModal, usePlayerStorageReady } from './platform';
 import { SessionCache } from './sessionCache';
 import { createStoryViewRecorder } from './storyViews';
@@ -153,12 +154,7 @@ function ToastView({ msg }: { msg: string | null }) {
 
 /** Report targets of the current position: the site, the current page (pag_ id) and, in story mode, the story. */
 function reportTargets(session: SiteSession): ReportTarget[] {
-  const out: ReportTarget[] = [];
-  if (session.story) out.push({ type: 'story', id: session.story.id, label: 'Report story' });
-  out.push({ type: 'site', id: session.site.id, label: 'Report site' });
-  const page = session.site.pages.find((p) => p.key === session.context().pageId);
-  if (page && session.site.pages.length > 1) out.push({ type: 'page', id: page.id, label: 'Report this page' });
-  return out;
+  return reportTargetsOf({ site: session.site, pageKey: session.context().pageId, story: session.story });
 }
 
 function MoreButton({ onPress, style }: { onPress: () => void; style?: object }) {
