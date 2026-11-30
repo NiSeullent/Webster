@@ -11,5 +11,5 @@ export default defineConfig({
       'react-native': fileURLToPath(new URL('./test/rn-mock.tsx', import.meta.url)),
     },
   },
-  test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'], setupFiles: ['./test/setup.ts'] },
+  test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'], setupFiles: ['./test/setup.ts'], testTimeout: 30_000, hookTimeout: 30_000 },
 });

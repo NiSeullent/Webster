@@ -92,7 +92,7 @@ jobs:
       - name: build, typecheck, test
         # The web app is built with a placeholder API origin (rewrites are resolved at build time); the E2E jobs
         # rebuild it with the origin of their API.
-        run: pnpm turbo run build typecheck test --concurrency=3
+        run: pnpm turbo run build typecheck test --concurrency=2
         env:
           WEBSTER_API_ORIGIN: http://localhost:18000
       - name: Mobile bundle (Expo export, Android)
