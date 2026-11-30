@@ -45,6 +45,9 @@
       "dependsOn": [
         "^build",
         "build"
+      ],
+      "passThroughEnv": [
+        "PW_CHROMIUM"
       ]
     }
   }
