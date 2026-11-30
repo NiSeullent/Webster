@@ -105,3 +105,8 @@ test('the default test run needs no built workspace package (no static @webster/
   assert.ok(seen.size > 12, `visited ${seen.size} files`);
   assert.deepEqual(offenders, []);
 });
+
+test('the profile Sites list asks the server to leave story sites out (listUserSites exclude_kind, as on the web)', () => {
+  const view = readFileSync(path.join(src, 'features/ProfileView.tsx'), 'utf8');
+  assert.match(view, /useCursorList\('listUserSites', \{ path: \{ userId \}, query: \{ exclude_kind: 'story' \} \}/);
+});

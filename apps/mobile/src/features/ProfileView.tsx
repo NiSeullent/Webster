@@ -30,7 +30,7 @@ export function ProfileView({ userId }: { userId: string }) {
   const profile = useApiQuery('getUser', { path: { userId } });
   const p = profile.data;
   const hidden = !p || p.restricted || Boolean(p.relationship?.blocking);
-  const sites = useCursorList('listUserSites', { path: { userId } }, { enabled: !hidden });
+  const sites = useCursorList('listUserSites', { path: { userId }, query: { exclude_kind: 'story' } }, { enabled: !hidden });
   const stories = useCursorList('listUserStories', { path: { userId } }, { enabled: !hidden });
   const isMe = viewer?.id === userId;
   return (
