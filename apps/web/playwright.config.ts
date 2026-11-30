@@ -27,7 +27,8 @@ export default defineConfig({
     {
       command: 'node tests/stub-api.mjs',
       url: `http://127.0.0.1:${STUB}/__stub/violations`,
-      env: { STUB_PORT: STUB },
+      // The stub's CSRF check accepts only the web app's origin: follow WEB_PORT (default 13008).
+      env: { STUB_PORT: STUB, WEBSTER_ALLOWED_ORIGINS: `http://localhost:${WEB},http://127.0.0.1:${WEB}` },
       reuseExistingServer: false,
       stdout: 'pipe',
       timeout: 30_000,

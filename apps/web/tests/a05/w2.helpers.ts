@@ -171,6 +171,16 @@ export function pngBytes(): Buffer {
 
 /** axe-core with the WCAG 2.0/2.1 A + AA tags (same rule set as tests/a11y): no violations on the current state. */
 export async function axe(page: Page) {
+  // Let finite CSS transitions/animations (sheet fade-in, segment highlight) settle first: axe computes contrast from
+  // the colours of the moment, and a half-faded sheet fails color-contrast intermittently.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`), `axe on ${page.url()}`).toEqual([]);
 }
