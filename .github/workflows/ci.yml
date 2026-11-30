@@ -108,7 +108,7 @@ jobs:
           # shellcheck disable=SC2086
           node packages/cli/dist/wv.mjs fmt --check $files
       - name: Every operationId has a client caller or an allow-list entry (G8.4)
-        run: node scripts/check-op-coverage.mjs
+        run: node scripts/check-op-coverage.mjs --strict
 
   conformance:
     name: Language conformance suite

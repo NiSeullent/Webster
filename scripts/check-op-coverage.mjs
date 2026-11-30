@@ -38,26 +38,13 @@ export const ALLOWLIST = {
 };
 
 /**
- * Operations whose client caller is delivered by a sibling workstream of the final conformance stage (A10, ADR-0002:
- * each workstream is its own branch). While such a branch is not merged its operations are reported as pending and
- * do not fail the default check; once it is merged they have callers and are reported as "covered — remove the
- * PENDING entry". `--strict` (CI after the integration of every workstream) fails on both, so the list cannot rot.
+ * Operations whose client caller is delivered by a sibling workstream branch (ADR-0002) that is not merged yet. While
+ * such a branch is not merged its operations are reported as pending and do not fail the default check; once it is
+ * merged they have callers and are reported as "covered — remove the PENDING entry". `--strict` (CI) fails on both,
+ * so the list cannot rot. Empty since the final A10 integration merged W1–W5: every operation but the allow-listed
+ * ones has a caller.
  */
-export const PENDING = {
-  'W2 web/mobile settings, moderation console, commerce management': [
-    'cancelAccountDeletion', 'getAccountDeletion', 'requestDataExport', 'listDataExports', 'getDataExport',
-    'downloadDataExport', 'revokeOtherSessions', 'registerDevice', 'unregisterDevice', 'setMyAvatar', 'removeMyAvatar',
-    'getAsset', 'updateAsset', 'deleteAsset', 'listReports', 'getReport', 'updateReport', 'resolveReport',
-    'createModerationAction', 'listModerationActions', 'reverseModerationAction', 'grantRole', 'revokeRole',
-    'listAuditLogs', 'deleteProduct', 'updateService', 'updateCollectionItem', 'createListingVersion',
-    'listListingVersions', 'deleteListing', 'updateListingReview', 'deleteListingReview',
-  ],
-  'W3 web player and Studio': [
-    'listBuilds', 'getBuild', 'listPublications', 'unpublishSite', 'deleteSite', 'renameSiteFile',
-    'listStudioSitePages', 'getSiteStats', 'listFormSubmissions', 'markFormSubmissionRead', 'getAiSuggestion',
-    'postFeedFeedback', 'recordStoryView',
-  ],
-};
+export const PENDING = {};
 
 /** Where client callers live. */
 export const CALLER_ROOTS = ['apps/web/src', 'apps/mobile/src', 'packages/sdk/src', 'packages/cli/src', 'packages/studio-core/src'];
