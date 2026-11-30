@@ -89,6 +89,11 @@ jobs:
             echo "$p: $(echo $v)"
             [ "$(echo "$v" | grep -c .)" -le 1 ] || { echo "::error::several versions of $p in pnpm-lock.yaml"; exit 1; }
           done
+      - name: Chromium for Playwright (wv preview browser test in @webster/cli)
+        working-directory: packages/cli
+        run: |
+          npx playwright install --with-deps chromium
+          echo "PW_CHROMIUM=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")" >> "$GITHUB_ENV"
       - name: build, typecheck, test
         # The web app is built with a placeholder API origin (rewrites are resolved at build time); the E2E jobs
         # rebuild it with the origin of their API.

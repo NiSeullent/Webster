@@ -129,8 +129,10 @@ describe('wv preview', () => {
     mkdirSync(dir);
     writeFileSync(join(dir, 'main.wview'), SITE);
     const { proc, url } = await startPreview(dir);
-    const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium' });
+    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
     try {
+      // PW_CHROMIUM (CI sets it after `playwright install`); this container's pre-installed browser otherwise.
+      browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium' });
       const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1 });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -145,7 +147,7 @@ describe('wv preview', () => {
       expect(await page.getByRole('heading', { name: 'Live reloaded' }).isVisible()).toBe(true);
       expect(errors).toEqual([]);
     } finally {
-      await browser.close();
+      await browser?.close();
       proc.kill('SIGTERM');
     }
   }, 60_000);
