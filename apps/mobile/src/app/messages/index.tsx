@@ -1,17 +1,21 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button, List, ListRow, QueryState, Screen, Text, useTokens } from '@/ui';
+import { Button, List, ListRow, LoadMore, QueryState, Screen, Segmented, Text, useTokens } from '@/ui';
 import { useCursorList } from '@/lib/hooks';
 import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { conversationTitle, preview, type Conversation } from '@/features/dm';
 
-/** Inbox (listConversations) with live reordering from `message.created` / `conversation.updated` (A06). */
+/**
+ * Inbox and Archived folders (listConversations `folder`) with live reordering from `message.created` /
+ * `conversation.updated` (A06); "New message" starts a direct conversation or a group.
+ */
 export default function ConversationsScreen() {
   const { viewer } = useSession();
   const { c } = useTokens();
-  const list = useCursorList('listConversations');
+  const [folder, setFolder] = useState<'inbox' | 'archived'>('inbox');
+  const list = useCursorList('listConversations', { query: { folder } });
   const requests = useCursorList('listMessageRequests');
   const rt = useRealtime();
   const { setItems, reload } = list;
@@ -34,7 +38,8 @@ export default function ConversationsScreen() {
       }),
       rt.on('conversation.updated', (e) => {
         const cv = e.data.conversation;
-        setItems((xs) => (cv.viewer.state !== 'active' || cv.viewer.archived ? xs.filter((x) => x.id !== cv.id) : xs.some((x) => x.id === cv.id) ? xs.map((x) => (x.id === cv.id ? cv : x)) : [cv, ...xs]));
+        const belongs = cv.viewer.state === 'active' && cv.viewer.archived === (folder === 'archived');
+        setItems((xs) => (!belongs ? xs.filter((x) => x.id !== cv.id) : xs.some((x) => x.id === cv.id) ? xs.map((x) => (x.id === cv.id ? cv : x)) : [cv, ...xs]));
       }),
       rt.on('message.read', (e) => {
         if (e.data.user_id !== viewer?.id) return;
@@ -43,19 +48,29 @@ export default function ConversationsScreen() {
       rt.on('gap', () => reload()),
     ];
     return () => offs.forEach((off) => off());
-  }, [rt, viewer?.id, setItems, reload]);
+  }, [rt, viewer?.id, setItems, reload, folder]);
 
   return (
     <Screen>
+      <Button title="New message" variant="primary" icon="plus" onPress={() => router.push('/messages/new')} />
       {requests.items.length > 0 ? <Button title={`Message requests (${requests.items.length})`} icon="message" onPress={() => router.push('/messages/requests')} /> : null}
-      <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Messages" empty={list.items.length === 0} emptyTitle="No messages yet" emptyIcon="message">
+      <Segmented
+        label="Folder"
+        value={folder}
+        onChange={setFolder}
+        options={[
+          { value: 'inbox', label: 'Inbox' },
+          { value: 'archived', label: 'Archived' },
+        ]}
+      />
+      <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Messages" empty={list.items.length === 0} emptyTitle={folder === 'inbox' ? 'No messages yet' : 'Nothing archived'} emptyIcon="message">
         <List>
           {list.items.map((cv) => (
             <ListRow
               key={cv.id}
               icon={cv.kind === 'group' ? 'users' : 'message'}
               title={conversationTitle(cv, viewer?.id)}
-              subtitle={preview(cv.last_message)}
+              subtitle={`${cv.viewer.muted ? '🔕 ' : ''}${preview(cv.last_message)}`}
               trailing={
                 cv.viewer.unread_count > 0 ? (
                   <View accessibilityLabel={`${cv.viewer.unread_count} unread`} style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -69,6 +84,7 @@ export default function ConversationsScreen() {
             />
           ))}
         </List>
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onPress={list.loadMore} />
       </QueryState>
     </Screen>
   );

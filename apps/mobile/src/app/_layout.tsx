@@ -6,7 +6,7 @@ import { RealtimeProvider } from '@/lib/realtime';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ShareSheetProvider } from '@/player/ShareSheet';
 import { UnreadProvider } from '@/lib/unread';
-import { useTokens } from '@/ui';
+import { ActionSheetHost, useTokens } from '@/ui';
 
 function RootStack() {
   const { status } = useSession();
@@ -59,6 +59,15 @@ function RootStack() {
           <Stack.Screen name="settings/blocked" options={{ title: 'Blocked accounts' }} />
           <Stack.Screen name="settings/muted" options={{ title: 'Muted accounts' }} />
           <Stack.Screen name="settings/reports" options={{ title: 'Your reports' }} />
+          {/* Social parity (A10 W4): reports, stories, bookmarks, collections, activity, share links */}
+          <Stack.Screen name="report" options={{ title: 'Report', presentation: 'modal' }} />
+          <Stack.Screen name="stories/index" options={{ title: 'Your stories' }} />
+          <Stack.Screen name="stories/new" options={{ title: 'New story' }} />
+          <Stack.Screen name="bookmarks/index" options={{ title: 'Bookmarks' }} />
+          <Stack.Screen name="collections/index" options={{ title: 'Collections' }} />
+          <Stack.Screen name="collections/pick" options={{ title: 'Add to collection', presentation: 'modal' }} />
+          <Stack.Screen name="activity/index" options={{ title: 'Activity' }} />
+          <Stack.Screen name="share/index" options={{ title: 'Share links' }} />
         </Stack.Protected>
         {/* Auth */}
         <Stack.Protected guard={!signedIn}>
@@ -73,6 +82,17 @@ function RootStack() {
         <Stack.Screen name="guestbook/[id]" options={{ title: 'Guestbook' }} />
         <Stack.Screen name="c/[code]" options={{ title: '' }} />
         <Stack.Screen name="h/[handle]" options={{ title: '' }} />
+        {/* Social parity (A10 W4), public: comments, reactions, explore pages, follow lists, collections, vanity sites */}
+        <Stack.Screen name="comments/index" options={{ title: 'Comments' }} />
+        <Stack.Screen name="comments/reactions" options={{ title: 'Reactions' }} />
+        <Stack.Screen name="explore/tags/[tag]" options={{ title: '' }} />
+        <Stack.Screen name="explore/categories/[category]" options={{ title: '' }} />
+        <Stack.Screen name="u/[userId]/followers" options={{ title: 'Followers' }} />
+        <Stack.Screen name="u/[userId]/following" options={{ title: 'Following' }} />
+        <Stack.Screen name="u/[userId]/friends" options={{ title: 'Friends' }} />
+        <Stack.Screen name="u/[userId]/guestbook" options={{ title: 'Guestbook' }} />
+        <Stack.Screen name="collections/[id]" options={{ title: 'Collection' }} />
+        <Stack.Screen name="h/[handle]/[slug]" options={{ title: '' }} />
       </Stack>
     </>
   );
@@ -86,6 +106,7 @@ export default function RootLayout() {
           <UnreadProvider>
             <ShareSheetProvider>
               <RootStack />
+              <ActionSheetHost />
             </ShareSheetProvider>
           </UnreadProvider>
         </RealtimeProvider>

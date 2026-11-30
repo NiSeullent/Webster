@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View, type LayoutChangeEvent } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { computeCanvas, ambientBackdrop, type CanvasGeometry } from '@webster/design/site';
 import { WebsterPage } from '@webster/renderer-native';
 import { ViewportHost, type EndCardFollow, type EngineSite, type NativePageKeyRef, type NativeViewportHandle, type NextSiteResult, type PageChangeInfo, type PrevSiteResult } from '@webster/viewport/native';
@@ -18,8 +18,9 @@ import { isApiError } from '@webster/sdk';
 import type { ViewportSignal } from '@webster/wir';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { Button, EmptyState, Icon, Text, useTokens } from '@/ui';
+import { Button, EmptyState, Icon, showActions, Text, useTokens } from '@/ui';
 import { createSiteSession, fetchBundle, type PublicSite, type SiteSession, type Story } from './host';
+import { playerReportActions } from '@/features/report/model';
 
 function useCanvas(feedSiteBar: boolean) {
   const [geometry, setGeometry] = useState<CanvasGeometry | null>(null);
@@ -114,6 +115,26 @@ function ToastView({ msg }: { msg: string | null }) {
   );
 }
 
+/**
+ * The player's "More" menu (Feed bar and Standalone header): Report this story / site / page → `/report`
+ * (createReport). Hidden for signed-out viewers and the site owner.
+ */
+function MoreButton({ title, actions, size = 22 }: { title: string; actions: () => ReturnType<typeof playerReportActions>; size?: number }) {
+  // Read when pressed: the current page can change without re-rendering the bar.
+  if (actions().length === 0) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="More options"
+      hitSlop={8}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+      onPress={() => showActions(title, actions().map((a) => ({ text: a.label, style: 'destructive' as const, onPress: () => router.push(a.route as never) })))}
+    >
+      <Icon name="more" size={size} />
+    </Pressable>
+  );
+}
+
 /* ------------------------------------------------------------------------------------------------------------- */
 
 export function StandalonePlayer({ site, story = null, initialPageSlug }: { site: PublicSite; story?: Story | null; initialPageSlug?: string | null }) {
@@ -167,11 +188,20 @@ export function StandalonePlayer({ site, story = null, initialPageSlug }: { site
   let surface: string | null = null;
   if (session && session.rt.status !== 'failed' && current) surface = session.rt.theme(current).color('surface');
 
+  // Report entries for the open site and page; a story's route (/st) puts its own Report in the header.
+  const reportActions = () => playerReportActions({ site, pageKey: session?.context().pageId ?? null, viewerId: me?.id ?? null });
+  const header = story ? null : <Stack.Screen options={{ headerRight: () => <MoreButton title={site.title} actions={reportActions} /> }} />;
+
   if (error !== null) {
-    return <EmptyState icon="alert" title="Can’t load this site" description={error === 404 ? 'It may have been removed or made private.' : 'Check your connection and try again.'} action={<Button title="Retry" onPress={() => setAttempt((a) => a + 1)} />} />;
+    return (
+      <>
+        {header}
+        <EmptyState icon="alert" title="Can’t load this site" description={error === 404 ? 'It may have been removed or made private.' : 'Check your connection and try again.'} action={<Button title="Retry" onPress={() => setAttempt((a) => a + 1)} />} />
+      </>
+    );
   }
   return (
-    <Stage geometry={geometry} onLayout={onLayout} surface={surface} overlay={<ToastView msg={toast.msg} />}>
+    <Stage geometry={geometry} onLayout={onLayout} surface={surface} overlay={<>{header}<ToastView msg={toast.msg} /></>}>
       {session && geometry ? (
         <ViewportHost
           mode="standalone"
@@ -228,7 +258,7 @@ export function apiFeedSource(startSiteId: string | null): MobileFeedSource {
           if (!buf.length && cursor === null) return null;
         } catch (e) {
           if (isApiError(e) && e.status === 501) {
-            src.notice = 'Recommendations are coming soon.';
+            src.notice = 'Recommendations aren’t available on this server.';
             fallback = startSiteId ? [startSiteId] : [];
             return src.next();
           }
@@ -398,6 +428,7 @@ export function FeedPlayer({ source }: { source: MobileFeedSource }) {
             <Icon name={icon} size={22} />
           </Pressable>
         ))}
+        <MoreButton title={current.site.title} actions={() => playerReportActions({ site: current.site, pageKey: current.context().pageId, viewerId: me?.id ?? null })} />
       </View>
     ) : null;
   let surface: string | null = null;

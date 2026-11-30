@@ -10,6 +10,7 @@ import { isApiError, type Schema } from '@webster/sdk';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { Button, List, ListRow, QueryState, Screen, Text, TextField, useTokens } from '@/ui';
+import type { ShopFocus } from './shop-focus';
 
 export function money(m: { amount: number; currency: string } | null | undefined): string {
   if (!m) return '';
@@ -146,9 +147,19 @@ export function ListingDetail({ listingId }: { listingId: string }) {
 // Shop page, cart, orders
 // ---------------------------------------------------------------------------------------------------------------
 
-export function ShopPage({ businessId }: { businessId: string }) {
+/**
+ * Shop page. `focus` (Explore product / service hit, src/features/shop-focus.ts) shows that product or service first,
+ * highlighted ("From your search"), loaded with getProduct / getService; the lists below mark it too.
+ */
+export function ShopPage({ businessId, focus = null }: { businessId: string; focus?: ShopFocus | null }) {
+  const { c } = useTokens();
   const biz = useApiQuery('getBusiness', { path: { businessId } });
   const products = useCursorList('listProducts', { path: { businessId } });
+  const services = useCursorList('listServices', { path: { businessId } });
+  const focusedProduct = useApiQuery('getProduct', { path: { productId: focus?.kind === 'product' ? focus.id : '' } }, { enabled: focus?.kind === 'product' });
+  const focusedService = useApiQuery('getService', { path: { serviceId: focus?.kind === 'service' ? focus.id : '' } }, { enabled: focus?.kind === 'service' });
+  const fp = focusedProduct.data && focusedProduct.data.business_id === businessId ? focusedProduct.data : null;
+  const fs = focusedService.data && focusedService.data.business_id === businessId ? focusedService.data : null;
   const [adding, setAdding] = useState<string | null>(null);
   async function add(p: Schema<'Product'>) {
     setAdding(p.id);
@@ -164,20 +175,70 @@ export function ShopPage({ businessId }: { businessId: string }) {
   return (
     <Screen title={biz.data?.name} subtitle={biz.data?.category}>
       <QueryState loading={biz.loading} error={biz.error} onRetry={biz.reload} feature="Shops">
+        {fp || fs ? (
+          <View accessibilityLabel={`From your search: ${(fp ?? fs)!.title}`} style={{ gap: 6, borderWidth: 2, borderColor: c.accent, borderRadius: 16 }}>
+            <Text variant="footnote" style={{ color: c.accent, fontWeight: '700', paddingHorizontal: 12, paddingTop: 8 }}>
+              From your search
+            </Text>
+            {fp ? <ProductCard p={fp} canOrder={Boolean(biz.data?.accepts_orders)} adding={adding === fp.id} onAdd={() => add(fp)} /> : <ServiceCard s={fs!} />}
+          </View>
+        ) : null}
         {biz.data?.description ? <Text>{biz.data.description}</Text> : null}
-        <QueryState loading={products.loading} error={products.error} empty={products.items.length === 0} emptyTitle="No products yet" emptyIcon="business">
+        <QueryState loading={products.loading} error={products.error} empty={products.items.length === 0 && services.items.length === 0} emptyTitle="No products yet" emptyIcon="business">
           {products.items.map((p) => (
-            <Card key={p.id}>
-              <Text variant="bodyStrong">{p.title}</Text>
-              {p.description ? <Text secondary numberOfLines={2}>{p.description}</Text> : null}
-              <Text variant="title3">{money(p.price)}</Text>
-              <Button title={p.in_stock ? 'Add to cart' : 'Sold out'} variant="primary" disabled={!p.in_stock || !biz.data?.accepts_orders} loading={adding === p.id} onPress={() => add(p)} />
-            </Card>
+            <ProductCard key={p.id} p={p} focused={p.id === fp?.id} canOrder={Boolean(biz.data?.accepts_orders)} adding={adding === p.id} onAdd={() => add(p)} />
           ))}
+          {services.items.length ? (
+            <Text variant="title3" accessibilityRole="header">
+              Services
+            </Text>
+          ) : null}
+          {services.items.map((s) => (
+            <ServiceCard key={s.id} s={s} focused={s.id === fs?.id} />
+          ))}
+          {products.hasMore || services.hasMore ? (
+            <Button
+              title="Load more"
+              loading={products.loadingMore || services.loadingMore}
+              onPress={() => {
+                if (products.hasMore) products.loadMore();
+                if (services.hasMore) services.loadMore();
+              }}
+            />
+          ) : null}
         </QueryState>
         <Button title="Open cart" icon="business" onPress={() => router.push('/cart')} />
       </QueryState>
     </Screen>
+  );
+}
+
+function ProductCard({ p, focused, canOrder, adding, onAdd }: { p: Schema<'Product'>; focused?: boolean; canOrder: boolean; adding: boolean; onAdd: () => void }) {
+  return (
+    <Card>
+      <Text variant="bodyStrong">
+        {p.title}
+        {focused ? ' · from your search' : ''}
+      </Text>
+      {p.description ? <Text secondary numberOfLines={2}>{p.description}</Text> : null}
+      <Text variant="title3">{money(p.price)}</Text>
+      <Button title={p.in_stock ? 'Add to cart' : 'Sold out'} variant="primary" disabled={!p.in_stock || !canOrder} loading={adding} onPress={onAdd} />
+    </Card>
+  );
+}
+
+function ServiceCard({ s, focused }: { s: Schema<'Service'>; focused?: boolean }) {
+  return (
+    <Card>
+      <Text variant="bodyStrong">
+        {s.title}
+        {focused ? ' · from your search' : ''}
+      </Text>
+      {s.description ? <Text secondary numberOfLines={3}>{s.description}</Text> : null}
+      <Text secondary>
+        {s.duration_minutes} min{s.price ? ` · ${money(s.price)}` : ''}
+      </Text>
+    </Card>
   );
 }
 

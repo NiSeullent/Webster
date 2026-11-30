@@ -3,21 +3,24 @@
  * Same API calls as the web features (apps/web/src/features/{social,engage,stories}); the server decides access.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import type { Schema } from '@webster/sdk';
 import { isApiError } from '@webster/sdk';
-import { Button, Text, useTokens } from '@/ui';
+import { Button, showActions, Text, useTokens, type ActionItem } from '@/ui';
+import { profileMenu } from '@/features/social-model';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { commentsRoute } from '@/features/comments/route';
+import { reportRoute } from '@/features/report/model';
 
 function fail(e: unknown) {
   Alert.alert('Something went wrong', isApiError(e) ? e.message : 'Please try again.');
 }
 
-/** Initial-letter avatar with an optional story ring. */
-export function Initial({ name, size = 48, ring = false }: { name: string; size?: number; ring?: boolean }) {
+/** Avatar: the user's image (`avatar.url`) when set, else the initial letter; optional story ring. */
+export function Initial({ name, size = 48, ring = false, uri }: { name: string; size?: number; ring?: boolean; uri?: string | null }) {
   const { c } = useTokens();
   return (
     <View
@@ -25,12 +28,40 @@ export function Initial({ name, size = 48, ring = false }: { name: string; size?
       importantForAccessibility="no"
       style={{ width: size + 6, height: size + 6, borderRadius: (size + 6) / 2, borderWidth: 2, borderColor: ring ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}
     >
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Text variant={size >= 64 ? 'title1' : 'bodyStrong'} style={{ color: c.accent }}>
-          {Array.from(name)[0] ?? '?'}
+      {uri ? (
+        <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface }} resizeMode="cover" />
+      ) : (
+        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant={size >= 64 ? 'title1' : 'bodyStrong'} style={{ color: c.accent }}>
+            {Array.from(name)[0] ?? '?'}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** A user in a list (follow lists, reactors, viewers, members): avatar, name, subtitle, optional trailing control. */
+export function UserRow({ user, subtitle, trailing, onPress }: { user: Schema<'UserSummary'>; subtitle?: string; trailing?: ReactNode; onPress?: () => void }) {
+  const { c, space } = useTokens();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${user.display_name}, @${user.handle}`}
+      onPress={onPress ?? (() => router.push(`/u/${user.id}`))}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: pressed ? c.surface : c.bgElevated })}
+    >
+      <Initial name={user.display_name} size={36} uri={user.avatar?.url} />
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {user.display_name}
+        </Text>
+        <Text variant="footnote" secondary numberOfLines={1}>
+          {subtitle ?? `@${user.handle}`}
         </Text>
       </View>
-    </View>
+      {trailing}
+    </Pressable>
   );
 }
 
@@ -71,14 +102,24 @@ export function RelationshipBar({ user, rel, onChanged }: { user: { id: string; 
         title="More"
         icon="more"
         onPress={() =>
-          Alert.alert(`@${user.handle}`, undefined, [
-            ...(rel.friend ? [{ text: 'Unfriend', onPress: () => void act('unfriend', () => api.call('unfriend', { path: { userId: user.id } })) }] : []),
-            rel.muting
-              ? { text: 'Unmute', onPress: () => void act('mute', () => api.call('unmuteUser', { path: { userId: user.id } })) }
-              : { text: 'Mute', onPress: () => void act('mute', () => api.call('muteUser', { path: { userId: user.id }, body: { mute_sites: true, mute_stories: true } })) },
-            { text: 'Block', style: 'destructive', onPress: () => void act('block', () => api.call('blockUser', { path: { userId: user.id } })) },
-            { text: 'Cancel', style: 'cancel' },
-          ])
+          // Up to four actions + Cancel: showActions uses the in-app sheet on Android (its alert keeps three buttons).
+          showActions(
+            `@${user.handle}`,
+            profileMenu(rel).map((k): ActionItem => {
+              switch (k) {
+                case 'unfriend':
+                  return { text: 'Unfriend', onPress: () => void act('unfriend', () => api.call('unfriend', { path: { userId: user.id } })) };
+                case 'unmute':
+                  return { text: 'Unmute', onPress: () => void act('mute', () => api.call('unmuteUser', { path: { userId: user.id } })) };
+                case 'mute':
+                  return { text: 'Mute', onPress: () => void act('mute', () => api.call('muteUser', { path: { userId: user.id }, body: { mute_sites: true, mute_stories: true } })) };
+                case 'block':
+                  return { text: 'Block', style: 'destructive', onPress: () => void act('block', () => api.call('blockUser', { path: { userId: user.id } })) };
+                case 'report':
+                  return { text: 'Report', style: 'destructive', onPress: () => router.push(reportRoute({ target_type: 'user', target_id: user.id, subject: `@${user.handle}` }) as never) };
+              }
+            }),
+          )
         }
       />
     </View>
@@ -136,9 +177,14 @@ export function HomeSiteRow({ site, reason }: { site: Schema<'SiteCard'>; reason
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingBottom: space.md }}>
         <LikeToggle siteId={site.id} />
-        <Text variant="footnote" secondary>
-          💬 {String(site.counts.comments)}
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Comments, ${site.counts.comments}`}
+          onPress={() => router.push(commentsRoute({ target_type: 'site', target_id: site.id, site: site.id }) as never)}
+          style={{ minHeight: 36, minWidth: 48, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+        >
+          <Text variant="footnote">💬 {String(site.counts.comments)}</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -147,15 +193,35 @@ export function HomeSiteRow({ site, reason }: { site: Schema<'SiteCard'>; reason
 /** Home story ring (getStoryRing); entries open /st/<storyId>. */
 export function StoryRingStrip() {
   const { viewer } = useSession();
+  const { c } = useTokens();
   const ring = useCursorList('getStoryRing', undefined, { enabled: Boolean(viewer) });
-  if (ring.error || ring.items.length === 0) return null;
+  if (!viewer) return null;
+  const mineInRing = ring.items.some((e) => e.user.id === viewer.id);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }} accessibilityLabel="Stories">
-      {ring.items.map((e) => {
+      <Pressable accessibilityRole="button" accessibilityLabel="New story" onPress={() => router.push('/stories/new')} style={{ alignItems: 'center', width: 72, gap: 4 }}>
+        <View style={{ width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="title2" style={{ color: c.accent }}>
+            +
+          </Text>
+        </View>
+        <Text variant="caption" numberOfLines={1}>
+          New story
+        </Text>
+      </Pressable>
+      {!mineInRing ? (
+        <Pressable accessibilityRole="link" accessibilityLabel="Your stories" onPress={() => router.push('/stories')} style={{ alignItems: 'center', width: 72, gap: 4 }}>
+          <Initial name={viewer.display_name} size={56} uri={viewer.avatar?.url} />
+          <Text variant="caption" numberOfLines={1}>
+            Your stories
+          </Text>
+        </Pressable>
+      ) : null}
+      {(ring.error ? [] : ring.items).map((e) => {
         const next = e.stories.find((x) => !x.seen) ?? e.stories[0]!;
         return (
           <Pressable key={e.user.id} accessibilityRole="link" accessibilityLabel={`${e.user.display_name}${e.has_unseen ? ', new story' : ''}`} onPress={() => router.push(`/st/${next.id}`)} style={{ alignItems: 'center', width: 72, gap: 4 }}>
-            <Initial name={e.user.display_name} size={56} ring={e.has_unseen} />
+            <Initial name={e.user.display_name} size={56} ring={e.has_unseen} uri={e.user.avatar?.url} />
             <Text variant="caption" numberOfLines={1}>
               {e.user.id === viewer?.id ? 'Your story' : e.user.display_name}
             </Text>

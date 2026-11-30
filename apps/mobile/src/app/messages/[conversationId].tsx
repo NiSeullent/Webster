@@ -1,26 +1,33 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { isApiError, uploadMedia } from '@webster/sdk';
-import { Button, QueryState, Screen, Text, TextField } from '@/ui';
+import { Button, notify, notifyError, QueryState, Screen, showActions, Text, TextButton, TextField, type ActionItem } from '@/ui';
 import { api } from '@/lib/api';
 import { useApiQuery, useCursorList } from '@/lib/hooks';
 import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { refreshUnread } from '@/lib/unread';
-import { clientId, conversationTitle, MessageBubble, messageBody } from '@/features/dm';
+import { clientId, conversationTitle, MembersSheet, MessageBubble, messageBody, MessageReportSheet, type Conversation, type Message } from '@/features/dm';
+import { conversationMenu, messageActions } from '@/features/dm-model';
 
 /**
  * One conversation with realtime delivery over /v1/ws (A06): live messages, deletions, typing, read receipts
  * ("Seen"), mark-read while open, site shares by pasting a share URL, photo/video attachments from the library
- * (expo-image-picker, Expo Go compatible) uploaded with `uploadMedia` purpose `message`.
+ * (expo-image-picker, Expo Go compatible) uploaded with `uploadMedia` purpose `message`. Options: members & settings
+ * for groups (rename, add, remove, leave), mute and archive (updateMembership). Long press a message: Report
+ * (reportMessage) for others' messages, Delete (deleteMessage, leaves a tombstone) for your own.
  */
 export default function ConversationScreen() {
   const { conversationId = '' } = useLocalSearchParams<{ conversationId: string }>();
   const { viewer } = useSession();
   const me = viewer?.id;
-  const conv = useApiQuery('getConversation', { path: { conversationId } }, { enabled: Boolean(conversationId) });
+  const convQuery = useApiQuery('getConversation', { path: { conversationId } }, { enabled: Boolean(conversationId) });
+  const [convLocal, setConvLocal] = useState<Conversation | null>(null);
+  const conv = { ...convQuery, data: convLocal && convLocal.id === convQuery.data?.id ? convLocal : convQuery.data };
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [reportFor, setReportFor] = useState<Message | null>(null);
   const msgs = useCursorList('listMessages', { path: { conversationId } }, { enabled: Boolean(conversationId) });
   const rt = useRealtime();
   const [text, setText] = useState('');
@@ -129,14 +136,76 @@ export default function ConversationScreen() {
     .map(([id]) => conv.data?.members.find((mm) => mm.user.id === id)?.user.display_name ?? 'Someone');
   const requested = conv.data?.viewer.state === 'requested';
 
+  const cv = conv.data;
+  const options = () => {
+    if (!cv) return;
+    const patchViewer = async (body: { muted?: boolean; archived?: boolean }, ok: string) => {
+      try {
+        const v = await api.call('updateMembership', { path: { conversationId }, body });
+        setConvLocal({ ...cv, viewer: v });
+        notify(ok);
+        refreshUnread();
+      } catch (e) {
+        notifyError(e);
+      }
+    };
+    // A group has three actions + Cancel: showActions uses the in-app sheet on Android (its alert keeps three buttons).
+    showActions(
+      conversationTitle(cv, me),
+      conversationMenu(cv).map((k): ActionItem => {
+        switch (k) {
+          case 'members':
+            return { text: 'Members & settings', onPress: () => setMembersOpen(true) };
+          case 'mute':
+          case 'unmute':
+            return { text: k === 'unmute' ? 'Unmute' : 'Mute', onPress: () => void patchViewer({ muted: k === 'mute' }, k === 'unmute' ? 'Unmuted' : 'Muted') };
+          case 'archive':
+          case 'unarchive':
+            return { text: k === 'unarchive' ? 'Move to inbox' : 'Archive', onPress: () => void patchViewer({ archived: k === 'archive' }, k === 'unarchive' ? 'Moved to inbox' : 'Archived') };
+        }
+      }),
+    );
+  };
+  const actionsFor = (m: Message) => {
+    const acts = messageActions(m, me);
+    if (acts.length === 0) return undefined;
+    return () => {
+      if (acts.includes('report')) return setReportFor(m);
+      Alert.alert('Delete this message?', 'It is replaced by “Message deleted” for everyone.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.call('deleteMessage', { path: { conversationId, messageId: m.id } });
+              setItems((xs) => xs.map((x) => (x.id === m.id ? { ...x, deleted: true, body: null, share: null, attachments: [] } : x)));
+            } catch (e) {
+              notifyError(e);
+            }
+          },
+        },
+      ]);
+    };
+  };
+
   return (
     <Screen>
-      <Stack.Screen options={{ title: conv.data ? conversationTitle(conv.data, me) : 'Conversation' }} />
+      <Stack.Screen options={{ title: conv.data ? conversationTitle(conv.data, me) : 'Conversation', headerRight: () => (cv ? <TextButton title="Options" onPress={options} /> : null) }} />
+      {cv?.kind === 'group' ? (
+        <Text variant="footnote" secondary>
+          {cv.member_count} members{cv.viewer.muted ? ' · muted' : ''}{cv.viewer.archived ? ' · archived' : ''}
+        </Text>
+      ) : cv?.viewer.muted || cv?.viewer.archived ? (
+        <Text variant="footnote" secondary>
+          {[cv.viewer.muted ? 'Muted' : '', cv.viewer.archived ? 'Archived' : ''].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
       <QueryState loading={(msgs.loading && msgs.items.length === 0) || (conv.loading && !conv.data)} error={conv.data ? msgs.error : conv.error} onRetry={msgs.reload} feature="Messages">
         {msgs.hasMore ? <Button title="Earlier messages" variant="ghost" loading={msgs.loadingMore} onPress={msgs.loadMore} /> : null}
         <View style={{ gap: 8 }} accessibilityLabel="Messages">
-          {ordered.map((m) => (
-            <MessageBubble key={m.id} m={m} mine={m.sender?.id === me} />
+          {ordered.map((m, i) => (
+            <MessageBubble key={m.id} m={m} mine={m.sender?.id === me} onActions={actionsFor(m)} showSender={cv?.kind === 'group' && m.sender?.id !== me && ordered[i - 1]?.sender?.id !== m.sender?.id} />
           ))}
         </View>
         {seen ? (
@@ -173,6 +242,19 @@ export default function ConversationScreen() {
           </>
         )}
       </QueryState>
+      {cv && membersOpen ? (
+        <MembersSheet
+          conv={cv}
+          meId={me}
+          onClose={() => setMembersOpen(false)}
+          onChange={setConvLocal}
+          onLeft={() => {
+            setMembersOpen(false);
+            router.replace('/messages');
+          }}
+        />
+      ) : null}
+      {reportFor ? <MessageReportSheet conversationId={conversationId} message={reportFor} onClose={() => setReportFor(null)} /> : null}
     </Screen>
   );
 }
