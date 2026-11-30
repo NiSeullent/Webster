@@ -563,7 +563,7 @@ func TestUploadsDoNotWaitForVariantRenders(t *testing.T) {
 	for i := 0; i < 2; i++ { // both variant slots are held
 		select {
 		case <-entered:
-		case <-time.After(20 * time.Second):
+		case <-time.After(testkit.Scaled(20 * time.Second)):
 			t.Fatal("renders did not start")
 		}
 	}
@@ -576,7 +576,7 @@ func TestUploadsDoNotWaitForVariantRenders(t *testing.T) {
 		if st != http.StatusCreated {
 			t.Errorf("upload status %d", st)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testkit.Scaled(5 * time.Second)):
 		t.Error("an upload waited for variant renders")
 		unblock()
 		<-done
@@ -611,7 +611,7 @@ func TestVariantRenderRacesEraseAndGC(t *testing.T) {
 		}()
 		select {
 		case <-entered:
-		case <-time.After(20 * time.Second):
+		case <-time.After(testkit.Scaled(20 * time.Second)):
 			close(release)
 			t.Fatal("render did not start")
 		}

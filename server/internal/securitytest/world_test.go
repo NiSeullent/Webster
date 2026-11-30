@@ -95,7 +95,7 @@ func (w *World) forTest(t *testing.T) *World {
 // eventually polls cond and fails t (not the env's test) on timeout.
 func eventually(t *testing.T, cond func() bool, timeout time.Duration, msg string, args ...any) {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(testkit.Scaled(timeout))
 	for time.Now().Before(deadline) {
 		if cond() {
 			return

@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -213,7 +214,7 @@ func (e *Env) RelayOnce() {
 // Eventually polls cond until it returns true or the timeout passes.
 func (e *Env) Eventually(cond func() bool, timeout time.Duration, msg string, args ...any) {
 	e.T.Helper()
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(Scaled(timeout))
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
@@ -629,3 +630,13 @@ func Logger() *slog.Logger { return logx.Discard() }
 
 // Parallelism is the number of CPUs (tests can size worker pools).
 func Parallelism() int { return runtime.NumCPU() }
+
+// Scaled stretches a wait limit by WEBSTER_TEST_TIME_SCALE (a positive number, default 1). Waits for asynchronous
+// work (search indexing, workers, realtime frames) are upper bounds, not assertions; CI sets the scale for shared
+// runners, where one Meilisearch task queue serves every package test at once (ADR-0002 namespaces).
+func Scaled(d time.Duration) time.Duration {
+	if f, err := strconv.ParseFloat(os.Getenv("WEBSTER_TEST_TIME_SCALE"), 64); err == nil && f > 0 {
+		return time.Duration(float64(d) * f)
+	}
+	return d
+}

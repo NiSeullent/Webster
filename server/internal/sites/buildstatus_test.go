@@ -131,7 +131,7 @@ func (c *wsClient) all() []wsFrame { c.drain(); return c.seen }
 
 func (c *wsClient) wait(t *testing.T, what string, pred func(wsFrame) bool) wsFrame {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(testkit.Scaled(15 * time.Second))
 	for time.Now().Before(deadline) {
 		for _, f := range c.all() {
 			if pred(f) {

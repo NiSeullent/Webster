@@ -115,7 +115,7 @@ func (c *client) all() []frame {
 // wait returns the first frame (in arrival order, after skip matches) satisfying pred.
 func (c *client) wait(what string, pred func(f frame) bool) frame {
 	c.t.Helper()
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(testkit.Scaled(8 * time.Second))
 	for time.Now().Before(deadline) {
 		for _, f := range c.all() {
 			if pred(f) {
@@ -147,7 +147,7 @@ func (c *client) closed(want websocket.StatusCode) {
 	c.t.Helper()
 	select {
 	case <-c.done:
-	case <-time.After(8 * time.Second):
+	case <-time.After(testkit.Scaled(8 * time.Second)):
 		c.t.Fatalf("socket not closed (want %d)", want)
 	}
 	c.mu.Lock()
