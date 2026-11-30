@@ -240,24 +240,39 @@ test('A3.15: preview debug overlay, appearance switches, reduced motion, Slider 
   await page.getByTestId('preview-tool-contrast').uncheck();
   await page.getByTestId('preview-tool-motion').uncheck();
 
-  // back to page one; a horizontal (and somewhat vertical) touch drag on the Slider is captured, never pages
+  // back to page one. A mostly *vertical* touch drag that starts on the Slider (data-wv-gesture=xy) is captured by
+  // the control and never pages; the identical drag started outside the Slider does page. The drag is steep (8 px
+  // across, 30 px up per step) so the engine would not lock it to the horizontal axis: without captureSelector in
+  // Preview it overscrolls and pages to 2/3 (verified by removing the prop).
   await page.getByTestId('preview-page').selectOption('one');
   await expect(dbg).toHaveAttribute('data-page', '1/3', { timeout: 10_000 });
   const slider = preview(page).getByRole('slider', { name: 'Volume' });
   await expect(slider).toBeVisible();
   await expect(slider.locator('xpath=ancestor-or-self::*[@data-wv-gesture="xy"]')).toHaveCount(1);
-  const sb = (await slider.boundingBox())!;
   const cdp = await ctx.newCDPSession(page);
-  const from = { x: sb.x + sb.width * 0.2, y: sb.y + sb.height / 2 };
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-  for (let i = 1; i <= 15; i++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + i * 14, y: from.y - i * 12 }] });
-    await page.waitForTimeout(20);
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(800);
+  const steepDrag = async (from: { x: number; y: number }) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (let i = 1; i <= 15; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + i * 8, y: from.y - i * 30 }] });
+      await page.waitForTimeout(20);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(800);
+  };
+  const sb = (await slider.boundingBox())!;
+  await steepDrag({ x: sb.x + sb.width * 0.2, y: sb.y + sb.height / 2 });
   await expect(dbg).toHaveAttribute('data-page', '1/3');
   await expect(preview(page).getByRole('heading', { name: 'Page one' })).toBeVisible();
+
+  // control: the same gesture from plain page content (no data-wv-gesture) pages, so the assertion above is not vacuous
+  const plain = { x: box.x + box.width / 2, y: box.y + box.height * 0.75 };
+  const plainHit = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    return { inPreview: !!el?.closest('[data-testid="studio-preview"]'), gesture: !!el?.closest('[data-wv-gesture]') };
+  }, plain);
+  expect(plainHit).toEqual({ inPreview: true, gesture: false });
+  await steepDrag(plain);
+  await expect(dbg).toHaveAttribute('data-page', '2/3', { timeout: 10_000 });
   await ctx.close();
 });
 
