@@ -5,11 +5,24 @@ import { CURRENT, current, expectCurrent, open, scrollerMetrics, setScrollTop, s
 import { shot } from './helpers.js';
 
 async function cdp(page: Page): Promise<CDPSession> {
-  return page.context().newCDPSession(page);
+  const s = await page.context().newCDPSession(page);
+  if (process.env.WV_CPU_THROTTLE) await s.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.WV_CPU_THROTTLE) });
+  return s;
 }
 
 /** A finger drag from (x, y0) to (x1, y1) in `steps` moves over `ms`. */
 async function drag(page: Page, s: CDPSession, from: [number, number], to: [number, number], ms = 300, steps = 15) {
+  if (ms === 0) {
+    // A fling: queue the whole gesture without a round trip per event (CDP keeps the order), so its speed is set by
+    // the browser, not by how fast this machine answers CDP calls (a slow CI runner made 90 px take > 100 ms).
+    const at = (i: number) => ({ x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps });
+    await Promise.all([
+      s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] }),
+      ...Array.from({ length: steps }, (_, i) => s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i + 1)] })),
+      s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    ]);
+    return;
+  }
   await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] });
   for (let i = 1; i <= steps; i++) {
     const x = from[0] + ((to[0] - from[0]) * i) / steps;
