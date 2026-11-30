@@ -80,6 +80,11 @@ export interface CommonInit {
   /** Extra request headers. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /**
+   * `fetch` keepalive: the request outlives the page (unload, pagehide). For small best-effort uploads only — browsers
+   * cap the in-flight keepalive body at 64 KiB.
+   */
+  keepalive?: boolean;
 }
 
 /** Init object of `client.call(op, init)`. */
@@ -239,6 +244,7 @@ export function createClient(config: ClientConfig = {}): WebsterClient {
     const h = init?.headers as Record<string, string> | undefined;
     if (h) for (const [k, v] of Object.entries(h)) headers[k.toLowerCase()] = v;
     if (init?.signal) req.signal = init.signal as AbortSignal;
+    if (init?.keepalive === true) req.keepalive = true;
     return { operation: info, url: resolveUrl(info, init), init: req };
   }
 

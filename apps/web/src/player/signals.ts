@@ -13,6 +13,11 @@ type WireSignal = Schema<'SignalBatch'>['signals'][number];
 
 export const FLUSH_INTERVAL_MS = 10_000;
 export const MAX_BATCH = 200;
+/**
+ * Batches sent while the page is hidden or unloading use fetch `keepalive` (the browser would otherwise abort them
+ * with the document); browsers cap in-flight keepalive bodies at 64 KiB, so those batches are smaller.
+ */
+export const KEEPALIVE_BATCH = 100;
 
 /**
  * The viewport engine's clock is monotonic (`performance.now()`, ms since the document started); the wire format is
@@ -47,7 +52,7 @@ export function toWire(s: ViewportSignal, feedRequestId?: string | null): WireSi
 
 export interface SignalUploader {
   push(s: ViewportSignal, feedRequestId?: string | null): void;
-  flush(): Promise<void>;
+  flush(opts?: { keepalive?: boolean }): Promise<void>;
   dispose(): void;
 }
 
@@ -72,23 +77,35 @@ export function createSignalUploader(): SignalUploader {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inflight: Promise<void> | null = null;
 
-  const send = async (batch: WireSignal[]) => {
+  const send = async (batch: WireSignal[], keepalive: boolean) => {
     if (disabled || batch.length === 0) return;
     try {
-      await browserApi().call('postFeedSignals', { body: { signals: batch }, headers: { 'x-webster-client': clientId() } });
+      await browserApi().call('postFeedSignals', { body: { signals: batch }, headers: { 'x-webster-client': clientId() }, ...(keepalive ? { keepalive: true } : {}) });
     } catch (e) {
       if (isApiError(e) && e.status === 501) disabled = true; // the feed module is not deployed: stop for this session
       // Other failures drop the batch: signals are best-effort analytics, never retried into a storm.
     }
   };
 
-  const flush = async () => {
+  const flush = async (opts?: { keepalive?: boolean }) => {
     if (timer) clearTimeout(timer);
     timer = null;
+    const keepalive = opts?.keepalive === true;
+    if (keepalive) {
+      // The page may be gone before an await resumes: hand every batch to the browser now.
+      const pending: Promise<void>[] = [];
+      while (queue.length) {
+        pending.push(send(queue.slice(0, KEEPALIVE_BATCH), true));
+        queue = queue.slice(KEEPALIVE_BATCH);
+      }
+      inflight = Promise.all(pending).then(() => undefined);
+      await inflight;
+      return;
+    }
     while (queue.length) {
       const batch = queue.slice(0, MAX_BATCH);
       queue = queue.slice(MAX_BATCH);
-      inflight = send(batch);
+      inflight = send(batch, false);
       await inflight;
     }
   };
@@ -98,9 +115,9 @@ export function createSignalUploader(): SignalUploader {
   };
 
   const onHide = () => {
-    if (document.visibilityState === 'hidden') void flush();
+    if (document.visibilityState === 'hidden') void flush({ keepalive: true });
   };
-  const onPageHide = () => void flush();
+  const onPageHide = () => void flush({ keepalive: true });
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onPageHide);
@@ -116,7 +133,7 @@ export function createSignalUploader(): SignalUploader {
     },
     flush,
     dispose() {
-      void flush();
+      void flush({ keepalive: true });
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onHide);
         window.removeEventListener('pagehide', onPageHide);

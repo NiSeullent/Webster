@@ -102,6 +102,19 @@ describe('createClient', () => {
     expect(err.code).toBe('unavailable');
   });
 
+  it('passes keepalive to fetch only when asked (uploads that must outlive the page, e.g. signals on pagehide)', async () => {
+    const seen: RequestInit[] = [];
+    const fetch = (async (_url: string, init: RequestInit) => {
+      seen.push(init);
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof globalThis.fetch;
+    const api = createClient({ baseUrl: 'http://api.test', auth: { mode: 'cookie' }, fetch });
+    await api.call('logout', { keepalive: true });
+    await api.call('logout');
+    expect(seen[0]!.keepalive).toBe(true);
+    expect(seen[1]!.keepalive).toBeUndefined();
+  });
+
   it('wraps transport failures in NetworkError', async () => {
     const api = createClient({ baseUrl: 'http://127.0.0.1:9' });
     const err = await api.call('getMe').catch((e: unknown) => e);
