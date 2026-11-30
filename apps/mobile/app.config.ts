@@ -5,7 +5,8 @@ import type { ExpoConfig } from 'expo/config';
  *
  * Deep links (ADR-0705):
  * - custom scheme `webster://` (e.g. `webster://s/sit_…`)
- * - iOS universal links: `applinks:<host>` (the API serves /.well-known/apple-app-site-association)
+ * - iOS universal links: `applinks:<host>` (the API serves /.well-known/apple-app-site-association), and
+ *   `webcredentials:<host>` (the same AASA lists the app under webcredentials: password autofill / shared credentials)
  * - Android App Links: `autoVerify` intent filters for /s/*, /st/*, /@*, /c/* (the API serves assetlinks.json)
  *
  * Build-time env: WEBSTER_LINK_HOST (default webster.app), WEBSTER_API_ORIGIN (default http://localhost:18000),
@@ -28,7 +29,7 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'app.webster.mobile',
     supportsTablet: true,
-    associatedDomains: [`applinks:${LINK_HOST}`],
+    associatedDomains: [`applinks:${LINK_HOST}`, `webcredentials:${LINK_HOST}`],
   },
   android: {
     package: 'app.webster.mobile',
@@ -45,7 +46,9 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-web-browser',
-    ['expo-image-picker', { photosPermission: 'WEBSTER uses your photos to send them in messages.', cameraPermission: false, microphonePermission: false }],
+    ['expo-image-picker', { photosPermission: 'WEBSTER uses your photos for your profile picture and to send them in messages.', cameraPermission: false, microphonePermission: false }],
+    // Push (lib/push.ts): native APNs / FCM device tokens registered with registerDevice.
+    'expo-notifications',
   ],
   experiments: { typedRoutes: false },
   extra: {

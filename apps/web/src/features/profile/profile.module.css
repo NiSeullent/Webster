@@ -23,6 +23,24 @@
   max-width: 48ch;
   white-space: pre-line;
 }
+.meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: inherit;
+  gap: 0 var(--wui-space-md);
+  color: var(--wui-color-text-secondary);
+}
+/* Profile links: underlined (not colour alone) and a 44 px tap target on touch screens. */
+.metaLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  text-decoration: underline;
+}
 .counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

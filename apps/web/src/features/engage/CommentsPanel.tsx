@@ -8,6 +8,7 @@ import { useCursorList } from '@/lib/api/hooks';
 import { LoadMore, QueryState, errorMessage } from '@/lib/api/QueryState';
 import { useSession } from '@/lib/session';
 import { timeAgo } from '../common/format';
+import { ReportSheet } from '../moderation/ReportSheet';
 import { REACTIONS } from './ReactionBar';
 import s from './engage.module.css';
 
@@ -57,6 +58,7 @@ function CommentItem({ c, siteOwnerId, onChanged, onRemoved, onReply, isReply }:
   const [replies, setReplies] = useState<Comment[] | null>(null);
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const liked = c.viewer_reactions.includes('like');
   const isAuthor = Boolean(viewer && c.author && viewer.id === c.author.id);
   const isOwner = Boolean(viewer && siteOwnerId && viewer.id === siteOwnerId);
@@ -147,11 +149,12 @@ function CommentItem({ c, siteOwnerId, onChanged, onRemoved, onReply, isReply }:
                 type="button"
                 className={s.tool}
                 onClick={async () => {
-                  const ok = await run(
-                    () => (c.pinned ? browserApi().call('unpinComment', { path: { commentId: c.id } }) : browserApi().call('pinComment', { path: { commentId: c.id } })),
-                    c.pinned ? 'Unpinned' : 'Pinned',
-                  );
-                  if (ok !== undefined) onChanged({ ...c, pinned: !c.pinned });
+                  // 204 responses: resolve true so success is distinguishable from run()'s undefined-on-failure.
+                  const ok = await run(async () => {
+                    await (c.pinned ? browserApi().call('unpinComment', { path: { commentId: c.id } }) : browserApi().call('pinComment', { path: { commentId: c.id } }));
+                    return true;
+                  }, c.pinned ? 'Unpinned' : 'Pinned');
+                  if (ok) onChanged({ ...c, pinned: !c.pinned });
                 }}
               >
                 {c.pinned ? 'Unpin' : 'Pin'}
@@ -163,15 +166,24 @@ function CommentItem({ c, siteOwnerId, onChanged, onRemoved, onReply, isReply }:
                 className={s.tool}
                 onClick={async () => {
                   if (!window.confirm('Delete this comment?')) return;
-                  const ok = await run(() => browserApi().call('deleteComment', { path: { commentId: c.id } }), 'Comment deleted');
-                  if (ok !== undefined) onRemoved(c);
+                  const ok = await run(async () => {
+                    await browserApi().call('deleteComment', { path: { commentId: c.id } });
+                    return true;
+                  }, 'Comment deleted');
+                  if (ok) onRemoved(c);
                 }}
               >
                 Delete
               </button>
             )}
+            {viewer && !isAuthor && (
+              <button type="button" className={s.tool} aria-label={`Report comment by ${name}`} onClick={() => setReporting(true)}>
+                Report
+              </button>
+            )}
           </div>
         )}
+        {reporting && <ReportSheet open onClose={() => setReporting(false)} target={{ target_type: 'comment', target_id: c.id }} subject={`${name}’s comment`} />}
         {!isReply && c.reply_count > 0 && replies === null && (
           <button type="button" className={s.tool} onClick={() => void loadReplies()}>
             View {c.reply_count} {c.reply_count === 1 ? 'reply' : 'replies'}

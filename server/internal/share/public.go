@@ -625,11 +625,14 @@ func (m *Module) listUserSites(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, httpx.ErrNotFound())
 		return
 	}
-	var kinds []string
+	var kinds, exclude []string
 	if k := r.URL.Query().Get("kind"); k != "" {
 		kinds = []string{k}
 	}
-	page, err := m.sites.ListPublishedByOwner(ctx, uid, kinds, pr)
+	if k := r.URL.Query().Get("exclude_kind"); k != "" { // the profile Sites tab: exclude_kind=story
+		exclude = []string{k}
+	}
+	page, err := m.sites.ListPublishedByOwner(ctx, uid, kinds, exclude, pr)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

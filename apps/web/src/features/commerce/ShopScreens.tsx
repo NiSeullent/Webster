@@ -12,8 +12,10 @@ import { Avatar, Badge, Button, ButtonLink, Card, Input, List, ListRow, Segmente
 import { browserApi } from '@/lib/api/browser';
 import { useApiQuery, useCursorList, useMutation } from '@/lib/api/hooks';
 import { LoadMore, QueryState, errorMessage } from '@/lib/api/QueryState';
+import { useSession } from '@/lib/session';
 import { PageHeader, Screen } from '@/shell/PageHeader';
 import { money, timeAgo } from '../common/format';
+import { ReportSheet } from '../moderation/ReportSheet';
 import s from './commerce.module.css';
 
 function commerceError(e: unknown): string {
@@ -38,6 +40,9 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
   const [booking, setBooking] = useState<Schema<'Service'> | null>(null);
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
+  const [report, setReport] = useState<{ target_type: 'business' | 'product' | 'service'; target_id: string; subject: string } | null>(null);
+  const { viewer } = useSession();
+  const canReport = Boolean(viewer && biz.data && biz.data.owner.id !== viewer.id);
   const viaSite = biz.data?.site_id ?? undefined;
 
   async function addToCart(p: Schema<'Product'>) {
@@ -76,6 +81,11 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
                 <div className={s.row}>
                   {biz.data.site_id ? <ButtonLink href={`/s/${biz.data.site_id}`} icon="external" variant="primary">Visit site</ButtonLink> : null}
                   <Button icon="message" onClick={() => setAsking(true)}>Ask a question</Button>
+                  {canReport && (
+                    <Button icon="flag" variant="ghost" onClick={() => setReport({ target_type: 'business', target_id: biz.data!.id, subject: biz.data!.name })}>
+                      Report shop
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>
@@ -97,6 +107,11 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
                           <Button variant="primary" block disabled={!p.in_stock || !biz.data!.accepts_orders} loading={adding === p.id} onClick={() => addToCart(p)} aria-label={`Add ${p.title} to cart`}>
                             Add to cart
                           </Button>
+                          {canReport && (
+                            <Button size="sm" variant="ghost" icon="flag" aria-label={`Report ${p.title}`} onClick={() => setReport({ target_type: 'product', target_id: p.id, subject: `“${p.title}”` })}>
+                              Report
+                            </Button>
+                          )}
                         </div>
                       </Card>
                     ))}
@@ -116,6 +131,13 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
                       title={v.title}
                       subtitle={`${v.duration_minutes} min · ${v.price ? money(v.price) : 'price on request'}`}
                       trailing={<Button size="sm" variant="primary" disabled={!biz.data!.accepts_bookings} onClick={() => setBooking(v)}>Book</Button>}
+                      actions={
+                        canReport ? (
+                          <Button size="sm" variant="ghost" icon="flag" aria-label={`Report ${v.title}`} onClick={() => setReport({ target_type: 'service', target_id: v.id, subject: `“${v.title}”` })}>
+                            Report
+                          </Button>
+                        ) : undefined
+                      }
                     />
                   ))}
                 </List>
@@ -123,6 +145,7 @@ export function BusinessPublicScreen({ businessId }: { businessId: string }) {
             ) : null}
             {booking && <BookingSheet service={booking} viaSite={viaSite} onClose={() => setBooking(null)} />}
             {asking && <InquirySheet business={biz.data} onClose={() => setAsking(false)} />}
+            {report && <ReportSheet open onClose={() => setReport(null)} target={{ target_type: report.target_type, target_id: report.target_id }} subject={report.subject} />}
           </>
         )}
       </QueryState>

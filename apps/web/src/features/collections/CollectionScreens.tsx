@@ -11,6 +11,7 @@ import { PageHeader, Screen } from '@/shell/PageHeader';
 import { SiteCardItem, SiteGrid } from '../common/items';
 import { compact } from '../common/format';
 import { EngageBar } from '../engage/EngageBar';
+import { ReportSheet } from '../moderation/ReportSheet';
 import s from './collections.module.css';
 
 type Visibility = Schema<'Visibility'>;
@@ -135,7 +136,13 @@ export function CollectionsScreen() {
   );
 }
 
-/** A collection (getCollection, listCollectionItems); the owner edits, reorders by removal/re-adding and deletes. */
+type Item = Schema<'CollectionItem'>;
+const itemKey = (it: Item) => `${it.target_type}:${it.target_id}`;
+
+/**
+ * A collection (getCollection, listCollectionItems). The owner edits, deletes, removes items, reorders them and
+ * annotates them (updateCollectionItem before/after/note); everyone else can report it.
+ */
 export function CollectionScreen({ collectionId }: { collectionId: string }) {
   const { viewer } = useSession();
   const router = useRouter();
@@ -145,8 +152,31 @@ export function CollectionScreen({ collectionId }: { collectionId: string }) {
   const [edit, setEdit] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [report, setReport] = useState(false);
+  const [noteFor, setNoteFor] = useState<Item | null>(null);
+  const [note, setNote] = useState('');
   const c = col.data;
   const mine = Boolean(viewer && c && c.owner.id === viewer.id);
+
+  async function move(it: Item, dir: -1 | 1) {
+    const xs = items.items;
+    const i = xs.findIndex((x) => itemKey(x) === itemKey(it));
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= xs.length) return;
+    const other = xs[j]!;
+    try {
+      const body = dir < 0 ? { before: other.target_id } : { after: other.target_id };
+      const updated = await browserApi().call('updateCollectionItem', { path: { collectionId, targetType: it.target_type, targetId: it.target_id }, body });
+      items.setItems((list) => {
+        const next = list.filter((x) => itemKey(x) !== itemKey(it));
+        const k = next.findIndex((x) => itemKey(x) === itemKey(other));
+        next.splice(dir < 0 ? k : k + 1, 0, { ...it, ...updated });
+        return next;
+      });
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' });
+    }
+  }
   return (
     <Screen>
       <PageHeader
@@ -154,7 +184,11 @@ export function CollectionScreen({ collectionId }: { collectionId: string }) {
         subtitle={c ? `${c.description ? `${c.description} · ` : ''}by @${c.owner.handle} · ${compact(c.item_count)} ${c.item_count === 1 ? 'item' : 'items'}` : undefined}
         backHref={mine ? '/collections' : undefined}
         actions={
-          mine ? (
+          c && viewer && !mine ? (
+            <Button size="sm" icon="flag" onClick={() => setReport(true)}>
+              Report
+            </Button>
+          ) : mine ? (
             <>
               <Button size="sm" onClick={() => setEdit(true)}>Edit</Button>
               <Button
@@ -179,10 +213,26 @@ export function CollectionScreen({ collectionId }: { collectionId: string }) {
       />
       <QueryState loading={items.loading} error={items.error ?? col.error} onRetry={items.reload} feature="Collections" empty={items.items.length === 0} emptyState={{ icon: 'collection', title: 'This collection is empty' }}>
         <SiteGrid>
-          {items.items.map((it) => (
-            <SiteCardItem key={`${it.target_type}:${it.target_id}`} site={it.site} reason={it.note ?? (it.page ? `Page: ${it.page.title}` : undefined)}>
+          {items.items.map((it, idx) => (
+            <SiteCardItem key={itemKey(it)} site={it.site} reason={it.note ?? (it.page ? `Page: ${it.page.title}` : undefined)}>
               {mine && (
-                <div className={s.itemTools}>
+                <div className={s.itemTools} style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <Button size="sm" variant="ghost" disabled={idx === 0} aria-label={`Move ${it.site.title} up`} onClick={() => void move(it, -1)}>
+                    Up
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={idx === items.items.length - 1} aria-label={`Move ${it.site.title} down`} onClick={() => void move(it, 1)}>
+                    Down
+                  </Button>
+                  <Button
+                    size="sm"
+                    aria-label={`Note for ${it.site.title}`}
+                    onClick={() => {
+                      setNote(it.note ?? '');
+                      setNoteFor(it);
+                    }}
+                  >
+                    Note
+                  </Button>
                   <Button
                     size="sm"
                     onClick={async () => {
@@ -204,6 +254,39 @@ export function CollectionScreen({ collectionId }: { collectionId: string }) {
         </SiteGrid>
         <LoadMore hasMore={items.hasMore} loading={items.loadingMore} onClick={items.loadMore} />
       </QueryState>
+      {c && <ReportSheet open={report} onClose={() => setReport(false)} target={{ target_type: 'collection', target_id: c.id }} subject="this collection" />}
+      <Sheet
+        open={noteFor !== null}
+        onClose={() => setNoteFor(null)}
+        title="Note"
+        description={noteFor ? noteFor.site.title : undefined}
+        actions={
+          <>
+            <Button onClick={() => setNoteFor(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={async () => {
+                const it = noteFor;
+                if (!it) return;
+                try {
+                  const updated = await browserApi().call('updateCollectionItem', {
+                    path: { collectionId, targetType: it.target_type, targetId: it.target_id },
+                    body: { note: note.trim() || null },
+                  });
+                  items.setItems((xs) => xs.map((x) => (itemKey(x) === itemKey(it) ? { ...x, ...updated } : x)));
+                  setNoteFor(null);
+                } catch (e) {
+                  toast({ message: errorMessage(e), tone: 'danger' });
+                }
+              }}
+            >
+              Save note
+            </Button>
+          </>
+        }
+      >
+        <TextArea label="Note" rows={3} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} hint={`${note.length}/280`} />
+      </Sheet>
       {c && (
         <Sheet open={edit} onClose={() => setEdit(false)} title="Edit collection">
           {edit && (

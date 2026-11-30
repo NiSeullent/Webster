@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -365,6 +366,57 @@ func TestListUserSites(t *testing.T) {
 	env.Client().Get("/v1/users/usr_01J9Z8Q4X3K7M2N5P6R8S9T0VW/sites").ExpectError(http.StatusNotFound, "not_found")
 	env.Exec(`INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)`, owner.ID, other.ID)
 	other.Get("/v1/users/"+owner.ID+"/sites").ExpectError(http.StatusNotFound, "not_found")
+}
+
+// The profile Sites tab lists every kind but story (stories have their own tab, listUserStories): exclude_kind=story
+// filters on the server, so a page holds `limit` cards and the cursor walks the remaining non-story sites.
+func TestListUserSitesExcludeKind(t *testing.T) {
+	env := start(t)
+	owner := env.NewUser()
+	story := sitestest.PublishSample(t, env, owner, "story", sitestest.Options{Visibility: "public", Slug: "st-1", Title: "Story 1"})
+	var others []string
+	for i, sample := range []string{"business", "portfolio", "profile"} {
+		p := sitestest.PublishSample(t, env, owner, sample, sitestest.Options{Visibility: "public", Slug: fmt.Sprintf("x-%d", i), Title: sample})
+		others = append(others, p.SiteID)
+	}
+	story2 := sitestest.PublishSample(t, env, owner, "story", sitestest.Options{Visibility: "public", Slug: "st-2", Title: "Story 2"})
+	list := func(q string) (ids []string, kinds []string, next any) {
+		m := env.Client().Get("/v1/users/" + owner.ID + "/sites" + q).Expect(http.StatusOK).Map()
+		for _, it := range m["items"].([]any) {
+			card := it.(map[string]any)
+			ids = append(ids, card["id"].(string))
+			kinds = append(kinds, card["kind"].(string))
+		}
+		return ids, kinds, m["next_cursor"]
+	}
+	all, _, _ := list("")
+	if len(all) != 5 || !slices.Contains(all, story.SiteID) || !slices.Contains(all, story2.SiteID) {
+		t.Fatalf("unfiltered list: %v", all)
+	}
+	// Newest first: story2 is the newest, so a client-side filter would leave page 1 with one card instead of two.
+	p1, k1, next := list("?exclude_kind=story&limit=2")
+	if len(p1) != 2 || slices.Contains(k1, "story") || next == nil {
+		t.Fatalf("page 1: %v %v %v", p1, k1, next)
+	}
+	p2, k2, next2 := list("?exclude_kind=story&limit=2&cursor=" + url.QueryEscape(next.(string)))
+	if len(p2) != 1 || slices.Contains(k2, "story") || next2 != nil {
+		t.Fatalf("page 2: %v %v %v", p2, k2, next2)
+	}
+	got := append(p1, p2...)
+	slices.Sort(got)
+	want := slices.Clone(others)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("exclude_kind=story: %v, want %v", got, want)
+	}
+	// Combined with kind, and validated against SiteKind.
+	if ids, _, _ := list("?kind=portfolio&exclude_kind=story"); len(ids) != 1 || ids[0] != others[1] {
+		t.Fatalf("kind+exclude_kind: %v", ids)
+	}
+	if ids, _, _ := list("?kind=story&exclude_kind=story"); len(ids) != 0 {
+		t.Fatalf("kind=exclude_kind: %v", ids)
+	}
+	env.Client().Get("/v1/users/"+owner.ID+"/sites?exclude_kind=nope").ExpectError(http.StatusBadRequest, "validation_failed")
 }
 
 func TestShareLinks(t *testing.T) {

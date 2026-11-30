@@ -1,15 +1,23 @@
 'use client';
 /** Account & settings: profile, account, sessions, privacy, notifications, blocked, muted, reports, appearance. */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import type { Schema } from '@webster/sdk';
-import { Badge, Button, Card, Input, List, ListRow, SegmentedControl, Section, Sheet, Switch, TextArea, useToast } from '@/ui';
+import { Badge, Button, Card, Input, List, ListRow, SegmentedControl, Section, Switch, useToast } from '@/ui';
 import { browserApi } from '@/lib/api/browser';
-import { useApiQuery, useCursorList, useMutation } from '@/lib/api/hooks';
+import { useApiQuery, useCursorList } from '@/lib/api/hooks';
 import { LoadMore, QueryState, errorMessage } from '@/lib/api/QueryState';
 import { useSession } from '@/lib/session';
 import { PageHeader, Screen } from '@/shell/PageHeader';
 import { UserRow } from '../common/items';
 import { timeAgo } from '../common/format';
+
+export { EditProfileScreen } from './ProfileSettings';
+export { AccountScreen } from './AccountSettings';
+
+/** True for moderators and admins (Me.roles); the server re-checks every admin call. */
+export function isStaff(viewer: { roles?: ReadonlyArray<string> } | null | undefined): boolean {
+  return Boolean(viewer?.roles?.some((r) => r === 'admin' || r === 'moderator'));
+}
 
 export function SettingsScreen() {
   const { viewer, signOut } = useSession();
@@ -18,8 +26,8 @@ export function SettingsScreen() {
       <PageHeader title="Settings" subtitle={viewer ? `@${viewer.handle}` : undefined} />
       <Section title="Account">
         <List>
-          <ListRow href="/settings/profile" icon="profile" title="Edit profile" />
-          <ListRow href="/settings/account" icon="lock" title="Account & security" subtitle="Handle, password, sessions" />
+          <ListRow href="/settings/profile" icon="profile" title="Edit profile" subtitle="Photo, cover, name, bio, links" />
+          <ListRow href="/settings/account" icon="lock" title="Account & security" subtitle="Handle, password, sessions, your data" />
           <ListRow href="/settings/notifications" icon="bell" title="Notifications" />
           <ListRow href="/settings/appearance" icon="sun" title="Appearance" />
         </List>
@@ -32,173 +40,16 @@ export function SettingsScreen() {
           <ListRow href="/reports" icon="flag" title="Your reports" />
         </List>
       </Section>
+      {isStaff(viewer) && (
+        <Section title="Staff">
+          <List>
+            <ListRow href="/admin" icon="shield" title="Moderation console" subtitle="Reports, actions, audit log, roles" />
+          </List>
+        </Section>
+      )}
       <Button icon="logout" variant="secondary" onClick={() => void signOut()}>
         Sign out
       </Button>
-    </Screen>
-  );
-}
-
-export function EditProfileScreen() {
-  const { viewer, setViewer } = useSession();
-  const [display, setDisplay] = useState(viewer?.display_name ?? '');
-  const [bio, setBio] = useState(viewer?.bio ?? '');
-  const toast = useToast();
-  const save = useMutation((body: Schema<'ProfileUpdate'>) => browserApi().call('updateMyProfile', { body }));
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const r = await save.run({ display_name: display.trim(), bio });
-    if (r && viewer) {
-      setViewer({ ...viewer, display_name: r.display_name, bio: r.bio });
-      toast({ message: 'Profile saved', tone: 'success' });
-    }
-  }
-  return (
-    <Screen>
-      <PageHeader title="Edit profile" backHref="/settings" />
-      <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
-        {save.error ? <p role="alert" style={{ color: 'var(--wui-color-danger)', margin: 0 }}>{errorMessage(save.error)}</p> : null}
-        <Input label="Name" value={display} maxLength={50} onChange={(e) => setDisplay(e.target.value)} />
-        <TextArea label="Bio" value={bio} maxLength={300} onChange={(e) => setBio(e.target.value)} hint={`${bio.length}/300`} />
-        <Button type="submit" variant="primary" loading={save.pending} disabled={!display.trim()} style={{ justifySelf: 'start' }}>
-          Save
-        </Button>
-      </form>
-    </Screen>
-  );
-}
-
-export function AccountScreen() {
-  const { viewer, setViewer, signOut } = useSession();
-  const toast = useToast();
-  const [handle, setHandle] = useState(viewer?.handle ?? '');
-  const [pw, setPw] = useState({ current_password: '', new_password: '' });
-  const [del, setDel] = useState(false);
-  const [delPw, setDelPw] = useState('');
-  const sessions = useCursorList('listSessions');
-  const saveHandle = useMutation((h: string) => browserApi().call('updateMyAccount', { body: { handle: h } }));
-  const [pwPending, setPwPending] = useState(false);
-  const [pwError, setPwError] = useState<string | null>(null);
-  const deletion = useMutation(() => browserApi().call('requestAccountDeletion', { body: { password: delPw, confirm: true } }));
-
-  return (
-    <Screen>
-      <PageHeader title="Account & security" backHref="/settings" />
-      <Section title="Handle">
-        <form
-          style={{ display: 'grid', gap: 12 }}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const r = await saveHandle.run(handle);
-            if (r) {
-              if (viewer) setViewer({ ...viewer, handle: r.handle });
-              toast({ message: 'Handle updated', tone: 'success' });
-            }
-          }}
-        >
-          <Input label="Handle" value={handle} maxLength={30} onChange={(e) => setHandle(e.target.value.toLowerCase())} error={saveHandle.error ? errorMessage(saveHandle.error) : null} hint={viewer?.email ? `Signed in as ${viewer.email}` : undefined} />
-          <Button type="submit" loading={saveHandle.pending} disabled={!handle || handle === viewer?.handle} style={{ justifySelf: 'start' }}>
-            Save handle
-          </Button>
-        </form>
-      </Section>
-      <Section title="Password">
-        <form
-          style={{ display: 'grid', gap: 12 }}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              setPwPending(true);
-              setPwError(null);
-              await browserApi().call('changePassword', { body: { ...pw, revoke_other_sessions: true } });
-              setPw({ current_password: '', new_password: '' });
-              toast({ message: 'Password changed. Other sessions were signed out.', tone: 'success' });
-            } catch (err) {
-              setPwError(errorMessage(err));
-            } finally {
-              setPwPending(false);
-            }
-          }}
-        >
-          <Input label="Current password" type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw((p) => ({ ...p, current_password: e.target.value }))} />
-          <Input label="New password" type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw((p) => ({ ...p, new_password: e.target.value }))} hint="At least 10 characters." error={pwError} />
-          <Button type="submit" loading={pwPending} disabled={!pw.current_password || pw.new_password.length < 10} style={{ justifySelf: 'start' }}>
-            Change password
-          </Button>
-        </form>
-      </Section>
-      <Section title="Sessions">
-        <QueryState loading={sessions.loading} error={sessions.error} onRetry={sessions.reload} feature="Sessions" skeletonRows={2}>
-          <List label="Sessions">
-            {sessions.items.map((se) => (
-              <ListRow
-                key={se.id}
-                icon="lock"
-                title={se.user_agent ?? se.client_kind}
-                subtitle={`${se.ip_hint ?? 'Unknown location'} · active ${timeAgo(se.last_seen_at)}`}
-                trailing={
-                  se.current ? (
-                    <Badge tone="accent">This device</Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      onClick={async () => {
-                        try {
-                          await browserApi().call('revokeSession', { path: { sessionId: se.id } });
-                          sessions.setItems((xs) => xs.filter((x) => x.id !== se.id));
-                        } catch (e) {
-                          toast({ message: errorMessage(e), tone: 'danger' });
-                        }
-                      }}
-                    >
-                      Sign out
-                    </Button>
-                  )
-                }
-              />
-            ))}
-          </List>
-        </QueryState>
-      </Section>
-      <Section title="Danger zone">
-        <Card>
-          <p style={{ marginTop: 0 }}>Deleting your account removes your profile, sites and messages after a grace period.</p>
-          <Button variant="danger" onClick={() => setDel(true)}>
-            Delete account
-          </Button>
-        </Card>
-      </Section>
-      <Button icon="logout" onClick={() => void signOut()}>
-        Sign out
-      </Button>
-      <Sheet
-        open={del}
-        onClose={() => setDel(false)}
-        variant="dialog"
-        title="Delete account?"
-        description="You can cancel during the grace period by signing in again."
-        actions={
-          <>
-            <Button onClick={() => setDel(false)}>Cancel</Button>
-            <Button
-              variant="danger"
-              disabled={!delPw}
-              loading={deletion.pending}
-              onClick={async () => {
-                const r = await deletion.run();
-                if (r) {
-                  toast({ message: 'Account deletion scheduled', tone: 'success' });
-                  setDel(false);
-                }
-              }}
-            >
-              Delete
-            </Button>
-          </>
-        }
-      >
-        <Input label="Password" type="password" autoComplete="current-password" value={delPw} onChange={(e) => setDelPw(e.target.value)} error={deletion.error ? errorMessage(deletion.error) : null} />
-      </Sheet>
     </Screen>
   );
 }
@@ -209,24 +60,40 @@ const AUDIENCE: ReadonlyArray<{ value: Schema<'Audience'>; label: string }> = [
   { value: 'friends', label: 'Friends' },
   { value: 'nobody', label: 'No one' },
 ];
+const VISIBILITY: ReadonlyArray<{ value: Schema<'AudienceVisibility'>; label: string }> = [
+  { value: 'public', label: 'Everyone' },
+  { value: 'followers', label: 'Followers' },
+  { value: 'friends', label: 'Friends' },
+  { value: 'private', label: 'Only me' },
+];
+const FRIEND_REQUESTS: ReadonlyArray<{ value: Schema<'PrivacySettings'>['who_can_friend_request']; label: string }> = [
+  { value: 'everyone', label: 'Everyone' },
+  { value: 'followers', label: 'People I follow' },
+  { value: 'nobody', label: 'No one' },
+];
 
 type Privacy = Schema<'PrivacySettings'>;
-const SWITCHES: ReadonlyArray<{ key: keyof Privacy; label: string; description: string }> = [
+type BoolKey = { [K in keyof Privacy]: Privacy[K] extends boolean ? K : never }[keyof Privacy];
+const SWITCHES: ReadonlyArray<{ key: BoolKey; label: string; description: string }> = [
   { key: 'searchable', label: 'Show me in search', description: 'People can find you by name and handle.' },
+  { key: 'discoverable_by_email', label: 'Find me by email', description: 'People who know your email address can find you.' },
   { key: 'show_presence', label: 'Show when I’m active', description: 'Shared with people you message.' },
   { key: 'show_read_receipts', label: 'Read receipts', description: 'Reciprocal: you see theirs only if they see yours.' },
   { key: 'show_story_views', label: 'Story views', description: 'Let story owners see that you viewed.' },
   { key: 'personalized_feed', label: 'Personalized feed', description: 'Use your activity to rank the feed.' },
-  { key: 'discoverable_by_email', label: 'Find me by email', description: '' },
 ];
 
+/** Every PrivacySettings field (getPrivacySettings / updatePrivacySettings); the server enforces each one. */
 export function PrivacyScreen() {
   const q = useApiQuery('getPrivacySettings');
   const toast = useToast();
   async function patch(body: Schema<'PrivacySettingsUpdate'>) {
+    const prev = q.data;
+    if (prev) q.setData({ ...prev, ...body } as Privacy);
     try {
       q.setData(await browserApi().call('updatePrivacySettings', { body }));
     } catch (e) {
+      if (prev) q.setData(prev);
       toast({ message: errorMessage(e), tone: 'danger' });
     }
   }
@@ -237,16 +104,20 @@ export function PrivacyScreen() {
       <QueryState loading={q.loading} error={q.error} onRetry={q.reload} feature="Privacy settings">
         {p && (
           <>
-            <Section title="Who can message me">
-              <SegmentedControl label="Who can message me" value={p.who_can_dm} options={AUDIENCE} onChange={(v) => void patch({ who_can_dm: v })} />
+            <Section title="Your profile">
+              <Choice label="Who can see my profile" hint="Others see only your name and photo." value={p.profile_visibility} options={VISIBILITY} onChange={(v) => void patch({ profile_visibility: v })} />
+              <Choice label="Who can see my followers and following" value={p.followers_list_visibility} options={VISIBILITY} onChange={(v) => void patch({ followers_list_visibility: v })} />
             </Section>
-            <Section title="Who can comment">
-              <SegmentedControl label="Who can comment" value={p.who_can_comment} options={AUDIENCE} onChange={(v) => void patch({ who_can_comment: v })} />
+            <Section title="Contact">
+              <Choice label="Who can message me" hint="Others can still send a message request." value={p.who_can_dm} options={AUDIENCE} onChange={(v) => void patch({ who_can_dm: v })} />
+              <Choice label="Who can comment" hint="On your sites, pages and stories." value={p.who_can_comment} options={AUDIENCE} onChange={(v) => void patch({ who_can_comment: v })} />
+              <Choice label="Who can send me friend requests" value={p.who_can_friend_request} options={FRIEND_REQUESTS} onChange={(v) => void patch({ who_can_friend_request: v })} />
+              <Choice label="Who can sign my guestbook" value={p.who_can_sign_guestbook} options={AUDIENCE} onChange={(v) => void patch({ who_can_sign_guestbook: v })} />
             </Section>
-            <Section title="Visibility">
+            <Section title="Visibility and activity">
               <Card padded>
                 {SWITCHES.map((sw) => (
-                  <Switch key={sw.key} label={sw.label} description={sw.description || undefined} checked={Boolean(p[sw.key])} onChange={(v) => void patch({ [sw.key]: v } as Schema<'PrivacySettingsUpdate'>)} />
+                  <Switch key={sw.key} label={sw.label} description={sw.description} checked={Boolean(p[sw.key])} onChange={(v) => void patch({ [sw.key]: v } as Schema<'PrivacySettingsUpdate'>)} />
                 ))}
               </Card>
             </Section>
@@ -257,29 +128,116 @@ export function PrivacyScreen() {
   );
 }
 
+function Choice<K extends string>({ label, hint, value, options, onChange }: { label: string; hint?: string; value: K; options: ReadonlyArray<{ value: K; label: string }>; onChange: (v: K) => void }) {
+  return (
+    <div style={{ display: 'grid', gap: 6, marginBottom: 16 }}>
+      <span style={{ fontWeight: 600 }}>{label}</span>
+      {hint && <span style={{ color: 'var(--wui-color-text-secondary)', fontSize: 14 }}>{hint}</span>}
+      <SegmentedControl label={label} value={value} options={options} onChange={onChange} />
+    </div>
+  );
+}
+
+type NotifSettings = Schema<'NotificationSettings'>;
+type Category = keyof NotifSettings['categories'];
+const CATEGORIES: ReadonlyArray<{ key: Category; label: string; description: string }> = [
+  { key: 'social', label: 'Follows and friends', description: 'New followers, friend requests and acceptances' },
+  { key: 'engagement', label: 'Likes, comments and mentions', description: 'Reactions, comments, replies and mentions' },
+  { key: 'guestbook', label: 'Guestbook', description: 'New entries and replies' },
+  { key: 'messages', label: 'Messages', description: 'Message requests (messages themselves only push)' },
+  { key: 'commerce', label: 'Orders and bookings', description: 'Your purchases and your shop' },
+  { key: 'marketplace', label: 'Marketplace', description: 'Acquisitions and reviews of your listings' },
+  { key: 'system', label: 'Account and safety', description: 'Reports, moderation and security' },
+];
+const CHANNELS: ReadonlyArray<{ key: keyof NotifSettings['categories']['social']; label: string }> = [
+  { key: 'in_app', label: 'in the app' },
+  { key: 'push', label: 'push' },
+  { key: 'email', label: 'email' },
+];
+
+/** Global switches, per-category in_app / push / email channels and quiet hours (updateNotificationSettings, PUT). */
 export function NotificationSettingsScreen() {
   const q = useApiQuery('getNotificationSettings');
   const toast = useToast();
   const s = q.data;
-  async function put(next: Schema<'NotificationSettings'>) {
+  const [quiet, setQuiet] = useState<{ start: string; end: string } | null>(null);
+  useEffect(() => {
+    if (s) setQuiet(s.quiet_hours);
+  }, [s?.quiet_hours?.start, s?.quiet_hours?.end, Boolean(s?.quiet_hours)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function put(next: NotifSettings) {
     const prev = q.data;
     q.setData(next);
     try {
       q.setData(await browserApi().call('updateNotificationSettings', { body: next }));
+      return true;
     } catch (e) {
       if (prev) q.setData(prev);
       toast({ message: errorMessage(e), tone: 'danger' });
+      return false;
     }
   }
+  const valid = (t: string) => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t);
   return (
     <Screen>
       <PageHeader title="Notifications" backHref="/settings" />
       <QueryState loading={q.loading} error={q.error} onRetry={q.reload} feature="Notification settings">
         {s && (
-          <Card padded>
-            <Switch label="Push notifications" checked={s.push_enabled} onChange={(v) => void put({ ...s, push_enabled: v })} />
-            <Switch label="Email" checked={s.email_enabled} onChange={(v) => void put({ ...s, email_enabled: v })} />
-          </Card>
+          <>
+            <Section title="Delivery">
+              <Card padded>
+                <Switch label="Push notifications" description="On your phones and tablets." checked={s.push_enabled} onChange={(v) => void put({ ...s, push_enabled: v })} />
+                <Switch label="Email" description="A summary to your email address." checked={s.email_enabled} onChange={(v) => void put({ ...s, email_enabled: v })} />
+              </Card>
+            </Section>
+            <Section title="Quiet hours">
+              <Card padded>
+                <Switch
+                  label="Quiet hours"
+                  description="Push notifications wait until quiet hours end (your timezone)."
+                  checked={quiet !== null}
+                  onChange={(on) => {
+                    if (on) setQuiet(s.quiet_hours ?? { start: '22:00', end: '07:00' });
+                    else {
+                      setQuiet(null);
+                      if (s.quiet_hours) void put({ ...s, quiet_hours: null });
+                    }
+                  }}
+                />
+                {quiet && (
+                  <form
+                    style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (await put({ ...s, quiet_hours: quiet })) toast({ message: 'Quiet hours saved', tone: 'success' });
+                    }}
+                  >
+                    <Input label="From" type="time" value={quiet.start} onChange={(e) => setQuiet({ ...quiet, start: e.target.value })} />
+                    <Input label="Until" type="time" value={quiet.end} onChange={(e) => setQuiet({ ...quiet, end: e.target.value })} />
+                    <Button type="submit" disabled={!valid(quiet.start) || !valid(quiet.end) || quiet.start === quiet.end}>
+                      Save quiet hours
+                    </Button>
+                  </form>
+                )}
+              </Card>
+            </Section>
+            <Section title="What you’re notified about">
+              {CATEGORIES.map((c) => (
+                <Card padded key={c.key} style={{ marginBottom: 12 }}>
+                  <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{c.label}</h3>
+                  <p style={{ margin: '0 0 8px', color: 'var(--wui-color-text-secondary)', fontSize: 14 }}>{c.description}</p>
+                  {CHANNELS.map((ch) => (
+                    <Switch
+                      key={ch.key}
+                      label={`${c.label}: ${ch.label}`}
+                      checked={s.categories[c.key][ch.key]}
+                      onChange={(v) => void put({ ...s, categories: { ...s.categories, [c.key]: { ...s.categories[c.key], [ch.key]: v } } })}
+                    />
+                  ))}
+                </Card>
+              ))}
+            </Section>
+          </>
         )}
       </QueryState>
     </Screen>
@@ -359,6 +317,24 @@ export function MutedScreen() {
   );
 }
 
+const TARGET_LABEL: Record<Schema<'ReportTargetType'>, string> = {
+  user: 'Account',
+  site: 'Site',
+  page: 'Page',
+  story: 'Story',
+  comment: 'Comment',
+  message: 'Message',
+  conversation: 'Conversation',
+  guestbook_entry: 'Guestbook entry',
+  collection: 'Collection',
+  business: 'Business',
+  product: 'Product',
+  service: 'Service',
+  listing: 'Listing',
+  review: 'Review',
+  asset: 'Media',
+};
+
 export function ReportsScreen() {
   const list = useCursorList('listMyReports');
   return (
@@ -367,7 +343,7 @@ export function ReportsScreen() {
       <QueryState loading={list.loading} error={list.error} onRetry={list.reload} feature="Reports" empty={list.items.length === 0} emptyState={{ icon: 'flag', title: 'No reports', description: 'Reports you send appear here with their status.' }}>
         <List label="Reports">
           {list.items.map((r) => (
-            <ListRow key={r.id} icon="flag" title={`${r.target_type} · ${r.reason}`} subtitle={timeAgo(r.created_at)} trailing={<Badge tone={r.status === 'actioned' ? 'success' : 'neutral'}>{r.status}</Badge>} />
+            <ListRow key={r.id} icon="flag" title={`${TARGET_LABEL[r.target_type] ?? r.target_type} · ${r.reason}`} subtitle={timeAgo(r.created_at)} trailing={<Badge tone={r.status === 'actioned' ? 'success' : 'neutral'}>{r.status}</Badge>} />
           ))}
         </List>
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onClick={list.loadMore} />

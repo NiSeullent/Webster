@@ -134,7 +134,7 @@ type Reader interface {
 	Pages(ctx context.Context, id types.SiteID) ([]Page, error) // present pages, ordered
 	PageByID(ctx context.Context, pageID types.PageID) (Page, error)
 	ResolveSlug(ctx context.Context, ownerID types.UserID, slug string) (types.SiteID, error)
-	ListPublishedByOwner(ctx context.Context, ownerID types.UserID, kinds []string, p types.PageReq) (types.Page[Site], error)
+	ListPublishedByOwner(ctx context.Context, ownerID types.UserID, kinds, excludeKinds []string, p types.PageReq) (types.Page[Site], error)
 	Version(ctx context.Context, id types.VersionID) (Version, error)                // includes source files
 	HasForm(ctx context.Context, buildID types.BuildID, formID string) (bool, error) // via compile.Reader manifest
 	// Ref is Get(id).Ref() with ok=false for unknown sites (additive, ADR-0652).

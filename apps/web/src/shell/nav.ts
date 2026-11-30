@@ -43,6 +43,9 @@ export const SECONDARY_NAV: readonly NavItem[] = [
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
+/** Moderation console entry, rendered only for moderators and admins. */
+export const ADMIN_NAV: NavItem = { href: '/admin', label: 'Moderation', icon: 'shield' };
+
 export function isActive(item: NavItem, pathname: string): boolean {
   const prefixes = item.match ?? [item.href];
   return prefixes.some((p) => (p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`)));

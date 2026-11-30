@@ -29,7 +29,8 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   const p = profile.data;
   const hidden = !p || p.restricted || Boolean(p.relationship?.blocking);
   const [tab, setTab] = useState<Tab>('sites');
-  const sites = useCursorList('listUserSites', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'sites' && !hidden });
+  // Story-kind sites belong to the Stories tab: the server leaves them out (exclude_kind) so every page is full.
+  const sites = useCursorList('listUserSites', { path: { userId: id }, query: { exclude_kind: 'story' } }, { enabled: Boolean(id) && tab === 'sites' && !hidden });
   const stories = useCursorList('listUserStories', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'stories' && !hidden });
   const collections = useCursorList('listUserCollections', { path: { userId: id } }, { enabled: Boolean(id) && tab === 'collections' && !hidden });
   const [report, setReport] = useState(false);
@@ -46,6 +47,10 @@ export function ProfileScreen({ userId }: { userId?: string }) {
   return (
     <Screen>
       <QueryState loading={profile.loading && !p} error={profile.error} onRetry={profile.reload} feature="Profiles" skeletonRows={2}>
+        {p && p.cover && !hidden && (
+          // eslint-disable-next-line @next/next/no-img-element -- media-origin URL
+          <img src={p.cover.url} alt={p.cover.alt ?? ''} style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 16, display: 'block', marginBottom: 12 }} />
+        )}
         {p && (
           <header className={s.header}>
             <Avatar name={p.display_name} src={p.avatar?.url} size={96} ring={p.has_active_story} />
@@ -56,6 +61,17 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               </p>
             </div>
             {p.bio && <p className={s.bio}>{p.bio}</p>}
+            {(p.pronouns || p.location || p.links.length > 0) && (
+              <p className={s.meta}>
+                {p.pronouns && <span>{p.pronouns}</span>}
+                {p.location && <span>{p.location}</span>}
+                {p.links.map((l) => (
+                  <a key={l.url} className={s.metaLink} href={l.url} rel="noopener noreferrer nofollow ugc" target="_blank">
+                    {l.label}
+                  </a>
+                ))}
+              </p>
+            )}
             {p.counts && (
               // A list of counters (a <dl> may not contain links as groups, axe definition-list/dlitem): each entry
               // reads "12 Followers", the number first as shown.
@@ -113,6 +129,7 @@ export function ProfileScreen({ userId }: { userId?: string }) {
               emptyState={{ icon: 'feed', title: 'No sites yet', description: isMe ? 'Publish a site from Studio.' : undefined, action: isMe ? <ButtonLink href="/studio" variant="primary">Open Studio</ButtonLink> : undefined }}
             >
               <SiteGrid>
+                {/* Story sites belong to the Stories tab (they expire), never to the Sites grid. */}
                 {sites.items.map((site) => (
                   <SiteCardItem key={site.id} site={site}>
                     <EngageBar site={site} />

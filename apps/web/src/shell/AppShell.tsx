@@ -10,7 +10,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Avatar, BrandMark, Icon, cx } from '@/ui';
 import { useSession } from '@/lib/session';
-import { HEADER_NAV, PRIMARY_NAV, SECONDARY_NAV, isActive, type NavItem } from './nav';
+import { DeletionBanner } from '@/features/settings/AccountSettings';
+import { ADMIN_NAV, HEADER_NAV, PRIMARY_NAV, SECONDARY_NAV, isActive, type NavItem } from './nav';
 import { useUnreadNotifications } from './useUnread';
 import s from './shell.module.css';
 
@@ -86,6 +87,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {SECONDARY_NAV.map((item) => (
             <NavLink key={item.href} item={item} pathname={pathname} variant="side" badge={item.href === '/notifications' ? unread : undefined} />
           ))}
+          {/* Staff only (Me.roles); the console's API calls are re-checked server-side (403 for everyone else). */}
+          {viewer?.roles?.some((r) => r === 'admin' || r === 'moderator') && <NavLink item={ADMIN_NAV} pathname={pathname} variant="side" />}
         </nav>
       </aside>
 
@@ -130,6 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" ref={mainRef} tabIndex={-1} className={s.main}>
+          <DeletionBanner />
           {children}
         </main>
       </div>

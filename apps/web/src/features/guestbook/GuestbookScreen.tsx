@@ -14,6 +14,7 @@ import { useRealtime } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { PageHeader, Screen } from '@/shell/PageHeader';
 import { compact, timeAgo } from '../common/format';
+import { ReportSheet } from '../moderation/ReportSheet';
 import s from './guestbook.module.css';
 
 type Guestbook = Schema<'Guestbook'>;
@@ -175,6 +176,7 @@ function EntryItem({ gb, entry, onUpdate, onCountsChanged }: { gb: Guestbook; en
   const mine = entry.author.id === viewer?.id;
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState('');
+  const [reporting, setReporting] = useState(false);
   const fail = (e: unknown) => toast({ message: errorMessage(e), tone: 'danger' });
   const path = { guestbookId: gb.id, entryId: entry.id };
 
@@ -201,6 +203,7 @@ function EntryItem({ gb, entry, onUpdate, onCountsChanged }: { gb: Guestbook; en
             onCountsChanged();
           }, fail),
     });
+  if (viewer && !mine) items.push({ key: 'report', label: 'Report', icon: 'flag', danger: true, onSelect: () => setReporting(true) });
 
   return (
     <li className={s.entry} data-testid="guestbook-entry" data-status={entry.status}>
@@ -278,6 +281,7 @@ function EntryItem({ gb, entry, onUpdate, onCountsChanged }: { gb: Guestbook; en
         )}
       </div>
       {items.length > 0 && <Menu label="Entry actions" items={items} />}
+      <ReportSheet open={reporting} onClose={() => setReporting(false)} target={{ target_type: 'guestbook_entry', target_id: entry.id }} subject={`${entry.author.display_name}’s entry`} />
     </li>
   );
 }
