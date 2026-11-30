@@ -529,7 +529,7 @@ func TestVariants(t *testing.T) {
 	if ct := hdr.Get("Content-Type"); ct != "image/jpeg" {
 		t.Errorf("variant Content-Type %q", ct)
 	}
-	if cc := hdr.Get("Cache-Control"); cc != "public, max-age=604800, immutable" {
+	if cc := hdr.Get("Cache-Control"); cc != fmt.Sprintf("public, max-age=%d", int(media.PublicRedirectMaxAge.Seconds())) {
 		t.Errorf("public object Cache-Control %q", cc)
 	}
 	// Normalisation: 300 px rounds up to the 320 bucket; dpr multiplies; the same stored variant is reused.

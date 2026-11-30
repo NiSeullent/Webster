@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Schema } from '@webster/sdk';
 import { Button, ButtonLink, Menu, useToast, type MenuItem } from '@/ui';
 import { browserApi } from '@/lib/api/browser';
@@ -42,7 +42,7 @@ export function FollowToggle({ userId, following, onChange, size = 'md' }: { use
  * message, mute, block, report. Each action calls the API; `onChanged` reloads the profile so the buttons reflect the
  * server's relationship (the policy package decides, never the client).
  */
-export function RelationshipActions({ user, rel, onChanged, onReport, guestbookId }: {
+export function RelationshipActions({ user, rel: initial, onChanged, onReport, guestbookId }: {
   user: { id: string; handle: string; display_name: string };
   rel: Relationship;
   onChanged: () => void;
@@ -52,13 +52,25 @@ export function RelationshipActions({ user, rel, onChanged, onReport, guestbookI
   const toast = useToast();
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
+  // The buttons follow the server's relationship: after every action it is re-read (getRelationship) instead of
+  // being derived on the client, then the parent reloads its own data (counts, badges).
+  const [rel, setRel] = useState<Relationship>(initial);
+  useEffect(() => setRel(initial), [initial]);
+  async function refresh() {
+    try {
+      setRel(await browserApi().call('getRelationship', { path: { userId: user.id } }));
+    } catch {
+      // keep the last known state; onChanged reloads the profile anyway
+    }
+    onChanged();
+  }
 
   async function act(key: string, fn: () => Promise<unknown>, ok: string) {
     setPending(key);
     try {
       await fn();
       toast({ message: ok, tone: 'success' });
-      onChanged();
+      await refresh();
     } catch (e) {
       toast({ message: errorMessage(e), tone: 'danger' });
     } finally {
@@ -127,7 +139,7 @@ export function RelationshipActions({ user, rel, onChanged, onReport, guestbookI
 
   return (
     <>
-      <FollowToggle key={`${user.id}:${rel.following}`} userId={user.id} following={rel.following} onChange={() => onChanged()} />
+      <FollowToggle key={`${user.id}:${rel.following}`} userId={user.id} following={rel.following} onChange={() => void refresh()} />
       {friend}
       {rel.can_dm && <ButtonLink href={`/messages/new?user=${user.id}`} icon="message">Message</ButtonLink>}
       <Menu label="More actions" items={items} />

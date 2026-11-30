@@ -1,5 +1,6 @@
 // Package push is the push-notification adapter boundary (brief §3). The core depends only on Sender; vendor
-// SDKs (APNs, FCM, Web Push) live in sub-packages added by later stages. This package ships `noop` and `log`.
+// SDKs live behind it. This package ships `noop`, `log` and `expo` (HTTP sender for Expo's push service, which the
+// Expo mobile app uses for both APNs and FCM; expo.go).
 package push
 
 import (
@@ -37,15 +38,18 @@ type Sender interface {
 	Send(ctx context.Context, d Device, p Payload) error
 }
 
-// New returns the sender named by WEBSTER_PUSH_PROVIDER ("noop" or "log").
+// New returns the sender named by WEBSTER_PUSH_PROVIDER: "noop", "log" (the defaults; nothing leaves the server)
+// or "expo" (Expo's push service; WEBSTER_PUSH_EXPO_URL / WEBSTER_PUSH_EXPO_ACCESS_TOKEN, see ExpoConfigFromEnv).
 func New(name string, log *slog.Logger) (Sender, error) {
 	switch name {
 	case "", "noop":
 		return Noop{}, nil
 	case "log":
 		return &Log{log: log}, nil
+	case "expo":
+		return NewExpo(ExpoConfigFromEnv(), log), nil
 	}
-	return nil, fmt.Errorf("push: unknown provider %q (available: noop, log)", name)
+	return nil, fmt.Errorf("push: unknown provider %q (available: noop, log, expo)", name)
 }
 
 // Noop drops every notification.

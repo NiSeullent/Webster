@@ -1144,6 +1144,16 @@ func (e *Engine) CanViewAsset(ctx context.Context, v types.Viewer, a AssetRef) (
 		return d, err
 	}
 	if a.Scope == "public" {
+		// Public only while the owner is: a suspended, deactivated or deleting account's avatar, cover and
+		// product images are withdrawn. Blocks are not applied to the bytes (§5.6: known URLs are served by the
+		// public path); media's getAsset applies them to the metadata, which names the owner.
+		st, err := e.status(ctx, a.OwnerID)
+		if err != nil {
+			return Decision{}, err
+		}
+		if !active(st) {
+			return Deny(ReasonNotFound), nil
+		}
 		return Allow(), nil
 	}
 	switch a.Scope {

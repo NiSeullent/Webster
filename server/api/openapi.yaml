@@ -7715,7 +7715,9 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Policy denied the action (`forbidden`, `blocked`, `privacy_restricted`, `csrf_failed`, `account_suspended`).
+      description: Policy denied the action (`forbidden`, `blocked`, `privacy_restricted`, `csrf_failed`, `account_suspended`,
+        `account_pending_deletion` — a write by an account in its deletion grace period; it may sign in, read, export
+        and cancel the deletion).
       content:
         application/json:
           schema:
@@ -8218,6 +8220,7 @@ components:
       - blocked
       - privacy_restricted
       - account_suspended
+      - account_pending_deletion
       - payment_failed
       - payment_required
       - out_of_stock
@@ -9227,6 +9230,10 @@ components:
           type: string
           format: uri
           description: https://<host>/s/<siteId>/<slug>
+        moderated:
+          type: boolean
+          description: Present (true) only for the site owner, on a page that moderation removed or hid from everyone
+            else (it is absent from their page list and bundle).
       required:
       - id
       - key

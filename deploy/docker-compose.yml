@@ -3,10 +3,9 @@
 #   cp deploy/.env.example deploy/.env    # then edit secrets and addresses
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 #
-# Only Caddy publishes ports. The web app (apps/web) is in the "web" profile until it exists:
-#   COMPOSE_PROFILES=web docker compose … up -d
-# Scale-out workers (relay + consumers + scheduler in their own containers) are in the "worker" profile; set
-# WEBSTER_RUN_WORKERS=false for the server service when you enable it.
+# Only Caddy publishes ports: /v1, /healthz, /readyz and /.well-known go to the API (server), everything else to the
+# web app (web, Next.js standalone). Scale-out workers (relay + consumers + scheduler in their own containers) are in
+# the "worker" profile; set WEBSTER_RUN_WORKERS=false for the server service when you enable it.
 name: ${COMPOSE_PROJECT_NAME:-webster}
 
 x-webster-env: &webster-env
@@ -29,9 +28,24 @@ x-webster-env: &webster-env
   WEBSTER_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
   WEBSTER_S3_BUCKET: ${WEBSTER_S3_BUCKET:-webster}
   WEBSTER_LOG_LEVEL: ${WEBSTER_LOG_LEVEL:-info}
+  WEBSTER_MEDIA_CDN_URL: ${WEBSTER_MEDIA_CDN_URL:-}
   WEBSTER_PUSH_PROVIDER: ${WEBSTER_PUSH_PROVIDER:-log}
+  WEBSTER_PUSH_EXPO_URL: ${WEBSTER_PUSH_EXPO_URL:-}
+  WEBSTER_PUSH_EXPO_ACCESS_TOKEN: ${WEBSTER_PUSH_EXPO_ACCESS_TOKEN:-}
+  WEBSTER_MAIL_PROVIDER: ${WEBSTER_MAIL_PROVIDER:-noop}
+  WEBSTER_MAIL_SMTP_ADDR: ${WEBSTER_MAIL_SMTP_ADDR:-}
+  WEBSTER_MAIL_SMTP_USERNAME: ${WEBSTER_MAIL_SMTP_USERNAME:-}
+  WEBSTER_MAIL_SMTP_PASSWORD: ${WEBSTER_MAIL_SMTP_PASSWORD:-}
+  WEBSTER_MAIL_SMTP_TLS: ${WEBSTER_MAIL_SMTP_TLS:-starttls}
+  WEBSTER_MAIL_FROM: ${WEBSTER_MAIL_FROM:-}
   WEBSTER_PAYMENT_PROVIDER: ${WEBSTER_PAYMENT_PROVIDER:-noop}
   WEBSTER_PAYMENT_WEBHOOK_SECRET: ${WEBSTER_PAYMENT_WEBHOOK_SECRET:-}
+  # Universal Links / App Links: served at /.well-known/apple-app-site-association and /.well-known/assetlinks.json
+  # (404 while unset). Comma-separated lists.
+  WEBSTER_IOS_APP_IDS: ${WEBSTER_IOS_APP_IDS:-}
+  WEBSTER_ANDROID_PACKAGE: ${WEBSTER_ANDROID_PACKAGE:-}
+  WEBSTER_ANDROID_CERT_SHA256: ${WEBSTER_ANDROID_CERT_SHA256:-}
+  WEBSTER_SEED_PASSWORD: ${WEBSTER_SEED_PASSWORD:-}
 
 x-server-image: &server-image
   image: ${WEBSTER_SERVER_IMAGE:-webster/server:latest}
@@ -162,22 +176,29 @@ services:
     restart: unless-stopped
     environment:
       <<: *webster-env
+    # `webster worker` serves no HTTP, so the image's /healthz probe does not apply (it would always be unhealthy).
+    healthcheck:
+      disable: true
     networks: [internal]
     depends_on:
       server: { condition: service_healthy }
 
   web:
     image: ${WEBSTER_WEB_IMAGE:-webster/web:latest}
-    profiles: [web]
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
       args:
-        WEBSTER_PUBLIC_URL: ${WEBSTER_PUBLIC_URL}
+        # Next.js resolves the same-origin /v1 and /.well-known rewrites at build time: the API's address on the
+        # internal network.
+        WEBSTER_API_ORIGIN: http://server:8080
+        WEBSTER_PUBLIC_ORIGIN: ${WEBSTER_PUBLIC_URL}
     restart: unless-stopped
     environment:
-      WEBSTER_API_URL: http://server:8080
-      NEXT_PUBLIC_WEBSTER_ORIGIN: ${WEBSTER_PUBLIC_URL}
+      WEBSTER_API_ORIGIN: http://server:8080
+      WEBSTER_PUBLIC_ORIGIN: ${WEBSTER_PUBLIC_URL}
+      # Object storage origin of signed media URLs (CSP img-src / media-src).
+      WEBSTER_MEDIA_ORIGINS: ${WEBSTER_S3_PUBLIC_URL}
     networks: [internal]
     depends_on:
       server: { condition: service_healthy }
@@ -200,3 +221,4 @@ services:
     networks: [internal]
     depends_on:
       server: { condition: service_healthy }
+      web: { condition: service_healthy }

@@ -13,6 +13,7 @@ export WEBSTER_VALKEY_URL="${WEBSTER_VALKEY_URL:-redis://localhost:6379/5}"
 export WEBSTER_MEILI_KEY="${WEBSTER_MEILI_KEY:-webster-dev-master-key}"
 export WEBSTER_S3_ACCESS_KEY="${WEBSTER_S3_ACCESS_KEY:-webster}" WEBSTER_S3_SECRET_KEY="${WEBSTER_S3_SECRET_KEY:-webster-secret}"
 export WEBSTER_ALLOWED_ORIGINS="${WEBSTER_ALLOWED_ORIGINS:-http://localhost:13005}"
+export WEBSTER_PAYMENT_PROVIDER="${WEBSTER_PAYMENT_PROVIDER:-fake}" # checkout in client-coverage.spec.ts (deterministic, never charges)
 export WEBSTER_WV_CLI="${WEBSTER_WV_CLI:-$repo/packages/cli/dist/wv.mjs}"
 cd "$repo/server"
 if [[ -n "${WEBSTER_BIN:-}" ]]; then

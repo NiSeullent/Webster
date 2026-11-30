@@ -338,7 +338,7 @@ The viewer MUST first pass view access (§5.2) for the target. Then:
 
 | `assets.scope` | Allowed viewers |
 |---|---|
-| `public` | Anyone (served from the public CDN path; blocks cannot be enforced for already-known URLs). Used for avatars, covers, product and listing images. |
+| `public` | Anyone while the owner's account is `active` (suspended, deactivated and pending-deletion owners' public assets are not found for others; served from the public CDN path, so blocks cannot be enforced for already-known URLs — the `getAsset` metadata, which names the owner, does apply blocks). Used for avatars, covers, product and listing images. |
 | `site` | Viewers with view access to `site_id` (§5.2, including gates). For non-owners, the asset MUST also be referenced by the current published build's manifest (or by a live story build). Signed URLs are valid for 10 minutes. |
 | `message` | Active members of a conversation containing a non-deleted message that attaches the asset. |
 | `private` | Owner only (uploads not attached yet). |

@@ -5,12 +5,18 @@ webster 1.0
 // Display: Space Grotesk · Body: Space Grotesk · Mono: JetBrains Mono · Colored glow shadows.
 design Neon extends base {
   color {
-    primary: #B4009E, onPrimary: #FFFFFF
-    secondary: #006D7A, onSecondary: #FFFFFF
-    accent: #5B21B6, onAccent: #FFFFFF
-    surface: #F7F5FF, onSurface: #0E0B1F
-    surfaceAlt: #ECE8FB, onSurfaceAlt: #0E0B1F
-    surfaceRaised: #FFFFFF, onSurfaceRaised: #0E0B1F
+    primary: #B4009E
+    onPrimary: #FFFFFF
+    secondary: #006D7A
+    onSecondary: #FFFFFF
+    accent: #5B21B6
+    onAccent: #FFFFFF
+    surface: #F7F5FF
+    onSurface: #0E0B1F
+    surfaceAlt: #ECE8FB
+    onSurfaceAlt: #0E0B1F
+    surfaceRaised: #FFFFFF
+    onSurfaceRaised: #0E0B1F
     muted: #4F4A6B
     outline: #7C7799
     divider: #DCD7F0
@@ -19,29 +25,84 @@ design Neon extends base {
     glow: #B4009E40
     shadow: #2A0A4A26
   }
-  font { body: "Space Grotesk", display: "Space Grotesk", mono: "JetBrains Mono" }
+  font {
+    body: "Space Grotesk"
+    display: "Space Grotesk"
+    mono: "JetBrains Mono"
+  }
   type {
-    display: { family: $font.display, size: 56px, weight: 700, line: 1.0, tracking: -0.03em }
-    h1: { family: $font.display, size: 42px, weight: 700, line: 1.05, tracking: -0.02em }
-    h2: { family: $font.display, size: 30px, weight: 600, line: 1.15, tracking: -0.01em }
-    label: { family: $font.mono, size: 13px, weight: 600, line: 1.3, tracking: 0.06em }
-    caption: { family: $font.mono, size: 12px, weight: 400, line: 1.4, tracking: 0.02em }
+    display: {
+      family: $font.display,
+      size: 56px,
+      weight: 700,
+      line: 1.0,
+      tracking: -0.03em,
+    }
+    h1: {
+      family: $font.display,
+      size: 42px,
+      weight: 700,
+      line: 1.05,
+      tracking: -0.02em,
+    }
+    h2: {
+      family: $font.display,
+      size: 30px,
+      weight: 600,
+      line: 1.15,
+      tracking: -0.01em,
+    }
+    label: {
+      family: $font.mono,
+      size: 13px,
+      weight: 600,
+      line: 1.3,
+      tracking: 0.06em,
+    }
+    caption: {
+      family: $font.mono,
+      size: 12px,
+      weight: 400,
+      line: 1.4,
+      tracking: 0.02em,
+    }
   }
-  radius { sm: 4px, md: 10px, lg: 16px }
+  radius {
+    sm: 4px
+    md: 10px
+    lg: 16px
+  }
   shadow {
-    card: [{ x: 0px, y: 0px, blur: 24px, spread: 0px, color: $color.glow }, { x: 0px, y: 2px, blur: 6px, spread: 0px, color: $color.shadow }]
-    lg: [{ x: 0px, y: 0px, blur: 40px, spread: 2px, color: $color.glow }, { x: 0px, y: 8px, blur: 24px, spread: -4px, color: $color.shadow }]
+    card: [
+      { x: 0px, y: 0px, blur: 24px, spread: 0px, color: $color.glow },
+      { x: 0px, y: 2px, blur: 6px, spread: 0px, color: $color.shadow },
+    ]
+    lg: [
+      { x: 0px, y: 0px, blur: 40px, spread: 2px, color: $color.glow },
+      { x: 0px, y: 8px, blur: 24px, spread: -4px, color: $color.shadow },
+    ]
   }
-  motion { page: 280ms, fast: 90ms, base: 180ms, easeStandard: cubic-bezier(0.3, 0, 0, 1) }
+  motion {
+    page: 280ms
+    fast: 90ms
+    base: 180ms
+    easeStandard: cubic-bezier(0.3, 0, 0, 1)
+  }
 
   mode dark {
     color {
-      primary: #FF4FD8, onPrimary: #1A0016
-      secondary: #2EF2FF, onSecondary: #00191C
-      accent: #B79CFF, onAccent: #14062E
-      surface: #07060F, onSurface: #F3F0FF
-      surfaceAlt: #100E1E, onSurfaceAlt: #F3F0FF
-      surfaceRaised: #1A1730, onSurfaceRaised: #F3F0FF
+      primary: #FF4FD8
+      onPrimary: #1A0016
+      secondary: #2EF2FF
+      onSecondary: #00191C
+      accent: #B79CFF
+      onAccent: #14062E
+      surface: #07060F
+      onSurface: #F3F0FF
+      surfaceAlt: #100E1E
+      onSurfaceAlt: #F3F0FF
+      surfaceRaised: #1A1730
+      onSurfaceRaised: #F3F0FF
       muted: #A9A3CC
       outline: #6E679A
       divider: #241F40

@@ -32,6 +32,9 @@ type OpOptions struct {
 	NoIdempotency bool
 	// AllowSuspended lets suspended accounts call an unsafe operation (logout, deletion requests).
 	AllowSuspended bool
+	// AllowPendingDeletion lets an account in its deletion grace period call an unsafe operation (sign-in, logout,
+	// sessions, data export, cancelling the deletion). Every other write is 403 account_pending_deletion.
+	AllowPendingDeletion bool
 	// NoRateLimit disables the class limiter (health, websocket upgrade handles its own limits).
 	NoRateLimit bool
 }
@@ -44,6 +47,7 @@ func SkipBodyValidation() OpOption    { return func(o *OpOptions) { o.SkipBodyVa
 func RequireIdempotencyKey() OpOption { return func(o *OpOptions) { o.IdempotencyRequired = true } }
 func WithoutIdempotency() OpOption    { return func(o *OpOptions) { o.NoIdempotency = true } }
 func AllowSuspended() OpOption        { return func(o *OpOptions) { o.AllowSuspended = true } }
+func AllowPendingDeletion() OpOption  { return func(o *OpOptions) { o.AllowPendingDeletion = true } }
 func WithoutRateLimit() OpOption      { return func(o *OpOptions) { o.NoRateLimit = true } }
 
 // OpMiddleware wraps an operation handler; it sees the operation and its options (rate limiting, idempotency).
@@ -172,6 +176,11 @@ func (r *Router) wrap(op *Operation, rt *route) http.Handler {
 		if v.Status == "suspended" && IsUnsafe(req.Method) && !rt.opts.AllowSuspended {
 			WriteError(w, req, &Error{Status: http.StatusForbidden, Code: "account_suspended",
 				Message: "Your account is suspended.", Details: map[string]any{}})
+			return
+		}
+		if v.Status == "pending_deletion" && IsUnsafe(req.Method) && !rt.opts.AllowPendingDeletion {
+			WriteError(w, req, &Error{Status: http.StatusForbidden, Code: "account_pending_deletion",
+				Message: "Your account is scheduled for deletion. Cancel the deletion to make changes.", Details: map[string]any{}})
 			return
 		}
 		validated.ServeHTTP(w, req)

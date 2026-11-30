@@ -89,12 +89,12 @@ func (m *Module) Wire(d *kernel.Deps) error {
 
 func (m *Module) Routes(r *httpx.Router) {
 	r.Handle("register", m.register, httpx.WithoutIdempotency())
-	r.Handle("login", m.login, httpx.WithoutIdempotency())
-	r.Handle("logout", m.logout, httpx.AllowSuspended(), httpx.WithoutIdempotency())
+	r.Handle("login", m.login, httpx.WithoutIdempotency(), httpx.AllowPendingDeletion())
+	r.Handle("logout", m.logout, httpx.AllowSuspended(), httpx.AllowPendingDeletion(), httpx.WithoutIdempotency())
 	r.Handle("getMe", m.getMe)
 	r.Handle("listSessions", m.listSessions)
-	r.Handle("revokeSession", m.revokeSession, httpx.AllowSuspended())
-	r.Handle("revokeOtherSessions", m.revokeOthers, httpx.AllowSuspended())
+	r.Handle("revokeSession", m.revokeSession, httpx.AllowSuspended(), httpx.AllowPendingDeletion())
+	r.Handle("revokeOtherSessions", m.revokeOthers, httpx.AllowSuspended(), httpx.AllowPendingDeletion())
 	r.Handle("changePassword", m.changePassword, httpx.WithoutIdempotency())
 }
 

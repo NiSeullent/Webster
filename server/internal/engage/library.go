@@ -888,3 +888,37 @@ func (m *Module) removeCollectionItem(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.NoContent(w)
 }
+
+// VisibleSiteCards implements notify.SiteCardSource (Activity.site): the SiteCards of the sites v may still see.
+func (m *Module) VisibleSiteCards(ctx context.Context, v types.Viewer, siteIDs []types.SiteID) (map[types.SiteID]any, error) {
+	out := map[types.SiteID]any{}
+	rows, err := m.sites.GetMany(ctx, uniq(siteIDs))
+	if err != nil {
+		return nil, err
+	}
+	var list []sites.Site
+	for _, id := range uniq(siteIDs) {
+		s, ok := rows[id]
+		if !ok {
+			continue
+		}
+		d, err := m.d.Policy.CanViewSite(ctx, v, s.Ref())
+		if err != nil {
+			return nil, err
+		}
+		if d.Allowed {
+			list = append(list, s)
+		}
+	}
+	if len(list) == 0 {
+		return out, nil
+	}
+	cards, err := m.cards.SiteCards(ctx, v, list)
+	if err != nil {
+		return nil, err
+	}
+	for id, c := range cards {
+		out[id] = c
+	}
+	return out, nil
+}

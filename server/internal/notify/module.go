@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"webster/server/internal/adapters/mail"
+	"webster/server/internal/adapters/push"
 	"webster/server/internal/dm"
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
@@ -29,6 +31,9 @@ type Module struct {
 	convs     ConversationCounter // optional (dm)
 	dm        dm.Reader           // optional
 	shares    dm.ShareTargets     // optional
+	siteCards SiteCardSource      // optional (engage): Activity.site
+	devices   push.DeviceDisabler // optional (users): unregistered push tokens
+	mail      mail.Sender         // WEBSTER_MAIL_* (noop by default)
 }
 
 var (
@@ -39,6 +44,10 @@ var (
 // New constructs the module.
 func New(d *kernel.Deps) (kernel.Module, error) {
 	m := &Module{d: d, log: d.Logger("notify")}
+	var err error
+	if m.mail, err = mail.New(mail.FromEnv(), m.log.With("component", "mail")); err != nil {
+		return nil, err
+	}
 	kernel.Provide[Publisher](d.Registry, "notify", m)
 	kernel.Provide[Reader](d.Registry, "notify", m)
 	// Replaces the bootstrap provisioner of the same name (data-model.md §4.1).
@@ -66,6 +75,8 @@ func (m *Module) Wire(d *kernel.Deps) (err error) {
 	m.dm, _ = kernel.Lookup[dm.Reader](d.Registry)
 	m.shares, _ = kernel.Lookup[dm.ShareTargets](d.Registry)
 	m.convs, _ = kernel.Lookup[ConversationCounter](d.Registry)
+	m.siteCards, _ = kernel.Lookup[SiteCardSource](d.Registry)
+	m.devices, _ = kernel.Lookup[push.DeviceDisabler](d.Registry)
 	if m.convs == nil && m.dm != nil {
 		m.convs = m.dm
 	}

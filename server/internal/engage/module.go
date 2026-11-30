@@ -13,6 +13,7 @@ import (
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
 	"webster/server/internal/moderation"
+	"webster/server/internal/notify"
 	"webster/server/internal/platform/bus"
 	"webster/server/internal/platform/db"
 	"webster/server/internal/platform/httpx"
@@ -60,6 +61,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[feed.ActivitySource](d.Registry, "engage", m)
 	kernel.Provide[stories.ReactionSource](d.Registry, "engage", m)
 	kernel.Provide[share.ViewerEngagementSource](d.Registry, "engage", m) // share.go
+	kernel.Provide[notify.SiteCardSource](d.Registry, "engage", m)        // library.go (Activity.site)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "engage", F: m.exportUser})
 	d.Hooks.AddEraser(pdata.EraserFunc{N: "engage.comments", F: m.eraseComments})
 	return m, nil
@@ -183,7 +185,7 @@ func (m *Module) ResolveTarget(ctx context.Context, targetType, id string) (Targ
 		if err != nil {
 			return t, err
 		}
-		t.SiteID, t.Ref = inner.SiteID, inner.Ref
+		t.SiteID, t.Ref, t.AuthorID = inner.SiteID, inner.Ref, c.AuthorID
 		return t, nil
 	default:
 		return t, httpx.ErrNotFound()

@@ -214,7 +214,7 @@ Every JetStream message body is one JSON object:
 | `webster.story.expired` / `deleted` | `{story_id, site_id, owner_id}` | stories |
 | `webster.engage.commented` | `{comment_id, target_type, target_id, site_id, site_owner_id, author_id, parent_id?, parent_author_id?, reply_to_user_id?, mention_ids: string[]}` | engage |
 | `webster.engage.comment_deleted` | `{comment_id, site_id, by: "author" \| "owner" \| "moderator"}` | engage |
-| `webster.engage.reacted` | `{user_id, target_type, target_id, site_id, owner_id, kind, active}` | engage |
+| `webster.engage.reacted` | `{user_id, target_type, target_id, site_id, owner_id, site_owner_id, kind, active}` — `owner_id` owns the reacted object (the comment author for `comment`, else the site owner) | engage |
 | `webster.engage.bookmarked` | `{user_id, target_type, target_id, site_id, active}` | engage |
 | `webster.engage.collected` | `{user_id, collection_id, target_type, target_id, site_id}` | engage |
 | `webster.notify.fanout` (job) | `{source_event_id, kind, category, recipient_ids: string[], actor_id?, subject?: {type,id}, site_id?, group_key?, data}` | any module (through `notify.Publisher`) |

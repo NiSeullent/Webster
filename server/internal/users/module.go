@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"webster/server/internal/adapters/push"
 	"webster/server/internal/kernel"
 	"webster/server/internal/media"
 	"webster/server/internal/platform/audit"
@@ -59,6 +60,7 @@ func New(d *kernel.Deps) (kernel.Module, error) {
 	kernel.Provide[Writer](d.Registry, "users", m)
 	kernel.Provide[Profiles](d.Registry, "users", m)
 	kernel.Provide[policy.UserStateSource](d.Registry, "users", m)
+	kernel.Provide[push.DeviceDisabler](d.Registry, "users", m)
 	d.Hooks.AddExporter(pdata.ExporterFunc{N: "account", F: m.exportUser})
 	return m, nil
 }
@@ -262,6 +264,13 @@ func (m *Module) Devices(ctx context.Context, id string) ([]Device, error) {
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// DisableDevice implements push.DeviceDisabler: the push provider reported the token as unregistered (the app was
+// uninstalled), so the device stops receiving pushes until it registers again (registerDevice clears disabled_at).
+func (m *Module) DisableDevice(ctx context.Context, deviceID string) error {
+	_, err := m.d.DB.Pool.Exec(ctx, `UPDATE devices SET disabled_at = now() WHERE id = $1 AND disabled_at IS NULL`, deviceID)
+	return err
 }
 
 // ---------------------------------------------------------------------------------------------------------------

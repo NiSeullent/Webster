@@ -38,7 +38,9 @@ Reads keep working (read/signal limits fail open). Sign-in, registration, passwo
 503 `unavailable` (auth/checkout limits fail closed by design). Restart Valkey; nothing needs restoring.
 
 ### Meilisearch down / readyz `search: degraded`
-Search transparently uses the Postgres trigram fallback. No action beyond restarting it; re-index if its volume was lost.
+Search transparently uses the Postgres trigram fallback while Meilisearch is unreachable. Restart it; if its volume
+was lost (it comes back empty and search returns no hits), rebuild the indexes from Postgres with
+`docker compose … run --rm server admin reindex` (or `webster admin reindex`; restore.md, "After a restore").
 
 ### Object storage down / readyz `storage: fail`
 Uploads, avatars, exports and bundles fail. Check the S3 gateway and its volume. Signed URLs embed

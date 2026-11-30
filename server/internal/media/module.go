@@ -35,8 +35,32 @@ import (
 // SignedTTL is the validity of signed URLs for non-public assets (data-model.md §5.6).
 const SignedTTL = 10 * time.Minute
 
-// publicTTL is used for public assets when no CDN is configured (SigV4 maximum).
-const publicTTL = 7 * 24 * time.Hour
+// PublicSignedTTL is the validity of the presigned object URL a public asset's redirect points to (no CDN). It is
+// short on purpose: a removed, re-scoped or withdrawn public asset (suspended or deleting owner) must stop being
+// fetchable soon after, and it only has to outlive the redirect cached for PublicRedirectMaxAge.
+const PublicSignedTTL = 2 * PublicRedirectMaxAge
+
+// StorageKeyFor is the object key of a new asset: a per-scope prefix, then the owner, then the id. A CDN in front
+// of object storage (WEBSTER_MEDIA_CDN_URL) must be limited to the public/ prefix, so site, message and private
+// objects can never be fetched through it by key. Rows written before this layout keep their stored
+// `assets/<owner>/<id>` key and are served through the API only.
+func StorageKeyFor(scope, ownerID, id string) string {
+	if scope == "public" {
+		return "public/" + ownerID + "/" + id
+	}
+	return "private/" + ownerID + "/" + id
+}
+
+// ownerPrefixes are every key prefix an owner's objects can live under (current layout and the legacy one).
+func ownerPrefixes(ownerID string) []string {
+	return []string{"public/" + ownerID + "/", "private/" + ownerID + "/", "assets/" + ownerID + "/"}
+}
+
+// cdnServes reports whether the CDN may serve a's objects: public scope and stored under the public/ prefix (a
+// legacy key, or an asset re-scoped to public after upload, goes through the API).
+func (m *Module) cdnServes(a Asset) bool {
+	return m.d.Config.MediaCDNURL != "" && a.Scope == "public" && strings.HasPrefix(a.StorageKey, "public/")
+}
 
 // Module implements the media routes, Reader and Writer.
 type Module struct {
@@ -198,7 +222,7 @@ func (m *Module) canView(ctx context.Context, v types.Viewer, a Asset) (bool, er
 // URL returns the URL handed to clients and its expiry (zero for stable URLs).
 func (m *Module) URL(ctx context.Context, a Asset) (string, time.Time, error) {
 	if a.Scope == "public" {
-		if m.d.Config.MediaCDNURL != "" {
+		if m.cdnServes(a) {
 			return m.d.Config.MediaCDNURL + "/" + a.StorageKey, time.Time{}, nil
 		}
 		return m.d.Config.PublicURL + "/v1/media/" + a.ID + "/content", time.Time{}, nil
@@ -272,8 +296,10 @@ func (m *Module) Attach(ctx context.Context, tx db.Querier, idList []string, own
 // the variant itself, storeVariant) or stored it before the second listing (ADR-0848).
 func (m *Module) DeleteAllOwnedBy(ctx context.Context, ownerID string) error {
 	for pass := 0; pass < 2; pass++ {
-		if _, err := m.d.Storage.DeletePrefix(ctx, "assets/"+ownerID+"/"); err != nil {
-			return err
+		for _, prefix := range ownerPrefixes(ownerID) {
+			if _, err := m.d.Storage.DeletePrefix(ctx, prefix); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -577,7 +603,7 @@ func (m *Module) ingest(ctx context.Context, in ingestInput) (Asset, error) {
 	a := Asset{ID: ids.New(ids.Asset), OwnerID: in.ownerID, Scope: in.scope, Purpose: in.purpose, SiteID: in.siteID,
 		Path: in.path, Alt: in.alt, Kind: mt.Kind, Mime: mt.Mime, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
 		Width: width, Height: height, Placeholder: placeholder, Status: "ready"}
-	a.StorageKey = "assets/" + in.ownerID + "/" + a.ID
+	a.StorageKey = StorageKeyFor(a.Scope, in.ownerID, a.ID)
 
 	err := m.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('quota:' || $1))`, in.ownerID); err != nil {
@@ -669,6 +695,18 @@ func (m *Module) getAsset(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
+	}
+	// The metadata names the owner: blocks apply to it (the bytes of a public asset stay on the public path, §5.6).
+	if v := httpx.ViewerFrom(r); v.UserID != "" && v.UserID != a.OwnerID {
+		rel, err := m.d.Policy.Relation(r.Context(), v.UserID, a.OwnerID)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		if rel.Blocked() {
+			httpx.WriteError(w, r, httpx.ErrNotFound())
+			return
+		}
 	}
 	out, err := m.toJSON(r.Context(), a)
 	if err != nil {
@@ -815,10 +853,10 @@ func (m *Module) getContent(w http.ResponseWriter, r *http.Request) {
 	}
 	ttl := SignedTTL
 	if a.Scope == "public" {
-		ttl = publicTTL
+		ttl = PublicSignedTTL
 	}
 	var u string
-	if a.Scope == "public" && m.d.Config.MediaCDNURL != "" {
+	if m.cdnServes(a) {
 		u = m.d.Config.MediaCDNURL + "/" + key
 	} else {
 		u, err = m.d.Storage.SignedGetURL(ctx, key, ttl, objectSignOpts(a, mime))

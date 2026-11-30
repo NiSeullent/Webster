@@ -5,7 +5,7 @@
 //	webster migrate up       apply pending migrations
 //	webster migrate status   list migrations and their state
 //	webster seed             create the demo/admin accounts (docs/ops/seed.md)
-//	webster admin ...        create-admin | grant-role | suspend | unsuspend | set-password
+//	webster admin ...        create-admin | grant-role | suspend | unsuspend | set-password | reindex
 //	webster jobs run <name>  run one scheduler job now
 //	webster storage export|import <dir>   mirror the bucket to/from a directory (backups)
 //	webster routes           print implemented / unimplemented operationIds
@@ -222,7 +222,11 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, withHTTP b
 
 func adminCmd(ctx context.Context, a *app.App, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: webster admin create-admin|grant-role|suspend|unsuspend|set-password ...")
+		return errors.New("usage: webster admin create-admin|grant-role|suspend|unsuspend|set-password|reindex ...")
+	}
+	if args[0] == "reindex" {
+		// Rebuild every Meilisearch index from Postgres (docs/ops/restore.md).
+		return reindexAll(ctx, a, os.Stdout)
 	}
 	d := a.Deps
 	reader, _ := kernel.MustLookup[users.Reader](d.Registry)

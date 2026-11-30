@@ -3807,7 +3807,7 @@ export interface components {
          * @description Canonical error codes (docs/spec/server-modules.md §4). Clients MUST treat unknown codes as the generic error of the HTTP status class.
          * @enum {string}
          */
-        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal" | "not_implemented";
+        ErrorCode: "validation_failed" | "invalid_json" | "invalid_cursor" | "unauthenticated" | "session_expired" | "invalid_credentials" | "forbidden" | "csrf_failed" | "not_found" | "gone" | "conflict" | "already_exists" | "handle_taken" | "email_taken" | "revision_conflict" | "idempotency_conflict" | "confirmation_required" | "compile_failed" | "build_not_ready" | "not_published" | "payload_too_large" | "unsupported_media_type" | "quota_exceeded" | "rate_limited" | "blocked" | "privacy_restricted" | "account_suspended" | "account_pending_deletion" | "payment_failed" | "payment_required" | "out_of_stock" | "slot_unavailable" | "not_supported" | "unavailable" | "internal" | "not_implemented";
         ValidationIssue: {
             /** @description JSON Pointer (RFC 6901) into the request, or `query.<name>` / `path.<name>`. */
             path: string;
@@ -4143,6 +4143,8 @@ export interface components {
              * @description https://<host>/s/<siteId>/<slug>
              */
             url: string;
+            /** @description Present (true) only for the site owner, on a page that moderation removed or hid from everyone else (it is absent from their page list and bundle). */
+            moderated?: boolean;
         };
         BundleRef: {
             build_id: components["schemas"]["BuildId"];
@@ -6337,7 +6339,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Policy denied the action (`forbidden`, `blocked`, `privacy_restricted`, `csrf_failed`, `account_suspended`). */
+        /** @description Policy denied the action (`forbidden`, `blocked`, `privacy_restricted`, `csrf_failed`, `account_suspended`, `account_pending_deletion` — a write by an account in its deletion grace period; it may sign in, read, export and cancel the deletion). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;

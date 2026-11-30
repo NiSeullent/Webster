@@ -4,12 +4,18 @@ webster 1.0
 // Display: Lora · Body: Manrope · Gentle radius, soft natural shadows, unhurried motion.
 design Forest extends base {
   color {
-    primary: #2F6B3A, onPrimary: #FFFFFF
-    secondary: #6B4F2A, onSecondary: #FFFFFF
-    accent: #9A4D12, onAccent: #FFFFFF
-    surface: #F6F4EC, onSurface: #1B2119
-    surfaceAlt: #E9EBDC, onSurfaceAlt: #1B2119
-    surfaceRaised: #FCFBF6, onSurfaceRaised: #1B2119
+    primary: #2F6B3A
+    onPrimary: #FFFFFF
+    secondary: #6B4F2A
+    onSecondary: #FFFFFF
+    accent: #9A4D12
+    onAccent: #FFFFFF
+    surface: #F6F4EC
+    onSurface: #1B2119
+    surfaceAlt: #E9EBDC
+    onSurfaceAlt: #1B2119
+    surfaceRaised: #FCFBF6
+    onSurfaceRaised: #1B2119
     muted: #535C4E
     outline: #7D8775
     divider: #D6DAC8
@@ -17,27 +23,59 @@ design Forest extends base {
     focus: $color.primary
     shadow: #1B2A1426
   }
-  font { body: "Manrope", display: "Lora" }
+  font {
+    body: "Manrope"
+    display: "Lora"
+  }
   type {
-    display: { family: $font.display, size: 50px, weight: 700, line: 1.06, tracking: -0.015em }
-    h1: { family: $font.display, size: 40px, weight: 700, line: 1.1, tracking: -0.01em }
+    display: {
+      family: $font.display,
+      size: 50px,
+      weight: 700,
+      line: 1.06,
+      tracking: -0.015em,
+    }
+    h1: {
+      family: $font.display,
+      size: 40px,
+      weight: 700,
+      line: 1.1,
+      tracking: -0.01em,
+    }
     h2: { family: $font.display, size: 30px, weight: 600, line: 1.2 }
     h3: { family: $font.display, size: 24px, weight: 600, line: 1.25 }
     body: { family: $font.body, size: 16px, weight: 400, line: 1.6 }
     lead: { family: $font.body, size: 18px, weight: 400, line: 1.6 }
   }
-  radius { sm: 6px, md: 12px, lg: 18px, xl: 26px }
-  shadow { card: { x: 0px, y: 3px, blur: 16px, spread: 0px, color: $color.shadow } }
-  motion { page: 380ms, base: 260ms, slow: 480ms }
+  radius {
+    sm: 6px
+    md: 12px
+    lg: 18px
+    xl: 26px
+  }
+  shadow {
+    card: { x: 0px, y: 3px, blur: 16px, spread: 0px, color: $color.shadow }
+  }
+  motion {
+    page: 380ms
+    base: 260ms
+    slow: 480ms
+  }
 
   mode dark {
     color {
-      primary: #8FD19C, onPrimary: #0B2410
-      secondary: #D9B98A, onSecondary: #251805
-      accent: #F0A06A, onAccent: #2A1203
-      surface: #101510, onSurface: #EDF1E6
-      surfaceAlt: #171E17, onSurfaceAlt: #EDF1E6
-      surfaceRaised: #1F271F, onSurfaceRaised: #EDF1E6
+      primary: #8FD19C
+      onPrimary: #0B2410
+      secondary: #D9B98A
+      onSecondary: #251805
+      accent: #F0A06A
+      onAccent: #2A1203
+      surface: #101510
+      onSurface: #EDF1E6
+      surfaceAlt: #171E17
+      onSurfaceAlt: #EDF1E6
+      surfaceRaised: #1F271F
+      onSurfaceRaised: #EDF1E6
       muted: #A7B39F
       outline: #6B7866
       divider: #2A342A
