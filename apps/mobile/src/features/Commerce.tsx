@@ -1,10 +1,11 @@
 /**
- * Commerce and marketplace screens for the app (A09): marketplace browse + listing detail (acquire, reviews), shop page
- * (add to cart), cart + checkout, orders + bookings, and business basics (profile setup, products, orders, bookings).
+ * Commerce and marketplace screens for the app (A09): marketplace browse + listing detail (acquire, install into a
+ * project, reviews and writing one), shop page (add to cart, book a service on an open slot, send an inquiry), cart +
+ * checkout, orders + bookings, and business basics (profile setup, products, orders, bookings).
  * Same endpoints as the web and as the site platform actions (runtime.md §7.6).
  */
-import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { isApiError, type Schema } from '@webster/sdk';
 import { api } from '@/lib/api';
@@ -59,6 +60,33 @@ function Card({ children }: { children: React.ReactNode }) {
   return <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: c.bgElevated, borderWidth: 1, borderColor: c.border }}>{children}</View>;
 }
 
+/** Bottom sheet for the booking, inquiry and install flows. */
+function Sheet({ title, onClose, children, testID }: { title: string; onClose: () => void; children: ReactNode; testID?: string }) {
+  const { c, space, radius } = useTokens();
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <View testID={testID} accessibilityViewIsModal style={{ maxHeight: '85%', backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
+        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
+          <Text variant="title3" accessibilityRole="header">
+            {title}
+          </Text>
+          {children}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function ErrorText({ children }: { children: string | null }) {
+  const { c } = useTokens();
+  return children ? (
+    <Text variant="footnote" accessibilityRole="alert" style={{ color: c.danger }}>
+      {children}
+    </Text>
+  ) : null;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Marketplace
 // ---------------------------------------------------------------------------------------------------------------
@@ -87,6 +115,7 @@ export function ListingDetail({ listingId }: { listingId: string }) {
   const listing = useApiQuery('getListing', { path: { listingId } });
   const reviews = useCursorList('listListingReviews', { path: { listingId } });
   const [busy, setBusy] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const l = listing.data;
   async function acquire() {
     setBusy(true);
@@ -124,13 +153,17 @@ export function ListingDetail({ listingId }: { listingId: string }) {
             {l.viewer?.is_seller ? (
               <Text secondary>This is your listing.</Text>
             ) : l.viewer?.acquired ? (
-              <Button title="New site from this" variant="primary" icon="studio" loading={busy} onPress={newSite} />
+              <>
+                <Button title="New site from this" variant="primary" icon="studio" loading={busy} onPress={newSite} />
+                {l.viewer.acquisition_id ? <Button title="Install into…" icon="plus" onPress={() => setInstalling(true)} /> : null}
+              </>
             ) : (
               <Button title={l.price.amount === 0 ? 'Get for free' : `Buy · ${money(l.price)}`} variant="primary" loading={busy} onPress={acquire} />
             )}
           </Card>
         ) : null}
         <Text variant="title3" accessibilityRole="header">Reviews</Text>
+        {l?.viewer?.acquired && !l.viewer.is_seller ? <ReviewForm listingId={listingId} onPosted={reviews.reload} /> : null}
         <QueryState loading={reviews.loading} error={reviews.error} empty={reviews.items.length === 0} emptyTitle="No reviews yet" emptyIcon="comment">
           <List>
             {reviews.items.map((r) => (
@@ -138,8 +171,105 @@ export function ListingDetail({ listingId }: { listingId: string }) {
             ))}
           </List>
         </QueryState>
+        {installing && l?.viewer?.acquisition_id ? <InstallSheet acquisitionId={l.viewer.acquisition_id} onClose={() => setInstalling(false)} /> : null}
       </QueryState>
     </Screen>
+  );
+}
+
+/** Review an acquired listing (createListingReview: one per acquirer, 409 on a second one). */
+function ReviewForm({ listingId, onPosted }: { listingId: string; onPosted: () => void }) {
+  const [rating, setRating] = useState<'1' | '2' | '3' | '4' | '5'>('5');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [posted, setPosted] = useState(false);
+  if (posted) return <Text secondary>Thanks for the review.</Text>;
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.call('createListingReview', { path: { listingId }, body: { rating: Number(rating), ...(body.trim() ? { body: body.trim() } : {}) } });
+      setPosted(true);
+      onPosted();
+    } catch (e) {
+      setError(isApiError(e) && e.status === 409 ? 'You already reviewed this listing.' : message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card>
+      <Text variant="bodyStrong">Write a review</Text>
+      <Chips label="Rating" value={rating} onChange={setRating} options={(['1', '2', '3', '4', '5'] as const).map((n) => ({ value: n, label: `${n}★` }))} />
+      <TextField label="Review" value={body} onChangeText={setBody} maxLength={2000} multiline />
+      <ErrorText>{error}</ErrorText>
+      <Button title="Post review" variant="primary" loading={busy} onPress={send} />
+    </Card>
+  );
+}
+
+/** installAcquisition into one of my projects (listStudioSites); 409 when the files exist → offer Overwrite. */
+function InstallSheet({ acquisitionId, onClose }: { acquisitionId: string; onClose: () => void }) {
+  const sites = useCursorList('listStudioSites');
+  const [siteId, setSiteId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Schema<'InstallResult'> | null>(null);
+  async function install(overwrite: boolean) {
+    if (!siteId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api.call('installAcquisition', { path: { acquisitionId }, body: { site_id: siteId, overwrite } }));
+      setConflict(false);
+    } catch (e) {
+      if (isApiError(e) && e.status === 409) {
+        setConflict(true);
+        setError('These files already exist in the project.');
+      } else setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title="Install into a project" onClose={onClose} testID="install-sheet">
+      {result ? (
+        <>
+          <Text>
+            Copied to {result.install_path}: {result.files.map((f) => f.path).join(', ')}
+          </Text>
+          <Text secondary>Nothing is published until you publish. Import it from main.wview in Studio.</Text>
+          <Button
+            title="Open in Studio"
+            variant="primary"
+            icon="studio"
+            onPress={() => {
+              onClose();
+              router.push(`/studio/${result.site_id}` as never);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <Text secondary>The listing files are copied into the project you pick.</Text>
+          <QueryState loading={sites.loading} error={sites.error} onRetry={sites.reload} empty={sites.items.length === 0} emptyTitle="No projects yet — create a site in Studio first" emptyIcon="studio">
+            <View accessibilityRole="radiogroup" accessibilityLabel="Project">
+              <List>
+                {sites.items.map((st) => (
+                  <ListRow key={st.id} icon={siteId === st.id ? 'check' : 'studio'} title={st.title} subtitle={st.id === siteId ? 'Selected' : st.kind} onPress={() => setSiteId(st.id)} />
+                ))}
+              </List>
+            </View>
+            {sites.hasMore ? <Button title="More projects" variant="ghost" loading={sites.loadingMore} onPress={sites.loadMore} /> : null}
+          </QueryState>
+          <ErrorText>{error}</ErrorText>
+          {conflict ? <Button title="Overwrite" variant="danger" loading={busy} onPress={() => install(true)} /> : null}
+          <Button title="Install" variant="primary" disabled={!siteId} loading={busy && !conflict} onPress={() => install(false)} />
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -161,6 +291,8 @@ export function ShopPage({ businessId, focus = null }: { businessId: string; foc
   const fp = focusedProduct.data && focusedProduct.data.business_id === businessId ? focusedProduct.data : null;
   const fs = focusedService.data && focusedService.data.business_id === businessId ? focusedService.data : null;
   const [adding, setAdding] = useState<string | null>(null);
+  const [booking, setBooking] = useState<Schema<'Service'> | null>(null);
+  const [asking, setAsking] = useState(false);
   async function add(p: Schema<'Product'>) {
     setAdding(p.id);
     try {
@@ -180,10 +312,11 @@ export function ShopPage({ businessId, focus = null }: { businessId: string; foc
             <Text variant="footnote" style={{ color: c.accent, fontWeight: '700', paddingHorizontal: 12, paddingTop: 8 }}>
               From your search
             </Text>
-            {fp ? <ProductCard p={fp} canOrder={Boolean(biz.data?.accepts_orders)} adding={adding === fp.id} onAdd={() => add(fp)} /> : <ServiceCard s={fs!} />}
+            {fp ? <ProductCard p={fp} canOrder={Boolean(biz.data?.accepts_orders)} adding={adding === fp.id} onAdd={() => add(fp)} /> : <ServiceCard s={fs!} canBook={Boolean(biz.data?.accepts_bookings)} onBook={() => setBooking(fs!)} />}
           </View>
         ) : null}
         {biz.data?.description ? <Text>{biz.data.description}</Text> : null}
+        {biz.data ? <Button title="Ask a question" icon="message" onPress={() => setAsking(true)} /> : null}
         <QueryState loading={products.loading} error={products.error} empty={products.items.length === 0 && services.items.length === 0} emptyTitle="No products yet" emptyIcon="business">
           {products.items.map((p) => (
             <ProductCard key={p.id} p={p} focused={p.id === fp?.id} canOrder={Boolean(biz.data?.accepts_orders)} adding={adding === p.id} onAdd={() => add(p)} />
@@ -194,7 +327,7 @@ export function ShopPage({ businessId, focus = null }: { businessId: string; foc
             </Text>
           ) : null}
           {services.items.map((s) => (
-            <ServiceCard key={s.id} s={s} focused={s.id === fs?.id} />
+            <ServiceCard key={s.id} s={s} focused={s.id === fs?.id} canBook={Boolean(biz.data?.accepts_bookings)} onBook={() => setBooking(s)} />
           ))}
           {products.hasMore || services.hasMore ? (
             <Button
@@ -208,6 +341,8 @@ export function ShopPage({ businessId, focus = null }: { businessId: string; foc
           ) : null}
         </QueryState>
         <Button title="Open cart" icon="business" onPress={() => router.push('/cart')} />
+        {booking ? <BookingSheet service={booking} viaSite={biz.data?.site_id ?? null} onClose={() => setBooking(null)} /> : null}
+        {asking && biz.data ? <InquirySheet business={biz.data} onClose={() => setAsking(false)} /> : null}
       </QueryState>
     </Screen>
   );
@@ -227,7 +362,7 @@ function ProductCard({ p, focused, canOrder, adding, onAdd }: { p: Schema<'Produ
   );
 }
 
-function ServiceCard({ s, focused }: { s: Schema<'Service'>; focused?: boolean }) {
+function ServiceCard({ s, focused, canBook, onBook }: { s: Schema<'Service'>; focused?: boolean; canBook: boolean; onBook: () => void }) {
   return (
     <Card>
       <Text variant="bodyStrong">
@@ -236,9 +371,101 @@ function ServiceCard({ s, focused }: { s: Schema<'Service'>; focused?: boolean }
       </Text>
       {s.description ? <Text secondary numberOfLines={3}>{s.description}</Text> : null}
       <Text secondary>
-        {s.duration_minutes} min{s.price ? ` · ${money(s.price)}` : ''}
+        {s.duration_minutes} min · {s.price ? money(s.price) : 'price on request'}
       </Text>
+      <Button title="Book" variant="primary" disabled={!canBook} onPress={onBook} />
     </Card>
+  );
+}
+
+const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** Slot picker over getServiceAvailability (next 14 days) → requestBooking; no slot = "please propose a time". */
+function BookingSheet({ service, viaSite, onClose }: { service: Schema<'Service'>; viaSite: string | null; onClose: () => void }) {
+  const range = useMemo(() => {
+    const from = new Date(Date.now() + 60 * 60 * 1000);
+    return { from: iso(from), to: iso(new Date(from.getTime() + 14 * 86_400_000)) };
+  }, []);
+  const av = useApiQuery('getServiceAvailability', { path: { serviceId: service.id }, query: range });
+  const [slot, setSlot] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = (av.data?.items ?? []).filter((x) => x.remaining > 0).slice(0, 30);
+  const { c, space, radius } = useTokens();
+  async function book() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.call('requestBooking', {
+        path: { serviceId: service.id },
+        body: { ...(slot ? { slot } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(viaSite ? { via_site_id: viaSite } : {}) },
+      });
+      onClose();
+      Alert.alert('Booking requested', 'You will be notified when the business confirms it.');
+    } catch (e) {
+      setError(isApiError(e) && e.code === 'slot_unavailable' ? 'That time is no longer available. Pick another one.' : message(e));
+      if (isApiError(e) && e.code === 'slot_unavailable') av.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title={`Book · ${service.title}`} onClose={onClose} testID="booking-sheet">
+      <Text secondary>Pick a time, or send the request and the business proposes one.</Text>
+      <QueryState loading={av.loading} error={av.error} onRetry={av.reload} empty={open.length === 0} emptyTitle="No open times in the next two weeks" emptyIcon="story">
+        <View accessibilityRole="radiogroup" accessibilityLabel="Available times" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+          {open.map((x) => {
+            const on = slot === x.start;
+            return (
+              <Pressable
+                key={x.start}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => setSlot(on ? null : x.start)}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.accent : c.surface }}
+              >
+                <Text variant="footnote" style={{ color: on ? (c.onAccent ?? '#fff') : c.text, fontWeight: '600' }}>
+                  {new Date(x.start).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </QueryState>
+      <TextField label="Note" value={note} onChangeText={setNote} maxLength={500} multiline />
+      <ErrorText>{error}</ErrorText>
+      <Button title={slot ? 'Request this time' : 'Request booking'} variant="primary" loading={busy} onPress={book} />
+    </Sheet>
+  );
+}
+
+/** createInquiry: subject + message to the business (its owner sees it in the business inbox). */
+function InquirySheet({ business, onClose }: { business: Schema<'Business'>; onClose: () => void }) {
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.call('createInquiry', { path: { businessId: business.id }, body: { subject: subject.trim(), body: body.trim(), ...(business.site_id ? { via_site_id: business.site_id } : {}) } });
+      onClose();
+      Alert.alert('Sent', `${business.name} will reply to you in WEBSTER.`);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title={`Ask ${business.name}`} onClose={onClose} testID="inquiry-sheet">
+      <TextField label="Subject" value={subject} onChangeText={setSubject} maxLength={120} />
+      <TextField label="Message" value={body} onChangeText={setBody} maxLength={5000} multiline />
+      <ErrorText>{error}</ErrorText>
+      <Button title="Send" variant="primary" loading={busy} disabled={!subject.trim() || !body.trim()} onPress={send} />
+    </Sheet>
   );
 }
 

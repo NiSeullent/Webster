@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 import { buildThread, commentPermissions, groupReplies, repliesQuery, withReplies, withRepliesPage, withTop, emptyThread } from '../src/features/comments/thread.ts';
 import { entryPermissions, settingsPatch, statusTabs } from '../src/features/guestbook/permissions.ts';
 import { canRemoveMember, conversationKind, messageActions } from '../src/features/dm-model.ts';
-import { parseReportParams, playerReportActions, reportBody, reportRoute } from '../src/features/report/model.ts';
+import { parseReportParams, reportBody, reportRoute } from '../src/features/report/model.ts';
+import { reportPath, reportTargets } from '../src/player/report.ts';
 import { parseShopFocus, shopFocusRoute } from '../src/features/shop-focus.ts';
 import { createPickerBroker } from '../src/features/collections/picker.ts';
 import { canonicalRoute, mapIncomingPath } from '../src/lib/deeplinks.ts';
@@ -264,12 +265,13 @@ test('player "More": Report this site / page routes create site and page reports
   const siteId = await siteOf(minseo.api, 'https://webster.app/@juno.choi/hanbit-robotics');
   const site = await minseo.api.call('getPublicSite', { path: { siteId } });
   assert.ok(site.pages.length > 1, 'the company sample has several pages');
-  assert.deepEqual(playerReportActions({ site, pageKey: site.pages[1].key, viewerId: juno.me.id }), []);
-  const acts = playerReportActions({ site, pageKey: site.pages[1].key, viewerId: minseo.me.id });
-  assert.deepEqual(acts.map((a) => a.label), ['Report this site', 'Report this page']);
+  assert.deepEqual(reportTargets({ site, pageKey: site.pages[1].key, story: null, viewerId: juno.me.id }), []);
+  const acts = reportTargets({ site, pageKey: site.pages[1].key, story: null, viewerId: minseo.me.id });
+  assert.deepEqual(acts.map((a) => a.type), ['site', 'page']);
   for (const a of acts) {
-    const params = parseReportParams(Object.fromEntries(new URL(a.route, 'https://x.test').searchParams));
-    assert.ok(params, a.route);
+    const route = reportPath(a);
+    const params = parseReportParams(Object.fromEntries(new URL(route, 'https://x.test').searchParams));
+    assert.ok(params, route);
     const code = await status(minseo.api.call('createReport', { body: reportBody(params, 'spam', `player ${run}`, false) }));
     assert.ok(code === 200 || code === 409, `createReport ${params.target_type} → ${code}`); // 409: an open report from an earlier run
   }

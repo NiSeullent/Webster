@@ -6,7 +6,17 @@
  * Input mapping (viewport.md §4): page ScrollViews report `onScroll` (user drag / momentum / programmatic),
  * the raw finger travel beyond a paging edge is measured from non-responder `onTouch*` events with the
  * shared `TouchTracker`, and ScrollView bouncing is disabled at paging edges (V-4.2: `bounces={false}`,
- * `overScrollMode="never"`, no RefreshControl). Keyboard paging is not available on native.
+ * `overScrollMode="never"`, no RefreshControl). Keyboard paging is not available on native (hardware keyboards:
+ * deferred, see docs/status/A10.md).
+ *
+ * Page content talks to the host through `useViewportGesture()` (one API per mounted page): gesture capture (V-7.2),
+ * nested scroll consumption (V-7.4) and scroll anchors (V-9.2: renderer-native reports the layout of its top-level
+ * Sections by RenderNode key path, the native counterpart of the web `data-wv-key` anchors). Anchors drive
+ * `measure` (saved entries carry `anchorKey`/`anchorOffset`), restore (V-9.5) and keeping the anchor in view when
+ * the width changes (V-9.6). In Feed Mode the next site's page 0 is the incoming surface once it is resolved
+ * (V-10.4); the loading card only shows when nothing was prefetched. Under `dataSaver` or `lowMemory` the next site
+ * is not prefetched: it is requested when the viewer actually moves to it (V-10.6). A visible 44 pt "Next site"
+ * control is the skip control of Feed Mode (V-11.5).
  */
 import { createContext, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import {
@@ -32,10 +42,10 @@ import type { PageTarget, PlatformResult, ViewportMode, ViewportSignal } from '@
 import { landmarkLabel, screenReaderActions, skipControlLabel, strings, viewportLocale } from '../a11y.js';
 import { ViewportController, type Clock, type NextSiteResult, type PageChangeInfo, type PrevSiteResult, type ViewportAdapter } from '../controller.js';
 import { computeEdge, dragOffset, siteKeyOf } from '../engine/engine.js';
-import { isLastLinear, linearPosition, nextMove, prevMove } from '../engine/nav.js';
+import { firstLinear, isLastLinear, linearPosition, nextMove, prevMove } from '../engine/nav.js';
 import type { EndCardAction, EndCardFollow, EngineEffect, EngineSite, EngineState, SiteKey } from '../engine/types.js';
 import { TouchTracker } from '../input.js';
-import { createScrollRestoreStore, type ScrollRestoreStore, type StorageLike } from '../restore.js';
+import { computeRestoreScrollTop, createScrollRestoreStore, scrollRestoreKey, type ScrollRestoreStore, type StorageLike, type StoredScrollEntry } from '../restore.js';
 
 export interface NativePageKeyRef {
   readonly siteId: string;
@@ -58,7 +68,8 @@ export interface NativeViewportHostProps {
   readonly mode: ViewportMode;
   readonly site: EngineSite;
   readonly initialPageId?: string;
-  readonly initialEntry?: 'initial' | 'restore';
+  /** `auto` (default outside Feed Mode, like the web binding): restore when the store has an entry for the page. */
+  readonly initialEntry?: 'initial' | 'restore' | 'auto';
   readonly renderPage: (page: NativePageKeyRef) => ReactNode;
   readonly hasPrevSite?: boolean;
   readonly hasNextSite?: boolean;
@@ -86,17 +97,25 @@ export interface NativeViewportHostProps {
   readonly handleRef?: Ref<NativeViewportHandle>;
   /** Memory warning from the OS (V-10.6). */
   readonly lowMemory?: boolean;
+  /** Feed Mode: show the visible "Next site" control (V-11.5). Default true. */
+  readonly skipControl?: boolean;
 }
 
 /** Lets components inside a page capture gestures (V-7.2) and report nested scroll consumption (V-7.4). */
 export interface ViewportGestureApi {
   /** A component captured the gesture in both axes (slider thumb, map): suppress paging until released. */
   setCapture(active: boolean): void;
-  /** A nested vertical ScrollView started scrolling for this gesture (call from its onScrollBeginDrag). */
+  /** A nested vertical ScrollView moved its content during this gesture (renderer-native calls it from onScroll). */
   markNestedScroll(): void;
+  /**
+   * Scroll anchor layout (V-9.2): `key` is the RenderNode key path, `top` its offset from the page content top and
+   * `height` its height; `top: null` removes it.
+   */
+  reportAnchor(key: string, top: number | null, height?: number): void;
 }
 
-const GestureContext = createContext<ViewportGestureApi>({ setCapture: () => undefined, markNestedScroll: () => undefined });
+const NOOP_GESTURES: ViewportGestureApi = { setCapture: () => undefined, markNestedScroll: () => undefined, reportAnchor: () => undefined };
+const GestureContext = createContext<ViewportGestureApi>(NOOP_GESTURES);
 
 export function useViewportGesture(): ViewportGestureApi {
   return useContext(GestureContext);
@@ -106,6 +125,21 @@ interface Metrics {
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
+}
+
+interface AnchorBox {
+  top: number;
+  height: number;
+}
+
+/** The anchor intersecting the top of the page viewport; the innermost (latest top) wins, like the web binding. */
+function anchorAt(anchors: Map<string, AnchorBox> | undefined, scrollTop: number): { key: string; offset: number } | null {
+  if (!anchors) return null;
+  let best: { key: string; offset: number; top: number } | null = null;
+  for (const [key, a] of anchors) {
+    if (a.top <= scrollTop + 0.5 && a.top + a.height > scrollTop && (!best || a.top >= best.top)) best = { key, offset: scrollTop - a.top, top: a.top };
+  }
+  return best ? { key: best.key, offset: best.offset } : null;
 }
 
 function useReduceMotion(override: boolean | undefined): boolean {
@@ -128,37 +162,65 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   const reducedMotion = useReduceMotion(props.reducedMotion);
   const cb = useRef(props);
   cb.current = props;
+  /** V-10.6: a prefetch skipped under dataSaver/lowMemory parks the next-site request until it is needed. */
+  const prefetchSkipped = useRef(false);
+  const demand = useRef<(() => void) | null>(null);
+  /** The resolved next site (prefetched or requested), drawn as the incoming surface (V-10.4). */
+  const prefetched = useRef<NextSiteResult | null>(null);
+  /** Initial restore entry (V-9.5), applied once the current page's content is laid out. */
+  const initialRestore = useRef<StoredScrollEntry | null>(null);
 
-  const [controller] = useState(
-    () =>
-      new ViewportController({
-        mode,
-        site,
-        ...(props.initialPageId !== undefined ? { pageId: props.initialPageId } : {}),
-        entry: props.initialEntry ?? 'initial',
-        viewportHeight: 800,
-        hasPrevSite: props.hasPrevSite ?? false,
-        hasNextSite: props.hasNextSite ?? true,
-        locale,
-        prefs: { reducedMotion, singleKeyShortcuts: false, wheelPaging: false, dataSaver: props.dataSaver ?? false },
-        store: props.scrollStore ?? createScrollRestoreStore({ storage: props.scrollStorage ?? null }),
-        ...(props.clock ? { clock: props.clock } : {}),
-        host: {
-          signal: (s) => cb.current.onSignal?.(s),
-          pageChanged: (i) => cb.current.onPageChange?.(i),
-          prefetchNextSite: (o) => cb.current.onPrefetchNextSite?.(o),
-          ...(props.newVisitId ? { newVisitId: props.newVisitId } : {}),
-          nextSite: async () => {
-            const f = cb.current.onRequestNextSite;
-            if (!f) return null;
-            const r = await f();
-            if (!r) return null;
-            return 'pages' in r ? { site: r } : r;
-          },
-          previousSite: async () => (cb.current.onRequestPrevSite ? cb.current.onRequestPrevSite() : null),
+  const [controller] = useState(() => {
+    const store = props.scrollStore ?? createScrollRestoreStore({ storage: props.scrollStorage ?? null });
+    const pageIndex = props.initialPageId !== undefined ? Math.max(0, site.pages.findIndex((p) => p.id === props.initialPageId)) : firstLinear(site);
+    const page = site.pages[pageIndex];
+    const want = props.initialEntry ?? (mode === 'feed' ? 'initial' : 'auto');
+    const saved = want !== 'initial' && page ? store.load(scrollRestoreKey(site.siteId, page.id, site.buildId)) : null;
+    initialRestore.current = saved;
+    const entry: 'initial' | 'restore' = want === 'restore' || (want === 'auto' && saved) ? 'restore' : 'initial';
+    return new ViewportController({
+      mode,
+      site,
+      ...(props.initialPageId !== undefined ? { pageId: props.initialPageId } : {}),
+      entry,
+      viewportHeight: 800,
+      hasPrevSite: props.hasPrevSite ?? false,
+      hasNextSite: props.hasNextSite ?? true,
+      locale,
+      prefs: { reducedMotion, singleKeyShortcuts: false, wheelPaging: false, dataSaver: props.dataSaver ?? false },
+      store,
+      ...(props.clock ? { clock: props.clock } : {}),
+      host: {
+        signal: (s) => cb.current.onSignal?.(s),
+        pageChanged: (i) => cb.current.onPageChange?.(i),
+        prefetchNextSite: (o) => {
+          if (cb.current.dataSaver || cb.current.lowMemory) prefetchSkipped.current = true;
+          else cb.current.onPrefetchNextSite?.(o);
         },
-      }),
-  );
+        ...(props.newVisitId ? { newVisitId: props.newVisitId } : {}),
+        nextSite: async () => {
+          const f = cb.current.onRequestNextSite;
+          if (!f) return null;
+          if (prefetchSkipped.current) {
+            prefetchSkipped.current = false;
+            await new Promise<void>((resolve) => {
+              demand.current = resolve;
+            });
+          }
+          const r = await f();
+          const out: NextSiteResult | null = !r ? null : 'pages' in r ? { site: r } : r;
+          prefetched.current = out;
+          return out;
+        },
+        previousSite: async () => (cb.current.onRequestPrevSite ? cb.current.onRequestPrevSite() : null),
+      },
+    });
+  });
+  const releaseDemand = () => {
+    const d = demand.current;
+    demand.current = null;
+    d?.();
+  };
 
   const snap = useSyncExternalStore(
     useCallback((fn: () => void) => controller.subscribe(fn), [controller]),
@@ -178,6 +240,14 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   const dragging = useRef(false);
   const pendingFocus = useRef(false);
   const armedOnce = useRef(false);
+  /** Anchor boxes per surface id (V-9.2). */
+  const anchors = useRef(new Map<string, Map<string, AnchorBox>>());
+  /** The anchor at the last scroll position per surface (the layout before a reflow). */
+  const lastAnchor = useRef(new Map<string, { key: string; offset: number }>());
+  /** A pending programmatic alignment of the current surface (width change V-9.6, initial restore V-9.5). */
+  const align = useRef<{ id: string; anchor: { key: string; offset: number } | null; entry: StoredScrollEntry | null } | null>(null);
+  const widthRef = useRef(0);
+  const liveIds = useRef(new Set<string>());
 
   const idOf = (key: SiteKey | string, pageIndex: number) => `${key}#${pageIndex}`;
   const offsetFor = (id: string) => {
@@ -200,6 +270,33 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
     const s = controller.getState();
     return s.surface === 'endCard' ? 'endCard' : idOf(siteKeyOf(s.site), s.pageIndex);
   };
+  /** The next site's first page, once known (V-10.4). */
+  const nextSiteSurface = (s: EngineState): { site: EngineSite; pageIndex: number; id: string } | null => {
+    const snapNow = controller.getSnapshot();
+    const tgtNow = snapNow.transition?.target ?? null;
+    const candidate = snapNow.nextSite ?? (tgtNow?.kind === 'nextSite' ? (snapNow.incomingSite ?? prefetched.current?.site ?? null) : null);
+    if (!candidate || mode !== 'feed' || candidate.siteId === s.site.siteId) return null;
+    const pageIndex = firstLinear(candidate);
+    return { site: candidate, pageIndex, id: idOf(siteKeyOf(candidate), pageIndex) };
+  };
+  /** Applies a pending alignment to surface `id` once its metrics and anchors allow it. */
+  const applyAlign = (id: string) => {
+    const a = align.current;
+    if (!a || a.id !== id) return;
+    const m = metrics.current.get(id);
+    if (!m || m.scrollHeight <= 0) return;
+    const boxes = anchors.current.get(id);
+    let top: number | null = null;
+    if (a.entry) top = computeRestoreScrollTop(a.entry, m, (k) => boxes?.get(k)?.top ?? null);
+    else if (a.anchor) {
+      const box = boxes?.get(a.anchor.key);
+      if (box) top = Math.max(0, Math.min(Math.max(0, m.scrollHeight - m.clientHeight), box.top + a.anchor.offset));
+    }
+    if (top === null || Math.abs(top - m.scrollTop) < 0.5) return;
+    scrollRefs.current.get(id)?.scrollTo({ y: top, animated: false });
+    m.scrollTop = top;
+    report(id, 'programmatic');
+  };
 
   const adapter = useMemo<ViewportAdapter>(
     () => ({
@@ -209,7 +306,11 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
         const H = heightRef.current;
         const dir = fx.direction === 'next' ? 1 : -1;
         const cur = currentId();
-        const tgt = fx.target.kind === 'page' ? idOf(siteKeyOf(s.site), fx.target.pageIndex) : fx.target.kind === 'endCard' ? 'endCard' : 'incoming';
+        let tgt = fx.target.kind === 'page' ? idOf(siteKeyOf(s.site), fx.target.pageIndex) : fx.target.kind === 'endCard' ? 'endCard' : 'incoming';
+        if (fx.target.kind === 'nextSite') {
+          releaseDemand(); // V-10.6: a parked next-site request is needed now
+          tgt = nextSiteSurface(s)?.id ?? 'incoming';
+        }
         const curOff = offsetFor(cur);
         const tgtOff = offsetFor(tgt);
         const easing = Easing.bezier(0.2, 0, 0, 1);
@@ -249,9 +350,11 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
       },
       announce: (m) => AccessibilityInfo.announceForAccessibility(m),
       measure: (siteKey, pageIndex) => {
-        const m = metrics.current.get(idOf(siteKey, pageIndex));
-        return m ? { ...m, anchor: null } : null;
+        const id = idOf(siteKey, pageIndex);
+        const m = metrics.current.get(id);
+        return m ? { ...m, anchor: anchorAt(anchors.current.get(id), m.scrollTop) } : null;
       },
+      anchorTop: (siteKey, pageIndex, key) => anchors.current.get(idOf(siteKey, pageIndex))?.get(key)?.top ?? null,
       scrollTo: (siteKey, pageIndex, top) => {
         const id = idOf(siteKey, pageIndex);
         scrollRefs.current.get(id)?.scrollTo({ y: top, animated: false });
@@ -265,6 +368,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
 
   useEffect(() => {
     controller.attach(adapter);
+    if (initialRestore.current) align.current = { id: currentId(), anchor: null, entry: initialRestore.current };
     const sub = AppState.addEventListener('change', (st) => {
       const active = st === 'active';
       if (!active) controller.saveCurrentScroll();
@@ -287,6 +391,11 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
     controller.dispatch({ type: 'memoryPressure', t: controller.now(), active: !!props.lowMemory });
   }, [controller, props.lowMemory]);
   useEffect(() => {
+    // Constraints lifted: a parked next-site request may run now (V-10.6).
+    if (!props.dataSaver && !props.lowMemory) releaseDemand();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.dataSaver, props.lowMemory]);
+  useEffect(() => {
     if (mode === 'feed') controller.dispatch({ type: 'siteBounds', t: controller.now(), hasPrev: props.hasPrevSite ?? controller.getState().hasPrevSite, hasNext: props.hasNextSite ?? true });
   }, [controller, mode, props.hasPrevSite, props.hasNextSite]);
 
@@ -305,6 +414,11 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   // After a settle: reset animated values to the resting layout, move accessibility focus (V-11.3).
   useEffect(() => {
     if (state.name === 'transitioning') return;
+    if (align.current && align.current.id !== currentId()) align.current = null;
+    // Forget per-surface data of surfaces that are no longer mounted (long feed sessions).
+    for (const m of [metrics.current, anchors.current, lastAnchor.current, gestureApis.current, offsets.current, opacities.current] as Map<string, unknown>[]) {
+      for (const id of [...m.keys()]) if (!liveIds.current.has(id)) m.delete(id);
+    }
     for (const v of offsets.current.values()) v.setValue(0);
     for (const v of opacities.current.values()) v.setValue(1);
     if (pendingFocus.current) {
@@ -315,20 +429,51 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap.version, state.name]);
 
-  const gestureApi = useMemo<ViewportGestureApi>(
-    () => ({
-      setCapture: (active) => controller.dispatch({ type: 'suppress', t: controller.now(), reason: 'capture', active }),
-      markNestedScroll: () => {
-        tracker.current.consumed = true;
-      },
-    }),
-    [controller],
-  );
+  /** One gesture API per mounted surface (anchors are per page). */
+  const gestureApis = useRef(new Map<string, ViewportGestureApi>());
+  const gestureApiFor = (id: string): ViewportGestureApi => {
+    let api = gestureApis.current.get(id);
+    if (!api) {
+      api = {
+        setCapture: (active) => {
+          // V-7.2: the rest of this gesture belongs to the capturing component, whatever order the touch end and
+          // the component's release arrive in.
+          if (active) tracker.current.consumed = true;
+          controller.dispatch({ type: 'suppress', t: controller.now(), reason: 'capture', active });
+        },
+        markNestedScroll: () => {
+          tracker.current.consumed = true; // V-7.4: this gesture never chains to the page
+        },
+        reportAnchor: (key, top, height = 0) => {
+          if (top === null) {
+            // Deferred: the host's own unmount save (V-9.3) still sees the anchors of the unmounting page.
+            void Promise.resolve().then(() => anchors.current.get(id)?.delete(key));
+            return;
+          }
+          let boxes = anchors.current.get(id);
+          if (!boxes) anchors.current.set(id, (boxes = new Map()));
+          boxes.set(key, { top, height });
+          applyAlign(id);
+        },
+      };
+      gestureApis.current.set(id, api);
+    }
+    return api;
+  };
 
   const onLayout = (e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height;
+    const { width, height: h } = e.nativeEvent.layout;
     heightRef.current = h;
-    controller.dispatch({ type: 'resize', t: controller.now(), width: e.nativeEvent.layout.width, height: h });
+    const prevWidth = widthRef.current;
+    widthRef.current = width;
+    if (prevWidth > 0 && Math.abs(width - prevWidth) >= 1 && !align.current) {
+      // V-9.6: keep the anchor that was at the top before the reflow in view.
+      const id = currentId();
+      const m = metrics.current.get(id);
+      const anchor = lastAnchor.current.get(id) ?? (m ? anchorAt(anchors.current.get(id), m.scrollTop) : null);
+      if (anchor) align.current = { id, anchor, entry: null };
+    }
+    controller.dispatch({ type: 'resize', t: controller.now(), width, height: h });
   };
 
   // ---- per-page scroll and touch handlers ------------------------------------------------------
@@ -342,6 +487,9 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const n = e.nativeEvent;
       metrics.current.set(id, { scrollTop: n.contentOffset.y, scrollHeight: n.contentSize.height, clientHeight: n.layoutMeasurement.height });
+      const a = anchorAt(anchors.current.get(id), n.contentOffset.y);
+      if (a) lastAnchor.current.set(id, a);
+      else lastAnchor.current.delete(id);
       report(id, dragging.current ? 'user' : momentum.current ? 'momentum' : 'programmatic');
     },
     onMomentumScrollBegin: () => {
@@ -358,11 +506,13 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
       const m = metrics.current.get(id) ?? { scrollTop: 0, scrollHeight: h, clientHeight: heightRef.current };
       metrics.current.set(id, { ...m, scrollHeight: h });
       report(id, 'programmatic');
+      applyAlign(id);
     },
     onLayout: (e: LayoutChangeEvent) => {
       const m = metrics.current.get(id) ?? { scrollTop: 0, scrollHeight: e.nativeEvent.layout.height, clientHeight: e.nativeEvent.layout.height };
       metrics.current.set(id, { ...m, clientHeight: e.nativeEvent.layout.height });
       report(id, 'programmatic');
+      applyAlign(id);
     },
     onTouchStart: (e: GestureResponderEvent) => {
       const n = e.nativeEvent;
@@ -374,6 +524,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
         return;
       }
       dragging.current = true;
+      align.current = null; // the viewer took over the scroll position
       const m = metrics.current.get(id);
       const edge = m ? computeEdge(m) : 'both';
       tracker.current.start(t, n.pageX, n.pageY, { atTop: edge === 'top' || edge === 'both', atBottom: edge === 'bottom' || edge === 'both' });
@@ -408,7 +559,13 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   const curIdx = state.surface === 'page' ? state.pageIndex : Number.POSITIVE_INFINITY;
   for (const i of state.mounted) items.push({ id: idOf(key, i), kind: 'page', site: state.site, pageIndex: i, order: i === curIdx ? 0 : i < curIdx ? -1 : 1, current: state.surface === 'page' && i === state.pageIndex });
   if (state.surface === 'endCard' || tgt?.kind === 'endCard') items.push({ id: 'endCard', kind: 'endCard', site: state.site, pageIndex: -1, order: state.surface === 'endCard' ? 0 : 1, current: state.surface === 'endCard' });
-  if (tgt?.kind === 'nextSite' || tgt?.kind === 'prevSite' || snap.loading) items.push({ id: 'incoming', kind: 'loading', site: null, pageIndex: -1, order: tgt?.kind === 'prevSite' ? -1 : 1, current: false });
+  // V-10.4: the next site's page 0 (mounted inert off-screen once known) is what slides in; the loading card only
+  // stands in when nothing was prefetched (or for the previous site).
+  const nextSurface = nextSiteSurface(state);
+  if (nextSurface) items.push({ id: nextSurface.id, kind: 'page', site: nextSurface.site, pageIndex: nextSurface.pageIndex, order: 1, current: false });
+  if (tgt?.kind === 'prevSite' || ((tgt?.kind === 'nextSite' || snap.loading) && !nextSurface)) items.push({ id: 'incoming', kind: 'loading', site: null, pageIndex: -1, order: tgt?.kind === 'prevSite' ? -1 : 1, current: false });
+  const showSkip = mode === 'feed' && (props.skipControl ?? true) && state.hasNextSite && state.surface === 'page';
+  liveIds.current = new Set(items.map((it) => it.id));
 
   const H = heightRef.current;
   const canNext = nextMove(state) !== null;
@@ -416,7 +573,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
   const actions = screenReaderActions({ locale: state.locale, mode, canNext, canPrev, hasNextSite: state.hasNextSite, hasPrevSite: state.hasPrevSite });
 
   return (
-    <GestureContext.Provider value={gestureApi}>
+    <>
       <View style={styles.root} onLayout={onLayout} accessibilityLabel={state.site.title}>
         {items.map((it) => {
           const resting = it.order * H;
@@ -433,7 +590,8 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
           };
           if (it.kind === 'page' && it.site) {
             const page = it.site.pages[it.pageIndex]!;
-            const label = landmarkLabel({ locale: state.locale, linearPosition: linearPosition(it.site, it.pageIndex), linearCount: state.pageCount, title: page.title, hidden: !!page.hidden });
+            const linearCount = it.site === state.site ? state.pageCount : it.site.pages.filter((p) => !p.hidden).length;
+            const label = landmarkLabel({ locale: state.locale, linearPosition: linearPosition(it.site, it.pageIndex), linearCount, title: page.title, hidden: !!page.hidden });
             const last = isLastLinear({ site: it.site, pageIndex: it.pageIndex, surface: 'page' });
             return (
               <Animated.View
@@ -459,7 +617,9 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
                   overScrollMode="never"
                   {...handlers(it.id)}
                 >
-                  <NativePage site={it.site} pageIndex={it.pageIndex} current={it.current} renderPage={renderPage} />
+                  <GestureContext.Provider value={gestureApiFor(it.id)}>
+                    <NativePage site={it.site} pageIndex={it.pageIndex} current={it.current} renderPage={renderPage} />
+                  </GestureContext.Provider>
                 </ScrollView>
               </Animated.View>
             );
@@ -474,6 +634,11 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
             </Animated.View>
           );
         })}
+        {showSkip ? (
+          <Pressable testID="wv-next-site" accessibilityRole="button" accessibilityLabel={L.nextSite} accessibilityHint={L.skipToNextSite} onPress={() => controller.navigate('nextSite', 'a11y')} hitSlop={4} style={styles.skip}>
+            <Text style={styles.skipText}>{L.nextSite}</Text>
+          </Pressable>
+        ) : null}
         {snap.loadError ? (
           <View style={styles.toast} accessibilityRole="alert">
             <Text style={styles.toastText}>{L.loadFailed}</Text>
@@ -483,7 +648,7 @@ export function NativeViewportHost(props: NativeViewportHostProps): ReactNode {
           </View>
         ) : null}
       </View>
-    </GestureContext.Provider>
+    </>
   );
 }
 
@@ -543,4 +708,6 @@ const styles = StyleSheet.create({
   btnTextPrimary: { color: '#FFFFFF' },
   toast: { position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: '#111114' },
   toastText: { color: '#F5F5F7', fontSize: 14 },
+  skip: { position: 'absolute', top: 8, right: 8, minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(17,17,20,0.72)' },
+  skipText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 });

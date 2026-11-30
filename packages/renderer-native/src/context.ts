@@ -37,6 +37,10 @@ export interface NativeRenderCtx {
   now(): number;
   scopeFont(family: string): string;
   onGestureCapture(active: boolean): void;
+  /** A nested vertical scroller moved its content during the current gesture (viewport.md V-7.4). */
+  markNestedScroll(): void;
+  /** Scroll anchor of a top-level node: key path, offset from the page content top, height; null removes (V-9.2). */
+  reportAnchor(key: string, top: number | null, height?: number): void;
   report(code: 'WR4002' | 'WR4003' | 'WR4005', path: string, detail?: string): void;
   /** Optional media players supplied by the app (no native modules are bundled here). */
   readonly media?: { Video?: ComponentType<MediaPlayerProps>; Audio?: ComponentType<MediaPlayerProps> } | undefined;

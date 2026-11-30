@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { RenderValue } from '@webster/wir';
-import { colorHex, countdownText, formatNumber, isAssetValue, isLengthValue, minorUnitsToMajor, reactionIcon, sizeStep, socialIcon, t, toneColors } from '@webster/runtime';
+import { colorHex, countdownText, effectiveTextSize, formatNumber, isAssetValue, isLengthValue, minorUnitsToMajor, reactionIcon, sizeStep, socialIcon, t, toneColors } from '@webster/runtime';
 import { BoundaryPlaceholder, Icon, renderChildren, type NodeProps } from '../render.js';
 import { ts } from './content.js';
 import { Picture } from './media.js';
@@ -238,7 +238,7 @@ export function ProductCard(p: NodeProps): ReactNode {
         <View>
           <Picture ctx={ctx} asset={img} alt={typeof node.props.alt === 'string' ? node.props.alt : title} decorative={false} fit="cover" ratio={1} />
           {typeof node.props.badge === 'string' ? (
-            <Text allowFontScaling={false} style={{ position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: 12, fontWeight: '600', backgroundColor: ctx.theme.color('accent'), color: ctx.theme.color('onAccent') }}>
+            <Text allowFontScaling={false} style={{ position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, fontSize: effectiveTextSize(12, ctx.appearance.textScale), fontWeight: '600', backgroundColor: ctx.theme.color('accent'), color: ctx.theme.color('onAccent') }}>
               {node.props.badge}
             </Text>
           ) : null}

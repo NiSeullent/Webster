@@ -1,10 +1,11 @@
 /** Layout components on React Native. */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image as RNImage, Pressable, ScrollView, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { boxStyle, colorHex, dim, gridColumns, isAssetValue, isLengthValue, sectionGrowChild } from '@webster/runtime';
 import { nativeA11y } from '../a11y.js';
 import { NodeView, childPath, renderChildren, type NodeProps } from '../render.js';
 import { boxViewStyle, dimValue, type ParentDir } from '../styles.js';
+import { useNestedScroll } from '../gesture.js';
 
 function Background({ p }: { p: NodeProps }): ReactNode {
   const bi = p.node.props.backgroundImage;
@@ -46,7 +47,14 @@ export function Section(p: NodeProps): ReactNode {
   style.alignSelf = 'stretch';
   // appear: a mounted, non-inert page's sections appear on layout (scroll position is owned by the viewport engine).
   const appeared = useRef(false);
-  const onLayout = (): void => {
+  // Top-level Sections are the page's scroll anchors (viewport.md V-9.2): their y is relative to the page content.
+  const anchorCtx = useRef(ctx);
+  anchorCtx.current = ctx;
+  const isAnchor = top !== undefined;
+  useEffect(() => (isAnchor ? () => anchorCtx.current.reportAnchor(path, null) : undefined), [isAnchor, path]);
+  const onLayout = (e?: LayoutChangeEvent): void => {
+    const l = e?.nativeEvent?.layout;
+    if (isAnchor && l) ctx.reportAnchor(path, l.y, l.height);
     if (!appeared.current && !ctx.inert && node.handlers.appear) {
       appeared.current = true;
       ctx.dispatch(node, 'appear', {}, false, path);
@@ -145,6 +153,7 @@ export function Scroll(p: NodeProps): ReactNode {
   const { node, ctx, path, parentDir } = p;
   const bs = boxStyle('Scroll', node.props, ctx.theme);
   const horizontal = node.props.axis !== 'vertical';
+  const gesture = useNestedScroll(ctx, horizontal);
   const style = boxViewStyle(bs, parentDir, ctx);
   const { flexDirection: _fd, alignItems, justifyContent, columnGap, rowGap, paddingTop, paddingBottom, paddingLeft, paddingRight, ...outer } = style;
   return (
@@ -158,6 +167,8 @@ export function Scroll(p: NodeProps): ReactNode {
       decelerationRate={node.props.snap === true ? 'fast' : 'normal'}
       bounces={false}
       overScrollMode="never"
+      scrollEventThrottle={16}
+      {...gesture}
       style={outer}
       contentContainerStyle={{ flexDirection: horizontal ? 'row' : 'column', alignItems, justifyContent, columnGap, rowGap, paddingTop, paddingBottom, paddingLeft, paddingRight } as ViewStyle}
     >
