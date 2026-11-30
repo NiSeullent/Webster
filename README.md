@@ -105,7 +105,8 @@ Write a site with the CLI (`alias wv="node $PWD/packages/cli/dist/wv.mjs"`): `wv
 | `pnpm conformance` | language conformance suite |
 | `cd server && go vet ./... && WEBSTER_NAMESPACE=<ns> go test -count=1 ./...` | Go unit + integration tests against the real infrastructure (fresh DB per package, namespaced NATS/Valkey/S3/Meili; build the CLI first — tests fail fast if `wv.mjs` is stale) |
 | `pnpm --filter @webster/web test:e2e` | Playwright smoke suite against the OpenAPI-validating stub API |
-| `bash apps/web/tests/ci/e2e-suite.sh <real\|a05\|a06\|studio\|a09>` | real full-stack Playwright suites (Go API + sandboxed compiler + infra) |
+| `bash apps/web/tests/ci/e2e-suite.sh <full\|security\|a11y\|real\|a05\|a06\|studio\|a09>` | real full-stack Playwright suites (Go API + sandboxed compiler + infra); fixed ports per suite in the script header |
+| `node scripts/check-op-coverage.mjs --strict` | every OpenAPI operation has a client caller or a documented reason ([client coverage](docs/api/client-coverage.md)) |
 | `pnpm --filter @webster/mobile test` / `export:android` | mobile unit tests / bundle |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of the above: Go (with the compose infrastructure),
@@ -122,4 +123,7 @@ TypeScript, conformance, container images, the stub smoke suite and the real E2E
 - Operations: [`docs/ops/`](docs/ops/README.md) — install, configuration, seed, backup/restore, monitoring, upgrades,
   security, incident response
 - Server internals: [`server/README.md`](server/README.md); compiler: [`packages/wview-lang/README.md`](packages/wview-lang/README.md)
-- Status reports and the integration backlog: [`docs/status/`](docs/status/)
+- Requirement-by-requirement conformance with the [Master Implementation Order](docs/spec/master-order.md), the final
+  regression results and the unfinished/unverifiable items: [`docs/status/CONFORMANCE.md`](docs/status/CONFORMANCE.md)
+- Status reports and the integration backlog: [`docs/status/`](docs/status/) (integration and conformance
+  workstreams: [`A10.md`](docs/status/A10.md), [`INTEGRATION-BACKLOG.md`](docs/status/INTEGRATION-BACKLOG.md))

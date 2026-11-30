@@ -3,9 +3,12 @@
 Items are cross-agent seams that no single feature agent could close on its own branch. Stage C (A10 + integrator)
 works through them; each item is marked done in `docs/status/A10.md` when fixed and verified.
 
-**Status (Stage C step 1, merged on main at fd18dbb):** items 1–19 and 23 are done (details and tests in
-`docs/status/A10.md`); item 19 is written and linted but GitHub Actions cannot run in this container. Items 20–22
-are Stage C step 2 (security, a11y/layout/perf, media).
+**Status (final integration, A10 W1–W5 merged):** every item 1–24 is done. Items 1–19 and 23 were closed in Stage C
+step 1, items 20–22 in Stage C step 2 (details and tests in `docs/status/A10.md`). Item 24 was closed by the final
+integration: the W2 add/add conflict kept the W1 script, `PENDING` is empty and CI runs `check-op-coverage --strict`.
+Item 19's workflow is written and every step runs locally, but GitHub Actions cannot run in this container.
+Requirement-level status of the whole Master Order, the final regression and everything still unverifiable is in
+[`CONFORMANCE.md`](CONFORMANCE.md).
 
 ## Dependencies / build
 1. Multiple React copies in the lockfile (19.1.10 from `@webster/viewport` dev deps, 19.3.0, 19.3.1) and two
@@ -52,7 +55,7 @@ are Stage C step 2 (security, a11y/layout/perf, media).
 21. Accessibility (axe on every service page and sample site), layout at mobile/tablet/desktop, performance budgets.
 22. Media: image resizing parameters are validated but not applied; no blurhash; GIF/AVIF metadata not stripped.
 23. Docs: root README (quick start), final architecture overview, test result summary, list of unfinished items.
-24. Final conformance merge (A10 W1–W5): when merging W2 (`worktree-wf_b812c803-28f-11`), resolve the add/add conflict
+24. **Done (final integration).** Final conformance merge (A10 W1–W5): when merging W2 (`worktree-wf_b812c803-28f-11`), resolve the add/add conflict
     on `scripts/check-op-coverage.mjs` with the W1 file (its flags are a superset of W2's). After W2 and W3 are merged,
     delete `PENDING` in that script and the pending table in docs/api/client-coverage.md, and run the CI step with
     `--strict` (verified: the merged tree has a caller for all 239 operations but the 8 allow-listed).
